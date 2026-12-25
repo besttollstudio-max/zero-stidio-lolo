@@ -38,7 +38,7 @@ struct StudioAtomView: View {
                     if !lbl.isEmpty {
                         Text(lbl)
                             .font(mainFont(defaultSize: min(13, max(9.5, height * 0.40)), defaultWeight: .semibold))
-                            .tracking(textConfig.letterSpacing)
+                            .tracking(CGFloat(textConfig.letterSpacing))
                             .foregroundColor(mainColor(fallback: accentOn ? theme.accentText : theme.primaryText))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
@@ -61,7 +61,7 @@ struct StudioAtomView: View {
                         if !lbl.isEmpty {
                             Text(lbl)
                                 .font(mainFont(defaultSize: min(12.5, max(9, height * 0.37)), defaultWeight: .bold, defaultDesign: .monospaced))
-                                .tracking(textConfig.letterSpacing)
+                                .tracking(CGFloat(textConfig.letterSpacing))
                                 .foregroundColor(mainColor(fallback: theme.primaryText))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
@@ -82,7 +82,7 @@ struct StudioAtomView: View {
                         if !lbl.isEmpty {
                             Text(lbl)
                                 .font(mainFont(defaultSize: min(12.5, max(9, height * 0.38)), defaultWeight: .bold, defaultDesign: .monospaced))
-                                .tracking(textConfig.letterSpacing)
+                                .tracking(CGFloat(textConfig.letterSpacing))
                                 .foregroundColor(mainColor(fallback: theme.accent))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
@@ -106,7 +106,7 @@ struct StudioAtomView: View {
                         if !lbl.isEmpty {
                             Text(lbl)
                                 .font(mainFont(defaultSize: min(12, max(9, height * 0.38)), defaultWeight: .semibold, defaultDesign: .monospaced))
-                                .tracking(textConfig.letterSpacing)
+                                .tracking(CGFloat(textConfig.letterSpacing))
                                 .foregroundColor(mainColor(fallback: theme.mutedText))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
@@ -236,7 +236,7 @@ struct StudioAtomView: View {
                         if !lbl.isEmpty {
                             Text(lbl)
                                 .font(mainFont(defaultSize: min(14.5, max(10, height * 0.34)), defaultWeight: .bold))
-                                .tracking(textConfig.letterSpacing)
+                                .tracking(CGFloat(textConfig.letterSpacing))
                                 .foregroundColor(mainColor(fallback: theme.accentText))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
@@ -257,7 +257,7 @@ struct StudioAtomView: View {
                         if !lbl.isEmpty {
                             Text(lbl)
                                 .font(mainFont(defaultSize: min(14, max(10, height * 0.34)), defaultWeight: .semibold))
-                                .tracking(textConfig.letterSpacing)
+                                .tracking(CGFloat(textConfig.letterSpacing))
                                 .foregroundColor(mainColor(fallback: theme.primaryText))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
@@ -278,7 +278,7 @@ struct StudioAtomView: View {
                         if !lbl.isEmpty {
                             Text(lbl)
                                 .font(mainFont(defaultSize: min(15, max(11, height * 0.33)), defaultWeight: .bold))
-                                .tracking(textConfig.letterSpacing)
+                                .tracking(CGFloat(textConfig.letterSpacing))
                                 .foregroundColor(mainColor(fallback: theme.accentText))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
@@ -300,7 +300,7 @@ struct StudioAtomView: View {
                         if !lbl.isEmpty {
                             Text(lbl)
                                 .font(mainFont(defaultSize: min(14.5, max(11, height * 0.33)), defaultWeight: .semibold))
-                                .tracking(textConfig.letterSpacing)
+                                .tracking(CGFloat(textConfig.letterSpacing))
                                 .foregroundColor(mainColor(fallback: theme.primaryText))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
@@ -362,7 +362,7 @@ struct StudioAtomView: View {
                         if !lbl.isEmpty {
                             Text(lbl)
                                 .font(mainFont(defaultSize: min(28, max(14, height * (sub.isEmpty ? 0.46 : 0.38))), defaultWeight: .bold, defaultDesign: .monospaced))
-                                .tracking(textConfig.letterSpacing)
+                                .tracking(CGFloat(textConfig.letterSpacing))
                                 .foregroundColor(mainColor(fallback: accentOn ? theme.accent : theme.primaryText))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.55)
@@ -384,7 +384,7 @@ struct StudioAtomView: View {
                         if !lbl.isEmpty {
                             Text(lbl)
                                 .font(mainFont(defaultSize: min(17, max(10.5, height * 0.28)), defaultWeight: .bold, defaultDesign: .monospaced))
-                                .tracking(textConfig.letterSpacing)
+                                .tracking(CGFloat(textConfig.letterSpacing))
                                 .foregroundColor(mainColor(fallback: accentOn ? theme.accent : theme.primaryText))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
@@ -401,7 +401,7 @@ struct StudioAtomView: View {
                             if !lbl.isEmpty {
                                 Text(lbl)
                                     .font(mainFont(defaultSize: min(22, max(12, height * 0.56)), defaultWeight: .bold))
-                                    .tracking(textConfig.letterSpacing)
+                                    .tracking(CGFloat(textConfig.letterSpacing))
                                     .foregroundColor(mainColor(fallback: accentOn ? theme.accent : theme.primaryText))
                                     .multilineTextAlignment(textConfig.alignment.multilineAlignment)
                                     .lineLimit(2)
@@ -427,7 +427,7 @@ struct StudioAtomView: View {
                     if !lbl.isEmpty {
                         Text(lbl)
                             .font(mainFont(defaultSize: min(15, max(10.5, height * 0.44)), defaultWeight: .regular))
-                            .tracking(textConfig.letterSpacing)
+                            .tracking(CGFloat(textConfig.letterSpacing))
                             .foregroundColor(mainColor(fallback: theme.mutedText))
                             .multilineTextAlignment(textConfig.alignment.multilineAlignment)
                             .lineLimit(3)
@@ -498,7 +498,7 @@ struct StudioAtomView: View {
                             if !lbl.isEmpty {
                                 Text(lbl)
                                     .font(mainFont(defaultSize: min(24, max(12, height * 0.48)), defaultWeight: .semibold))
-                                    .tracking(textConfig.letterSpacing)
+                                    .tracking(CGFloat(textConfig.letterSpacing))
                                     .foregroundColor(mainColor(fallback: accentOn ? theme.accent : theme.primaryText))
                                     .multilineTextAlignment(textConfig.alignment.multilineAlignment)
                                     .minimumScaleFactor(0.6)
@@ -535,7 +535,7 @@ struct StudioAtomView: View {
                             if !lbl.isEmpty {
                                 Text(lbl)
                                     .font(mainFont(defaultSize: min(34, max(16, height * 0.56)), defaultWeight: .bold, defaultDesign: .monospaced))
-                                    .tracking(textConfig.letterSpacing)
+                                    .tracking(CGFloat(textConfig.letterSpacing))
                                     .foregroundColor(mainColor(fallback: accentOn ? theme.accent : theme.primaryText))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.55)
@@ -660,7 +660,7 @@ struct StudioAtomView: View {
                             if !lbl.isEmpty {
                                 Text(lbl)
                                     .font(mainFont(defaultSize: 13.5, defaultWeight: .semibold))
-                                    .tracking(textConfig.letterSpacing)
+                                    .tracking(CGFloat(textConfig.letterSpacing))
                                     .foregroundColor(mainColor(fallback: theme.primaryText))
                                     .multilineTextAlignment(textConfig.alignment.multilineAlignment)
                                     .lineLimit(2)

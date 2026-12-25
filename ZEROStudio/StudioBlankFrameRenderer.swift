@@ -175,7 +175,7 @@ struct StudioBlankFrameView: View {
                     if !tMain.isEmpty {
                         Text(tMain)
                             .font(textConfig.resolvedFont(defaultSize: defaultSize, defaultWeight: .bold))
-                            .tracking(textConfig.letterSpacing)
+                            .tracking(CGFloat(textConfig.letterSpacing))
                             .foregroundColor(textConfig.resolvedColor(theme: theme, fallback: theme.primaryText))
                             .multilineTextAlignment(textConfig.alignment.multilineAlignment)
                     }
@@ -531,7 +531,8 @@ struct StudioBlankFrameView: View {
                                     }
                                 }
                             )
-                            .frame(minWidth: 54, maxWidth: 96, height: 22)
+                            .frame(minWidth: 54, maxWidth: 96)
+                            .frame(height: 22)
                     }
                     .padding(.horizontal, 14)
                 }
@@ -589,7 +590,7 @@ struct StudioBlankFrameView: View {
             if !text.isEmpty {
                 Text(text)
                     .font(textConfig.resolvedFont(defaultSize: size, defaultWeight: .semibold))
-                    .tracking(textConfig.letterSpacing)
+                    .tracking(CGFloat(textConfig.letterSpacing))
                     .foregroundColor(textConfig.resolvedColor(theme: theme, fallback: theme.primaryText))
                     .multilineTextAlignment(centered ? .center : textConfig.alignment.multilineAlignment)
                     .lineLimit(2)
