@@ -186,6 +186,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .dividerLine:    return "Đường Ngăn"
         case .branchLine:     return "Gạch Nối Nhánh"
         case .dashedBox:      return "Ô Viền Nét Đứt"
+        case .loadingHudBox:  return "Ô Xoay Đang Xử Lý"
         }
     }
 
@@ -230,6 +231,8 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .outlineBtnWide: return CGSize(width: 320, height: 44)
         case .searchBar:      return CGSize(width: 320, height: 40)
         case .alertStrip:     return CGSize(width: 320, height: 42)
+        case .pushBannerCard: return CGSize(width: 346, height: 74)
+        case .inlineErrorBar: return CGSize(width: 340, height: 38)
 
         case .pillSingle:     return CGSize(width: 86,  height: 28)
         case .statusPill:     return CGSize(width: 96,  height: 28)
@@ -253,6 +256,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .dividerLine:    return CGSize(width: 260, height: 12)
         case .branchLine:     return CGSize(width: 36,  height: 12)
         case .dashedBox:      return CGSize(width: 128, height: 64)
+        case .loadingHudBox:  return CGSize(width: 108, height: 108)
         }
     }
 
@@ -933,13 +937,13 @@ final class CanvasStore: ObservableObject {
                let targetP = page.pieces.first(where: { $0.id == targetId }),
                targetP.isHiddenByDefault {
                 withAnimation(.spring(response: 0.24, dampingFraction: 0.78)) {
-                    previewToggledVisibilityIds.insert(targetId)
+                    _ = previewToggledVisibilityIds.insert(targetId)
                 }
             }
             let capturedId = targetId
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 withAnimation(.easeOut(duration: 0.25)) {
-                    self?.previewErrorBorderIds.remove(capturedId)
+                    _ = self?.previewErrorBorderIds.remove(capturedId)
                 }
             }
         }
