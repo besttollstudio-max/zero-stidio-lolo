@@ -1,0 +1,43 @@
+name: ZEROStudio
+options:
+  bundleIdPrefix: com.zero
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+    DEVELOPMENT_TEAM: ""
+    ENABLE_BITCODE: "NO"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "2"
+targets:
+  ZEROStudio:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: ZEROStudio
+        excludes:
+          - Resources/Info.plist
+    info:
+      path: ZEROStudio/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: ZERO STUDIO
+        CFBundleShortVersionString: "1.1.0"
+        CFBundleVersion: "2"
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UILaunchScreen: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zero.studio
+        PRODUCT_NAME: ZEROStudio
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_FILE: ZEROStudio/Resources/Info.plist
