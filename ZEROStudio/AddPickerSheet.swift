@@ -1,25 +1,28 @@
 import SwiftUI
 
 private enum AddMainTab: String, CaseIterable, Identifiable {
-    case frames = "Khung"
-    case icons  = "Icon"
-    case badges = "Nhãn"
+    case frames  = "Khung"
+    case widgets = "Động"
+    case icons   = "Icon"
+    case badges  = "Nhãn"
 
     var id: String { rawValue }
 
     var icon: String {
         switch self {
-        case .frames: return "square.grid.2x2.fill"
-        case .icons:  return "sparkles"
-        case .badges: return "tag.fill"
+        case .frames:  return "square.grid.2x2.fill"
+        case .widgets: return "switch.2"
+        case .icons:   return "sparkles"
+        case .badges:  return "tag.fill"
         }
     }
 
     var countLabel: String {
         switch self {
-        case .frames: return "15"
-        case .icons:  return "\(StudioIconCatalog.allIcons.count)"
-        case .badges: return "\(StudioBadgeCatalog.allBadges.count + ZeroBadgeCatalog.all.count)"
+        case .frames:  return "15"
+        case .widgets: return "\(StudioWidgetKind.allCases.count)"
+        case .icons:   return "\(StudioIconCatalog.allIcons.count)"
+        case .badges:  return "\(StudioBadgeCatalog.allBadges.count + ZeroBadgeCatalog.all.count)"
         }
     }
 }
@@ -37,6 +40,7 @@ struct AddPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var mainTab: AddMainTab = .frames
+    @State private var widgetGroup: StudioWidgetGroup = .switches
 
     // Icon tab state
     @State private var iconGroup: StudioIconGroup = .admin
@@ -77,9 +81,10 @@ struct AddPickerSheet: View {
                     ScrollView(showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 14) {
                             switch mainTab {
-                            case .frames: framesTabContent
-                            case .icons:  iconsTabContent
-                            case .badges: badgesTabContent
+                            case .frames:  framesTabContent
+                            case .widgets: widgetsTabContent
+                            case .icons:   iconsTabContent
+                            case .badges:  badgesTabContent
                             }
                         }
                         .padding(12)
@@ -133,29 +138,29 @@ struct AddPickerSheet: View {
     // MARK: - Top 3 Main Tabs (Khung · Icon · Nhãn)
 
     private var mainTabBar: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 5) {
             ForEach(AddMainTab.allCases) { tab in
                 let active = mainTab == tab
                 Button(action: {
                     StudioHaptics.selection()
                     withAnimation(.easeOut(duration: 0.16)) { mainTab = tab }
                 }) {
-                    HStack(spacing: 5) {
-                        Image(systemName: tab.icon)
-                            .font(.system(size: 11, weight: .bold))
-                        Text(tab.rawValue)
-                            .font(.system(size: 12, weight: active ? .bold : .semibold, design: .monospaced))
+                    VStack(spacing: 2) {
+                        HStack(spacing: 3.5) {
+                            Image(systemName: tab.icon)
+                                .font(.system(size: 10.2, weight: .bold))
+                            Text(tab.rawValue)
+                                .font(.system(size: 11, weight: active ? .bold : .semibold, design: .monospaced))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
                         Text(tab.countLabel)
-                            .font(.system(size: 9.2, weight: .bold, design: .monospaced))
-                            .foregroundColor(active ? ZeroTheme.bgOuter : ZeroTheme.textMuted)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1.5)
-                            .background(active ? ZeroTheme.cyan : ZeroTheme.bgOuter)
-                            .clipShape(Capsule())
+                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                            .foregroundColor(active ? ZeroTheme.cyan : ZeroTheme.textMuted)
                     }
                     .foregroundColor(active ? ZeroTheme.cyan : ZeroTheme.textPrimary)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 36)
+                    .frame(height: 40)
                     .background(active ? ZeroTheme.bgBtnPrimary : ZeroTheme.bgInner)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(
@@ -259,6 +264,108 @@ struct AddPickerSheet: View {
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(ZeroTheme.hairline, lineWidth: 1))
         }
         .buttonStyle(ZeroScaleButtonStyle())
+    }
+
+    // =========================================================================
+    // MARK: - TAB 2: LIVE INTERACTIVE WIDGETS (8 SWITCHES · 10 LOADERS · 8 STATUS DOTS)
+    // =========================================================================
+
+    private var widgetsTabContent: some View {
+        let items = StudioWidgetKind.allCases.filter { $0.group == widgetGroup }
+
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 6) {
+                ForEach(StudioWidgetGroup.allCases) { grp in
+                    let on = widgetGroup == grp
+                    let cnt = StudioWidgetKind.allCases.filter { $0.group == grp }.count
+                    Button(action: {
+                        StudioHaptics.selection()
+                        withAnimation(.easeOut(duration: 0.16)) { widgetGroup = grp }
+                    }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: grp.icon).font(.system(size: 10, weight: .bold))
+                            Text("\(grp.title) (\(cnt))")
+                                .font(.system(size: 10.2, weight: on ? .bold : .medium, design: .monospaced))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                        }
+                        .foregroundColor(on ? ZeroTheme.green : ZeroTheme.textPrimary)
+                        .frame(maxWidth: .infinity).frame(height: 32)
+                        .background(on ? ZeroTheme.badgeGreenBg : ZeroTheme.bgInner)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .stroke(on ? ZeroTheme.green.opacity(0.55) : ZeroTheme.hairline, lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Text(widgetGroupHint)
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundColor(ZeroTheme.textMuted)
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                ForEach(items) { kind in
+                    let sz = previewWidgetSize(for: kind)
+                    Button(action: {
+                        store.addWidget(kind)
+                        dismiss()
+                    }) {
+                        VStack(spacing: 8) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(ZeroTheme.bgOuter)
+                                LiveWidgetPieceView(
+                                    kind: kind,
+                                    width: sz.width,
+                                    height: sz.height,
+                                    tone: kind.defaultTone,
+                                    isOn: true,
+                                    titleText: kind.defaultTitleText,
+                                    isPreviewMode: false
+                                )
+                                .allowsHitTesting(false)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                            .clipped()
+
+                            HStack(spacing: 4) {
+                                Text(kind.title)
+                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.textWhite)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.76)
+                                Spacer(minLength: 2)
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.system(size: 13))
+                                    .foregroundColor(ZeroTheme.green)
+                            }
+                        }
+                        .padding(8)
+                        .background(ZeroTheme.bgInner)
+                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(ZeroTheme.hairline, lineWidth: 1))
+                    }
+                    .buttonStyle(ZeroScaleButtonStyle(scale: 0.95))
+                }
+            }
+        }
+    }
+
+    private var widgetGroupHint: String {
+        switch widgetGroup {
+        case .switches:   return "Chạm để thả · Ở chế độ Xem bấm bật/tắt sống nảy lò xo chuẩn Apple."
+        case .loaders:    return "Chạy động mượt 60fps · Bấm vào ở chế độ Xem để Tạm dừng / Chạy lại."
+        case .statusDots: return "Chấm động báo trạng thái Server · Bấm ở chế độ Xem để đảo ONLINE ↔ OFFLINE."
+        }
+    }
+
+    private func previewWidgetSize(for kind: StudioWidgetKind) -> CGSize {
+        let def = kind.defaultSize
+        return CGSize(width: min(136, def.width), height: min(44, def.height))
     }
 
     // =========================================================================

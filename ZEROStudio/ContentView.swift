@@ -594,6 +594,35 @@ struct ContentView: View {
     // MARK: - FULL-SCREEN EDGE-TO-EDGE LIVE PREVIEW ("Xem")
     // =========================================================================
 
+
+    private var activePageTransition: AnyTransition {
+        let back = store.previewIsGoingBack
+        switch store.previewTransition {
+        case .slideRight:
+            return .asymmetric(
+                insertion: .move(edge: back ? .leading : .trailing).combined(with: .opacity),
+                removal: .move(edge: back ? .trailing : .leading).combined(with: .opacity)
+            )
+        case .curtainDown:
+            return .asymmetric(
+                insertion: .move(edge: back ? .bottom : .top).combined(with: .opacity),
+                removal: .move(edge: back ? .top : .bottom).combined(with: .opacity)
+            )
+        case .slideUp:
+            return .asymmetric(
+                insertion: .move(edge: back ? .top : .bottom).combined(with: .opacity),
+                removal: .opacity
+            )
+        case .zoomFade:
+            return .asymmetric(
+                insertion: .scale(scale: back ? 1.04 : 0.94).combined(with: .opacity),
+                removal: .scale(scale: back ? 0.94 : 1.04).combined(with: .opacity)
+            )
+        case .crossfade:
+            return .opacity
+        }
+    }
+
     private var fullScreenPreviewView: some View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
@@ -614,6 +643,7 @@ struct ContentView: View {
                 .id(activePage.id)
                 .frame(width: geo.size.width, height: geo.size.height)
                 .clipped()
+                .transition(activePageTransition)
 
                 if let sheetPage = store.activePreviewSheet {
                     Color.black.opacity(0.55)
@@ -769,7 +799,7 @@ struct ContentView: View {
                 }
             }) {
                 HStack(spacing: 3.5) {
-                    Image(systemName: sel.pieceType == .text ? "textformat" : "slider.horizontal.3").font(.system(size: 10, weight: .bold))
+                    Image(systemName: sel.pieceType == .text ? "textformat" : (sel.pieceType == .widget ? "switch.2" : "slider.horizontal.3")).font(.system(size: 10, weight: .bold))
                     Text("Sửa").font(.system(size: 10.5, weight: .bold, design: .monospaced))
                 }
                 .foregroundColor(popoverMode == .adjust ? ZeroTheme.bgOuter : ZeroTheme.cyan)
@@ -974,6 +1004,65 @@ struct ContentView: View {
                     store.setSize(id: sel.id, width: sel.width, height: $0)
                 }
                 precisionAlignRow(for: sel, includeFullWidth: false)
+
+            } else if sel.pieceType == .widget {
+                if sel.widgetKind.supportsCustomText {
+                    TextField("Gõ chữ hiển thị...", text: Binding(
+                        get: { sel.titleText },
+                        set: { v in store.updatePiece(sel.id) { $0.titleText = v } }
+                    ))
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .foregroundColor(ZeroTheme.textWhite)
+                    .padding(.horizontal, 10).frame(height: 33)
+                    .background(ZeroTheme.bgInputActive)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+
+                HStack(spacing: 7) {
+                    let isLoader = sel.widgetKind.group == .loaders
+                    Button(action: {
+                        StudioHaptics.selection()
+                        store.updatePiece(sel.id) { $0.isToggledOn.toggle() }
+                    }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: sel.isToggledOn ? "checkmark.circle.fill" : "pause.circle.fill")
+                                .font(.system(size: 10.5, weight: .bold))
+                            Text(isLoader ? (sel.isToggledOn ? "Chạy động: BẬT" : "Tạm dừng") : (sel.isToggledOn ? "Mặc định: BẬT" : "Mặc định: TẮT"))
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        }
+                        .foregroundColor(sel.isToggledOn ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                        .padding(.horizontal, 10).frame(height: 28)
+                        .background(sel.isToggledOn ? ZeroTheme.green : ZeroTheme.bgInput)
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Spacer()
+
+                    Button(action: {
+                        StudioHaptics.light()
+                        let def = sel.widgetKind.defaultSize
+                        store.setSize(id: sel.id, width: Double(def.width), height: Double(def.height))
+                    }) {
+                        Text("Cỡ gốc")
+                            .font(.system(size: 9.8, weight: .semibold, design: .monospaced))
+                            .foregroundColor(ZeroTheme.cyan)
+                            .padding(.horizontal, 9).frame(height: 27)
+                            .background(ZeroTheme.badgeCyanBg)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                sizeSliderRow("Rộng", value: sel.width, range: Double(sel.minSize.width)...maxW, step: 2, tint: ZeroTheme.cyan) {
+                    store.setSize(id: sel.id, width: $0, height: sel.height)
+                }
+                sizeSliderRow("Cao", value: sel.height, range: Double(sel.minSize.height)...140, step: 1, tint: ZeroTheme.green) {
+                    store.setSize(id: sel.id, width: sel.width, height: $0)
+                }
+
+                tonePickerRow(selected: sel.tone) { t in store.updatePiece(sel.id) { $0.tone = t } }
+                precisionAlignRow(for: sel, includeFullWidth: sel.widgetKind.group == .loaders)
 
             } else if sel.pieceType == .icon {
                 sizeSliderRow("Cỡ", value: sel.width, range: 14...96, step: 2, tint: ZeroTheme.cyan) {
@@ -1243,6 +1332,33 @@ struct ContentView: View {
                                 .clipShape(Capsule())
                         }
                         .buttonStyle(.plain)
+                    }
+                }
+
+                if sel.tapAction == .navigatePage {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 5) {
+                            Text("Hiệu ứng:")
+                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textMuted)
+                            ForEach(StudioPageTransition.allCases) { tr in
+                                let on = sel.transitionStyle == tr
+                                Button(action: {
+                                    StudioHaptics.selection()
+                                    store.updatePiece(sel.id) { $0.transitionStyle = tr }
+                                }) {
+                                    HStack(spacing: 3.5) {
+                                        Image(systemName: tr.icon).font(.system(size: 9, weight: .bold))
+                                        Text(tr.title).font(.system(size: 9.6, weight: on ? .bold : .medium, design: .monospaced))
+                                    }
+                                    .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                                    .padding(.horizontal, 8.5).frame(height: 26)
+                                    .background(on ? ZeroTheme.amber : ZeroTheme.bgInput)
+                                    .clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
                     }
                 }
             }

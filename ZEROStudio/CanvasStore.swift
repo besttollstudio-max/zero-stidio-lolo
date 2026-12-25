@@ -41,6 +41,9 @@ final class CanvasStore: ObservableObject {
     @Published var isPreviewMode: Bool = false
     @Published var previewPageId: String = "pg_main"
     @Published var previewNavStack: [String] = []
+    @Published var previewTransitionStack: [StudioPageTransition] = []
+    @Published var previewTransition: StudioPageTransition = .slideRight
+    @Published var previewIsGoingBack: Bool = false
     @Published var previewSheetStack: [String] = []
     @Published var previewAltStateIds: Set<String> = []
     @Published var previewExpandedIds: Set<String> = []
@@ -524,6 +527,9 @@ final class CanvasStore: ObservableObject {
         }()
         previewPageId = startPage
         previewNavStack = []
+        previewTransitionStack = []
+        previewTransition = .slideRight
+        previewIsGoingBack = false
         previewSheetStack = currentPage.kind == .sheet ? [currentPage.id] : []
         previewAltStateIds = []
         previewExpandedIds = []
@@ -571,17 +577,20 @@ final class CanvasStore: ObservableObject {
         showToast("Đã xác nhận ✓")
     }
 
-    func navigateToPreviewPage(_ targetId: String) {
+    func navigateToPreviewPage(_ targetId: String, transition: StudioPageTransition = .slideRight) {
         guard let dest = pages.first(where: { $0.id == targetId }) else { return }
         if dest.kind == .sheet {
-            withAnimation(.spring(response: 0.30, dampingFraction: 0.85)) {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
                 if previewSheetStack.last != dest.id { previewSheetStack.append(dest.id) }
             }
         } else {
-            withAnimation(.easeInOut(duration: 0.22)) {
+            previewTransition = transition
+            previewIsGoingBack = false
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
                 previewSheetStack = []
                 if previewPageId != dest.id {
                     previewNavStack.append(previewPageId)
+                    previewTransitionStack.append(transition)
                     previewPageId = dest.id
                 }
             }
@@ -613,6 +622,10 @@ final class CanvasStore: ObservableObject {
                 }
                 if let at = p.altTone { p.tone = at }
             case .text:
+                if !p.altText.isEmpty { p.titleText = p.altText }
+                if let at = p.altTone { p.tone = at }
+            case .widget:
+                p.isToggledOn.toggle()
                 if !p.altText.isEmpty { p.titleText = p.altText }
                 if let at = p.altTone { p.tone = at }
             }
@@ -648,6 +661,9 @@ final class CanvasStore: ObservableObject {
 
         let effAction: StudioTapActionType = {
             if piece.tapAction != .none { return piece.tapAction }
+            if piece.pieceType == .widget {
+                return .toggleState
+            }
             if piece.pieceType == .frame && (piece.frameKind == .switchRow || piece.frameKind == .compactTwoTierRow) {
                 return .toggleState
             }
@@ -664,7 +680,7 @@ final class CanvasStore: ObservableObject {
             if !piece.actionToast.isEmpty { showToast(piece.actionToast) }
         case .navigatePage:
             StudioHaptics.light()
-            navigateToPreviewPage(piece.targetPageId)
+            navigateToPreviewPage(piece.targetPageId, transition: piece.transitionStyle)
             if !piece.actionToast.isEmpty { showToast(piece.actionToast) }
         case .openSheet:
             StudioHaptics.medium()
@@ -692,11 +708,14 @@ final class CanvasStore: ObservableObject {
         case .goBack:
             StudioHaptics.light()
             if !previewSheetStack.isEmpty {
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
                     _ = previewSheetStack.popLast()
                 }
             } else if let prev = previewNavStack.popLast() {
-                withAnimation(.easeInOut(duration: 0.22)) {
+                let lastTrans = previewTransitionStack.popLast() ?? .slideRight
+                previewTransition = lastTrans
+                previewIsGoingBack = true
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
                     previewPageId = prev
                 }
             }
@@ -822,6 +841,37 @@ final class CanvasStore: ObservableObject {
         save()
         showToast("+ Text · Chạm Sửa để gõ chữ")
         return p.id
+    }
+
+
+    func addWidget(_ kind: StudioWidgetKind) {
+        recordUndoCheckpoint()
+        StudioHaptics.medium()
+        let bounds = activeCanvasBounds
+        let sz = kind.defaultSize
+        let w = min(Double(sz.width), bounds.w - 20)
+        let h = min(Double(sz.height), bounds.h - 28)
+        let step = Double(pieces.count % 7) * 14.0
+        let cx = bounds.w / 2.0
+        let cy = min(bounds.h - h / 2 - 20, max(h / 2 + 20, bounds.h * 0.36 + step))
+        let maxZ = pieces.map(\.zIndex).max() ?? 340
+
+        let p = CanvasPiece(
+            pieceType: .widget,
+            widgetKind: kind,
+            x: cx,
+            y: cy,
+            width: w,
+            height: h,
+            zIndex: max(360, maxZ + 1),
+            titleText: kind.defaultTitleText,
+            tone: kind.defaultTone,
+            isToggledOn: true
+        )
+        pieces.append(p)
+        selectedId = p.id
+        save()
+        showToast("+ \(kind.title)")
     }
 
     func addFrame(_ kind: StudioFrameKind) {

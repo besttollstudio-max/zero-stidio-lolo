@@ -201,6 +201,219 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+// MARK: - 26 Live Interactive Widgets (8 Apple/Neon Switches · 10 Loaders · 8 Server Status Dots!)
+
+enum StudioWidgetGroup: String, CaseIterable, Identifiable {
+    case switches   = "switches"
+    case loaders    = "loaders"
+    case statusDots = "status_dots"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .switches:   return "Công Tắc"
+        case .loaders:    return "Thanh Load"
+        case .statusDots: return "Trạng Thái"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .switches:   return "switch.2"
+        case .loaders:    return "rays"
+        case .statusDots: return "dot.radiowaves.left.and.right"
+        }
+    }
+}
+
+enum StudioWidgetKind: String, CaseIterable, Identifiable, Codable {
+    // 8 Công tắc sống (Bật/Tắt nảy lò xo mượt kiểu Apple & Dark Web)
+    case iosClassic      = "ios_classic"
+    case iosIO           = "ios_io"
+    case iosIcon         = "ios_icon"
+    case iosCompact      = "ios_compact"
+    case pillOnOff       = "pill_on_off"
+    case neonGlow        = "neon_glow"
+    case powerButton     = "power_button"
+    case checkboxToggle  = "checkbox_toggle"
+
+    // 10 Thanh Load & Vòng Xoay động 60fps
+    case barLinear        = "bar_linear"
+    case barStriped       = "bar_striped"
+    case barNeonGlow      = "bar_neon_glow"
+    case barSegmented     = "bar_segmented"
+    case barIndeterminate = "bar_indeterminate"
+    case spinArc          = "spin_arc"
+    case spinDualRing     = "spin_dual_ring"
+    case ringPercent      = "ring_percent"
+    case dotsBounce       = "dots_bounce"
+    case waveBars         = "wave_bars"
+
+    // 8 Chấm trạng thái Server động (Chạm bật/tắt ONLINE ↔ OFFLINE)
+    case dotPulse        = "dot_pulse"
+    case dotRadar        = "dot_radar"
+    case dotDoubleRing   = "dot_double_ring"
+    case dotOnlineBadge  = "dot_online_badge"
+    case dotLivePill     = "dot_live_pill"
+    case signalBars      = "signal_bars"
+    case heartbeatDot    = "heartbeat_dot"
+    case dotPingLive     = "dot_ping_live"
+
+    var id: String { rawValue }
+
+    var group: StudioWidgetGroup {
+        switch self {
+        case .iosClassic, .iosIO, .iosIcon, .iosCompact, .pillOnOff, .neonGlow, .powerButton, .checkboxToggle:
+            return .switches
+        case .barLinear, .barStriped, .barNeonGlow, .barSegmented, .barIndeterminate, .spinArc, .spinDualRing, .ringPercent, .dotsBounce, .waveBars:
+            return .loaders
+        case .dotPulse, .dotRadar, .dotDoubleRing, .dotOnlineBadge, .dotLivePill, .signalBars, .heartbeatDot, .dotPingLive:
+            return .statusDots
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .iosClassic:       return "Apple iOS Chuẩn"
+        case .iosIO:            return "Apple Ký Hiệu I / O"
+        case .iosIcon:          return "Apple Kèm Icon"
+        case .iosCompact:       return "Apple Mini Gọn"
+        case .pillOnOff:        return "Gạt BẬT / TẮT"
+        case .neonGlow:         return "Gạt Neon Sáng"
+        case .powerButton:      return "Nút Nguồn Bật/Tắt"
+        case .checkboxToggle:   return "Ô Tick Chọn"
+        case .barLinear:        return "Thanh Load Mượt"
+        case .barStriped:       return "Thanh Sọc Sáng"
+        case .barNeonGlow:      return "Thanh Neon Tia Sáng"
+        case .barSegmented:     return "Thanh LED 10 Ô"
+        case .barIndeterminate: return "Thanh Quét Radar"
+        case .spinArc:          return "Vòng Xoay ZERO"
+        case .spinDualRing:     return "2 Vòng Xoay Ngược"
+        case .ringPercent:      return "Vòng Tròn %"
+        case .dotsBounce:       return "3 Chấm Nảy Nhịp"
+        case .waveBars:         return "Sóng Server 5 Cột"
+        case .dotPulse:         return "Chấm Xanh Nhịp Thở"
+        case .dotRadar:         return "Chấm Sóng Radar"
+        case .dotDoubleRing:    return "Chấm 2 Vòng Sáng"
+        case .dotOnlineBadge:   return "SERVER ONLINE"
+        case .dotLivePill:      return "Chấm LIVE Động"
+        case .signalBars:       return "Sóng Tín Hiệu 4 Vạch"
+        case .heartbeatDot:     return "Chấm Nhịp Tim"
+        case .dotPingLive:      return "Chấm + Ping ms"
+        }
+    }
+
+    var defaultSize: CGSize {
+        switch self {
+        case .iosClassic:       return CGSize(width: 52, height: 31)
+        case .iosIO:            return CGSize(width: 54, height: 31)
+        case .iosIcon:          return CGSize(width: 56, height: 32)
+        case .iosCompact:       return CGSize(width: 40, height: 24)
+        case .pillOnOff:        return CGSize(width: 72, height: 30)
+        case .neonGlow:         return CGSize(width: 56, height: 31)
+        case .powerButton:      return CGSize(width: 44, height: 44)
+        case .checkboxToggle:   return CGSize(width: 28, height: 28)
+        case .barLinear:        return CGSize(width: 220, height: 24)
+        case .barStriped:       return CGSize(width: 220, height: 14)
+        case .barNeonGlow:      return CGSize(width: 220, height: 14)
+        case .barSegmented:     return CGSize(width: 220, height: 16)
+        case .barIndeterminate: return CGSize(width: 220, height: 12)
+        case .spinArc:          return CGSize(width: 34, height: 34)
+        case .spinDualRing:     return CGSize(width: 40, height: 40)
+        case .ringPercent:      return CGSize(width: 56, height: 56)
+        case .dotsBounce:       return CGSize(width: 54, height: 24)
+        case .waveBars:         return CGSize(width: 48, height: 28)
+        case .dotPulse:         return CGSize(width: 22, height: 22)
+        case .dotRadar:         return CGSize(width: 28, height: 28)
+        case .dotDoubleRing:    return CGSize(width: 28, height: 28)
+        case .dotOnlineBadge:   return CGSize(width: 142, height: 28)
+        case .dotLivePill:      return CGSize(width: 72, height: 26)
+        case .signalBars:       return CGSize(width: 34, height: 24)
+        case .heartbeatDot:     return CGSize(width: 26, height: 26)
+        case .dotPingLive:      return CGSize(width: 106, height: 26)
+        }
+    }
+
+    var minSize: CGSize {
+        switch self {
+        case .dotPulse, .dotRadar, .dotDoubleRing, .heartbeatDot, .checkboxToggle:
+            return CGSize(width: 14, height: 14)
+        case .spinArc, .spinDualRing, .powerButton, .signalBars:
+            return CGSize(width: 20, height: 20)
+        case .barLinear, .barStriped, .barNeonGlow, .barSegmented, .barIndeterminate:
+            return CGSize(width: 72, height: 8)
+        default:
+            return CGSize(width: 32, height: 20)
+        }
+    }
+
+    var defaultTone: StudioSemanticTone {
+        switch self {
+        case .iosClassic, .iosIO, .pillOnOff, .powerButton, .checkboxToggle,
+             .dotPulse, .dotRadar, .dotDoubleRing, .dotOnlineBadge, .signalBars, .heartbeatDot, .dotPingLive:
+            return .green
+        case .dotLivePill:
+            return .red
+        case .barSegmented:
+            return .amber
+        default:
+            return .cyan
+        }
+    }
+
+    var defaultTitleText: String {
+        switch self {
+        case .dotOnlineBadge: return "SERVER ONLINE"
+        case .dotLivePill:    return "LIVE"
+        case .pillOnOff:      return "BẬT"
+        case .barLinear:      return "Đang tải..."
+        default:              return ""
+        }
+    }
+
+    var supportsCustomText: Bool {
+        switch self {
+        case .dotOnlineBadge, .dotLivePill, .pillOnOff, .barLinear:
+            return true
+        default:
+            return false
+        }
+    }
+}
+
+// MARK: - Silky Spring Page Transitions (Matching ZERO ADMIN Video!)
+
+enum StudioPageTransition: String, CaseIterable, Identifiable, Codable {
+    case slideRight  = "slide_right"
+    case curtainDown = "curtain_down"
+    case slideUp     = "slide_up"
+    case zoomFade    = "zoom_fade"
+    case crossfade   = "crossfade"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .slideRight:  return "Trượt phải"
+        case .curtainDown: return "Bung xuống"
+        case .slideUp:     return "Trượt lên"
+        case .zoomFade:    return "Phóng mượt"
+        case .crossfade:   return "Mờ dần"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .slideRight:  return "arrow.right.to.line"
+        case .curtainDown: return "arrow.down.to.line"
+        case .slideUp:     return "arrow.up.to.line"
+        case .zoomFade:    return "sparkles.rectangle.stack"
+        case .crossfade:   return "circle.lefthalf.filled"
+        }
+    }
+}
+
 // MARK: - Text Alignment & Precision Snap Guide Models
 
 enum StudioTextAlign: String, CaseIterable, Identifiable, Codable {
@@ -347,16 +560,18 @@ struct StudioAlertPayload: Identifiable, Equatable {
 // MARK: - Canvas Piece & Page Models
 
 enum CanvasPieceType: String, Codable {
-    case frame = "frame"
-    case icon  = "icon"
-    case badge = "badge"
-    case text  = "text"
+    case frame  = "frame"
+    case icon   = "icon"
+    case badge  = "badge"
+    case text   = "text"
+    case widget = "widget"
 }
 
 struct CanvasPiece: Identifiable, Equatable, Codable {
     var id: String = "pc_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
     var pieceType: CanvasPieceType = .frame
     var frameKind: StudioFrameKind = .accentBarRow
+    var widgetKind: StudioWidgetKind = .iosClassic
     var x: Double
     var y: Double
     var width: Double
@@ -380,8 +595,9 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var textAlign: StudioTextAlign = .leading
     var useMonoFont: Bool = true
 
-    // Interactive wiring
+    // Interactive wiring + Silky Page Transition
     var tapAction: StudioTapActionType = .none
+    var transitionStyle: StudioPageTransition = .slideRight
     var targetPageId: String = ""
     var targetPieceId: String = ""
     var altText: String = ""
@@ -394,16 +610,17 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var isLocked: Bool = false
 
     enum CodingKeys: String, CodingKey {
-        case id, pieceType, frameKind, x, y, width, height, zIndex, cornerRadius
+        case id, pieceType, frameKind, widgetKind, x, y, width, height, zIndex, cornerRadius
         case titleText, subText, iconSymbol, badgeStyle, tone, fxBadge, isToggledOn, isCleanEmptyFrame
         case fontSize, isBoldText, textAlign, useMonoFont
-        case tapAction, targetPageId, targetPieceId, altText, altSymbol, altTone, actionToast, isHiddenByDefault, motionEffect, isDisabled, isLocked
+        case tapAction, transitionStyle, targetPageId, targetPieceId, altText, altSymbol, altTone, actionToast, isHiddenByDefault, motionEffect, isDisabled, isLocked
     }
 
     init(
         id: String = "pc_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))",
         pieceType: CanvasPieceType = .frame,
         frameKind: StudioFrameKind = .accentBarRow,
+        widgetKind: StudioWidgetKind = .iosClassic,
         x: Double,
         y: Double,
         width: Double,
@@ -423,6 +640,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         textAlign: StudioTextAlign = .leading,
         useMonoFont: Bool = true,
         tapAction: StudioTapActionType = .none,
+        transitionStyle: StudioPageTransition = .slideRight,
         targetPageId: String = "",
         targetPieceId: String = "",
         altText: String = "",
@@ -437,6 +655,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.id = id
         self.pieceType = pieceType
         self.frameKind = frameKind
+        self.widgetKind = widgetKind
         self.x = x
         self.y = y
         self.width = width
@@ -456,6 +675,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.textAlign = textAlign
         self.useMonoFont = useMonoFont
         self.tapAction = tapAction
+        self.transitionStyle = transitionStyle
         self.targetPageId = targetPageId
         self.targetPieceId = targetPieceId
         self.altText = altText
@@ -473,6 +693,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         id = try c.decodeIfPresent(String.self, forKey: .id) ?? "pc_\(Int.random(in: 1000...9999))"
         pieceType = try c.decodeIfPresent(CanvasPieceType.self, forKey: .pieceType) ?? .frame
         frameKind = try c.decodeIfPresent(StudioFrameKind.self, forKey: .frameKind) ?? .accentBarRow
+        widgetKind = try c.decodeIfPresent(StudioWidgetKind.self, forKey: .widgetKind) ?? .iosClassic
         x = try c.decodeIfPresent(Double.self, forKey: .x) ?? 180
         y = try c.decodeIfPresent(Double.self, forKey: .y) ?? 180
         width = try c.decodeIfPresent(Double.self, forKey: .width) ?? 160
@@ -492,6 +713,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         textAlign = try c.decodeIfPresent(StudioTextAlign.self, forKey: .textAlign) ?? .leading
         useMonoFont = try c.decodeIfPresent(Bool.self, forKey: .useMonoFont) ?? true
         tapAction = try c.decodeIfPresent(StudioTapActionType.self, forKey: .tapAction) ?? .none
+        transitionStyle = try c.decodeIfPresent(StudioPageTransition.self, forKey: .transitionStyle) ?? .slideRight
         targetPageId = try c.decodeIfPresent(String.self, forKey: .targetPageId) ?? ""
         targetPieceId = try c.decodeIfPresent(String.self, forKey: .targetPieceId) ?? ""
         altText = try c.decodeIfPresent(String.self, forKey: .altText) ?? ""
@@ -506,9 +728,10 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
 
     var displayTitle: String {
         switch pieceType {
-        case .frame: return frameKind.title
-        case .icon:  return "Icon"
-        case .text:  return titleText.isEmpty ? "Chữ" : titleText
+        case .frame:  return frameKind.title
+        case .icon:   return "Icon"
+        case .text:   return titleText.isEmpty ? "Chữ" : titleText
+        case .widget: return widgetKind.title
         case .badge:
             if let fx = fxBadge { return fx.text.isEmpty ? fx.name : fx.text }
             return titleText.isEmpty ? "Nhãn" : titleText
@@ -517,9 +740,10 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
 
     var minSize: CGSize {
         switch pieceType {
-        case .frame: return frameKind.minSize
-        case .icon:  return CGSize(width: 14, height: 14)
-        case .text:  return CGSize(width: 28, height: 18)
+        case .frame:  return frameKind.minSize
+        case .icon:   return CGSize(width: 14, height: 14)
+        case .text:   return CGSize(width: 28, height: 18)
+        case .widget: return widgetKind.minSize
         case .badge:
             if badgeStyle == .counterDot { return CGSize(width: 16, height: 16) }
             return CGSize(width: 32, height: 20)
@@ -527,6 +751,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     }
 
     var isLiveControlFrame: Bool {
+        if pieceType == .widget { return true }
         guard pieceType == .frame else { return false }
         switch frameKind {
         case .searchBar, .singleInput, .multiTextArea, .chipFilterRow, .switchRow, .accordionRow, .compactTwoTierRow:

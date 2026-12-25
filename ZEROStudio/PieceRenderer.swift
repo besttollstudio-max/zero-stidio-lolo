@@ -990,6 +990,18 @@ struct CanvasPieceBodyView: View {
                 isPreviewMode: isPreviewMode,
                 isDisabled: piece.isDisabled
             )
+        case .widget:
+            LiveWidgetPieceView(
+                kind: piece.widgetKind,
+                width: CGFloat(piece.width),
+                height: CGFloat(piece.height),
+                tone: piece.tone,
+                isOn: piece.isToggledOn,
+                titleText: piece.titleText,
+                isPreviewMode: isPreviewMode,
+                isDisabled: piece.isDisabled,
+                onToggle: onToggleSwitch
+            )
         }
     }
 }
