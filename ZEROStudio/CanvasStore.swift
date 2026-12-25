@@ -18,6 +18,14 @@ struct PageLinkEdge: Identifiable {
     let actionLabel: String
 }
 
+
+struct PreviewRenderItem: Identifiable {
+    let id: String
+    let rawPiece: CanvasPiece
+    let resolvedPiece: CanvasPiece
+    let isShared: Bool
+}
+
 @MainActor
 final class CanvasStore: ObservableObject {
     @Published var pages: [StudioPage] = [StudioPage(id: "pg_main", name: "Trang 1", kind: .screen, pieces: [])]
@@ -27,6 +35,7 @@ final class CanvasStore: ObservableObject {
     @Published var toastText: String? = nil
     @Published var customBadges: [ZeroBadgeSpec] = []
     @Published var showLinkTagsInEdit: Bool = true
+    @Published var spawnEmptyShellByDefault: Bool = true
 
     // Live 100% Precision Alignment Guides (While Dragging or Nudging)
     @Published var activeGuides: [SnapGuideLine] = []
@@ -45,6 +54,7 @@ final class CanvasStore: ObservableObject {
     @Published var previewTransition: StudioPageTransition = .slideRight
     @Published var previewIsGoingBack: Bool = false
     @Published var previewSheetStack: [String] = []
+    @Published private(set) var previewStableIds: [String: String] = [:]
     @Published var previewAltStateIds: Set<String> = []
     @Published var previewExpandedIds: Set<String> = []
     @Published var previewToggledVisibilityIds: Set<String> = []
@@ -101,6 +111,102 @@ final class CanvasStore: ObservableObject {
         guard let topId = previewSheetStack.last else { return nil }
         return pages.first(where: { $0.id == topId })
     }
+
+    var activePreviewRenderItems: [PreviewRenderItem] {
+        let page = activePreviewPage
+        let visible = page.pieces
+            .filter { isPieceVisibleInPreview($0) }
+            .sorted { $0.zIndex < $1.zIndex }
+        return visible.map { raw in
+            let resolved = resolvedPieceForPreview(raw)
+            if let stable = previewStableIds[raw.id] {
+                return PreviewRenderItem(id: stable, rawPiece: raw, resolvedPiece: resolved, isShared: true)
+            }
+            return PreviewRenderItem(id: "\(page.id)_\(raw.id)", rawPiece: raw, resolvedPiece: resolved, isShared: false)
+        }
+    }
+
+    private func buildPreviewStableIds() {
+        var mapping: [String: String] = [:]
+        let screens = screenPages
+        guard screens.count >= 2 else {
+            previewStableIds = [:]
+            return
+        }
+
+        // Track canonical shared groups: each group holds representative piece & which pages already used it
+        struct SharedGroup {
+            let groupId: String
+            let rep: CanvasPiece
+            var usedPageIds: Set<String>
+            var pieceIds: [String]
+        }
+
+        var groups: [SharedGroup] = []
+
+        func matchesShared(_ a: CanvasPiece, _ b: CanvasPiece) -> Bool {
+            guard a.pieceType == b.pieceType else { return false }
+            let sameKind: Bool = {
+                switch a.pieceType {
+                case .frame:  return a.frameKind == b.frameKind
+                case .widget: return a.widgetKind == b.widgetKind
+                case .icon:   return a.iconSymbol == b.iconSymbol
+                case .badge:  return a.badgeStyle == b.badgeStyle && a.titleText == b.titleText
+                case .text:   return a.titleText == b.titleText
+                }
+            }()
+            guard sameKind else { return false }
+
+            // 1. Explicitly pinned shared pieces with same morphKey or same type+kind
+            if (a.isPinnedShared || b.isPinnedShared) {
+                if !a.morphKey.isEmpty && a.morphKey == b.morphKey { return true }
+                let topA = a.y - a.height / 2.0
+                let topB = b.y - b.height / 2.0
+                if abs(a.x - b.x) <= 24 && abs(topA - topB) <= 24 { return true }
+            }
+
+            let topA = a.y - a.height / 2.0
+            let topB = b.y - b.height / 2.0
+            let sameAnchor = abs(a.x - b.x) <= 18 && abs(topA - topB) <= 18
+
+            // 2. Status Strip 2-tier ALWAYS morphs smoothly (stays fixed OR stretches height!) when anchored at same top edge
+            if a.pieceType == .frame && a.frameKind == .statusStrip2Tier && sameAnchor {
+                return true
+            }
+
+            // 3. Any other identical piece (same titleText + same x & topEdge, like shared top bar/text/dot) stays rock-solid pinned!
+            if sameAnchor && a.titleText == b.titleText && abs(a.width - b.width) <= 24 {
+                if !a.titleText.isEmpty || a.pieceType == .widget || a.pieceType == .icon {
+                    return true
+                }
+            }
+            return false
+        }
+
+        for pg in screens {
+            for p in pg.pieces {
+                if let gIdx = groups.firstIndex(where: { !$0.usedPageIds.contains(pg.id) && matchesShared($0.rep, p) }) {
+                    groups[gIdx].usedPageIds.insert(pg.id)
+                    groups[gIdx].pieceIds.append(p.id)
+                } else {
+                    groups.append(SharedGroup(
+                        groupId: "shared_\(groups.count)",
+                        rep: p,
+                        usedPageIds: [pg.id],
+                        pieceIds: [p.id]
+                    ))
+                }
+            }
+        }
+
+        for g in groups where g.usedPageIds.count >= 2 {
+            for pid in g.pieceIds {
+                mapping[pid] = g.groupId
+            }
+        }
+        previewStableIds = mapping
+    }
+
 
     init() {
         load()
@@ -537,6 +643,7 @@ final class CanvasStore: ObservableObject {
         previewChipIndex = [:]
         previewInputText = [:]
         previewAlert = nil
+        buildPreviewStableIds()
         previewEnteredAt = Date()
         withAnimation(.easeInOut(duration: 0.2)) {
             isPreviewMode = true
@@ -586,7 +693,7 @@ final class CanvasStore: ObservableObject {
         } else {
             previewTransition = transition
             previewIsGoingBack = false
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+            withAnimation(.spring(response: 0.31, dampingFraction: 0.88)) {
                 previewSheetStack = []
                 if previewPageId != dest.id {
                     previewNavStack.append(previewPageId)
@@ -646,7 +753,7 @@ final class CanvasStore: ObservableObject {
 
     func togglePreviewExpanded(_ id: String) {
         StudioHaptics.light()
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
             if previewExpandedIds.contains(id) {
                 previewExpandedIds.remove(id)
             } else {
@@ -715,7 +822,7 @@ final class CanvasStore: ObservableObject {
                 let lastTrans = previewTransitionStack.popLast() ?? .slideRight
                 previewTransition = lastTrans
                 previewIsGoingBack = true
-                withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                withAnimation(.spring(response: 0.31, dampingFraction: 0.88)) {
                     previewPageId = prev
                 }
             }
@@ -779,10 +886,17 @@ final class CanvasStore: ObservableObject {
         var copy = orig
         copy.id = "pg_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
         copy.name = "\(orig.name) (2)"
-        copy.pieces = orig.pieces.map { p in
-            var np = p
-            np.id = "pc_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
-            return np
+        if let origIdx = pages.firstIndex(where: { $0.id == id }) {
+            for pIdx in pages[origIdx].pieces.indices where pages[origIdx].pieces[pIdx].morphKey.isEmpty {
+                pages[origIdx].pieces[pIdx].morphKey = pages[origIdx].pieces[pIdx].id
+            }
+            let refreshedOrig = pages[origIdx]
+            copy.pieces = refreshedOrig.pieces.map { p in
+                var np = p
+                np.id = "pc_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
+                np.morphKey = p.morphKey
+                return np
+            }
         }
         pages.append(copy)
         currentPageId = copy.id
@@ -905,10 +1019,11 @@ final class CanvasStore: ObservableObject {
             height: h,
             zIndex: maxSame + 1,
             cornerRadius: kind.defaultRadius,
-            titleText: kind.defaultTitleText,
-            subText: kind.defaultSubText,
+            titleText: spawnEmptyShellByDefault ? "" : kind.defaultTitleText,
+            subText: spawnEmptyShellByDefault ? "" : kind.defaultSubText,
             tone: kind.defaultTone,
             isToggledOn: true,
+            isCleanEmptyFrame: spawnEmptyShellByDefault,
             motionEffect: defMotion
         )
         pieces.append(p)
@@ -1143,6 +1258,216 @@ final class CanvasStore: ObservableObject {
         clearLiveGuides()
         save()
         showToast("Đã xóa sạch trang này")
+    }
+
+
+    // MARK: - 1-Tap Pre-Wired Blank ZERO Wireframe (Zero Text · 100% Aligned · Smooth Transitions Ready!)
+
+    func loadBlankZeroWireframe() {
+        recordUndoCheckpoint()
+        StudioHaptics.success()
+
+        let bounds = activeCanvasBounds
+        let cw = bounds.w
+        let cx = cw / 2.0
+        let outerW = min(366.0, cw - 20.0)
+        let innerW = outerW - 24.0
+
+        let pg1Id = "pg_zero_main"
+        let pg2Id = "pg_zero_expand"
+        let pg3Id = "pg_zero_sub"
+
+        // --- PAGE 1: MÀN CHÍNH (Status top + 5 menu rows wired with Trượt ZERO) ---
+        let p1Status = CanvasPiece(
+            id: "zf_p1_status",
+            pieceType: .frame,
+            frameKind: .statusStrip2Tier,
+            x: cx, y: 54, width: outerW, height: 84,
+            zIndex: 40, cornerRadius: 15,
+            titleText: "", subText: "",
+            tone: .green, isToggledOn: true, isCleanEmptyFrame: true,
+            tapAction: .navigatePage, transitionStyle: .curtainDown, targetPageId: pg2Id,
+            motionEffect: .pulse, isPinnedShared: true, morphKey: "top_status_shell"
+        )
+
+        let p1Card = CanvasPiece(
+            id: "zf_p1_card",
+            pieceType: .frame,
+            frameKind: .sectionContainer,
+            x: cx, y: 382, width: outerW, height: 544,
+            zIndex: 20, cornerRadius: 15,
+            titleText: "", subText: "",
+            tone: .cyan, isCleanEmptyFrame: true
+        )
+
+        let rowTones: [StudioSemanticTone] = [.cyan, .green, .amber, .gold, .purple]
+        var p1Pieces: [CanvasPiece] = [p1Status, p1Card]
+        for i in 0..<5 {
+            let row = CanvasPiece(
+                id: "zf_p1_row_\(i)",
+                pieceType: .frame,
+                frameKind: .accentBarRow,
+                x: cx, y: 174 + Double(i) * 58, width: innerW, height: 48,
+                zIndex: 120 + i, cornerRadius: 11,
+                titleText: "", subText: "",
+                tone: rowTones[i], isCleanEmptyFrame: true,
+                tapAction: .navigatePage, transitionStyle: .slideRight, targetPageId: pg3Id
+            )
+            p1Pieces.append(row)
+        }
+
+        // --- PAGE 2: BUNG CHI TIẾT (Same top-edge status stretched smoothly to 320pt + Back button) ---
+        let p2Status = CanvasPiece(
+            id: "zf_p2_status",
+            pieceType: .frame,
+            frameKind: .statusStrip2Tier,
+            x: cx, y: 172, width: outerW, height: 320,
+            zIndex: 40, cornerRadius: 15,
+            titleText: "", subText: "",
+            tone: .green, isToggledOn: true, isCleanEmptyFrame: true,
+            motionEffect: .pulse, isPinnedShared: true, morphKey: "top_status_shell"
+        )
+
+        let p2Back = CanvasPiece(
+            id: "zf_p2_back",
+            pieceType: .frame,
+            frameKind: .actionButton,
+            x: cx + outerW / 2.0 - 44, y: 36, width: 64, height: 28,
+            zIndex: 200, cornerRadius: 8,
+            titleText: "", subText: "",
+            tone: .cyan, isCleanEmptyFrame: true,
+            tapAction: .goBack
+        )
+
+        let p2Banner = CanvasPiece(
+            id: "zf_p2_banner",
+            pieceType: .frame,
+            frameKind: .coloredBanner,
+            x: cx, y: 132, width: innerW, height: 64,
+            zIndex: 130, cornerRadius: 11,
+            titleText: "", subText: "",
+            tone: .cyan, isCleanEmptyFrame: true
+        )
+
+        let p2Stat = CanvasPiece(
+            id: "zf_p2_stat",
+            pieceType: .frame,
+            frameKind: .statMetricCard,
+            x: cx, y: 214, width: innerW, height: 76,
+            zIndex: 131, cornerRadius: 11,
+            titleText: "", subText: "",
+            tone: .green, isCleanEmptyFrame: true
+        )
+
+        let p2Action = CanvasPiece(
+            id: "zf_p2_btn",
+            pieceType: .frame,
+            frameKind: .actionButton,
+            x: cx, y: 290, width: innerW, height: 40,
+            zIndex: 132, cornerRadius: 10,
+            titleText: "", subText: "",
+            tone: .red, isCleanEmptyFrame: true,
+            tapAction: .goBack
+        )
+
+        let p2Pieces: [CanvasPiece] = [p2Status, p2Back, p2Banner, p2Stat, p2Action]
+
+        // --- PAGE 3: MÀN CON TRƯỢT (Top status stays 100% pinned · Body slides in smoothly) ---
+        let p3Status = CanvasPiece(
+            id: "zf_p3_status",
+            pieceType: .frame,
+            frameKind: .statusStrip2Tier,
+            x: cx, y: 54, width: outerW, height: 84,
+            zIndex: 40, cornerRadius: 15,
+            titleText: "", subText: "",
+            tone: .green, isToggledOn: true, isCleanEmptyFrame: true,
+            tapAction: .navigatePage, transitionStyle: .curtainDown, targetPageId: pg2Id,
+            motionEffect: .pulse, isPinnedShared: true, morphKey: "top_status_shell"
+        )
+
+        let p3Card = CanvasPiece(
+            id: "zf_p3_card",
+            pieceType: .frame,
+            frameKind: .sectionContainer,
+            x: cx, y: 382, width: outerW, height: 544,
+            zIndex: 20, cornerRadius: 15,
+            titleText: "", subText: "",
+            tone: .cyan, isCleanEmptyFrame: true
+        )
+
+        let p3Back = CanvasPiece(
+            id: "zf_p3_back",
+            pieceType: .frame,
+            frameKind: .actionButton,
+            x: cx + outerW / 2.0 - 44, y: 134, width: 64, height: 28,
+            zIndex: 200, cornerRadius: 8,
+            titleText: "", subText: "",
+            tone: .cyan, isCleanEmptyFrame: true,
+            tapAction: .goBack
+        )
+
+        let p3Search = CanvasPiece(
+            id: "zf_p3_search",
+            pieceType: .frame,
+            frameKind: .searchBar,
+            x: cx, y: 184, width: innerW, height: 38,
+            zIndex: 120, cornerRadius: 9,
+            titleText: "", subText: "",
+            tone: .muted, isCleanEmptyFrame: true
+        )
+
+        let p3Chips = CanvasPiece(
+            id: "zf_p3_chips",
+            pieceType: .frame,
+            frameKind: .chipFilterRow,
+            x: cx, y: 232, width: innerW, height: 34,
+            zIndex: 121, cornerRadius: 8,
+            titleText: "", subText: "",
+            tone: .cyan, isCleanEmptyFrame: true
+        )
+
+        let p3Switch1 = CanvasPiece(
+            id: "zf_p3_sw1",
+            pieceType: .frame,
+            frameKind: .switchRow,
+            x: cx, y: 290, width: innerW, height: 54,
+            zIndex: 122, cornerRadius: 11,
+            titleText: "", subText: "",
+            tone: .cyan, isToggledOn: true, isCleanEmptyFrame: true
+        )
+
+        let p3Switch2 = CanvasPiece(
+            id: "zf_p3_sw2",
+            pieceType: .frame,
+            frameKind: .switchRow,
+            x: cx, y: 354, width: innerW, height: 54,
+            zIndex: 123, cornerRadius: 11,
+            titleText: "", subText: "",
+            tone: .green, isToggledOn: false, isCleanEmptyFrame: true
+        )
+
+        let p3Accordion = CanvasPiece(
+            id: "zf_p3_acc",
+            pieceType: .frame,
+            frameKind: .accordionRow,
+            x: cx, y: 418, width: innerW, height: 50,
+            zIndex: 124, cornerRadius: 11,
+            titleText: "", subText: "",
+            tone: .amber, isCleanEmptyFrame: true
+        )
+
+        let p3Pieces: [CanvasPiece] = [p3Status, p3Card, p3Back, p3Search, p3Chips, p3Switch1, p3Switch2, p3Accordion]
+
+        pages = [
+            StudioPage(id: pg1Id, name: "Màn Chính", kind: .screen, pieces: p1Pieces),
+            StudioPage(id: pg2Id, name: "Chi Tiết Bung", kind: .screen, pieces: p2Pieces),
+            StudioPage(id: pg3Id, name: "Màn Con", kind: .screen, pieces: p3Pieces)
+        ]
+        currentPageId = pg1Id
+        selectedId = nil
+        clearLiveGuides()
+        save()
+        showToast("✓ Đã nạp 3 trang khung trống & nối sẵn hiệu ứng!")
     }
 
     func clearAllPages() {

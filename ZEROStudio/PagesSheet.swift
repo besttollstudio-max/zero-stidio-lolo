@@ -48,6 +48,25 @@ struct PagesSheet: View {
                             .buttonStyle(ZeroScaleButtonStyle())
                         }
 
+                        Button(action: {
+                            store.loadBlankZeroWireframe()
+                            dismiss()
+                        }) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "square.grid.2x2.fill").font(.system(size: 11.5, weight: .bold))
+                                Text("Nạp Bộ Khung Trống (3 Trang · Đã Nối Hiệu Ứng)")
+                                    .font(.system(size: 10.8, weight: .bold, design: .monospaced))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
+                            .foregroundColor(ZeroTheme.amber)
+                            .frame(maxWidth: .infinity).frame(height: 36)
+                            .background(ZeroTheme.badgeAmberBg.opacity(0.85))
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(ZeroTheme.amber.opacity(0.5), lineWidth: 1))
+                        }
+                        .buttonStyle(ZeroScaleButtonStyle())
+
                         // VISUAL FLOW MAP: SƠ ĐỒ NỐI TRANG
                         let allEdges = store.allNavigationEdges
                         if !allEdges.isEmpty {

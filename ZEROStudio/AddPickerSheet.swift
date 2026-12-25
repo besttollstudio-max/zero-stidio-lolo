@@ -178,7 +178,33 @@ struct AddPickerSheet: View {
     // =========================================================================
 
     private var framesTabContent: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
+            Button(action: {
+                StudioHaptics.selection()
+                store.spawnEmptyShellByDefault.toggle()
+            }) {
+                HStack(spacing: 8) {
+                    Image(systemName: store.spawnEmptyShellByDefault ? "checkmark.square.fill" : "square")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(store.spawnEmptyShellByDefault ? ZeroTheme.green : ZeroTheme.textMuted)
+                    Text("Thả khung vỏ trống (không chữ sẵn)")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textWhite)
+                    Spacer()
+                    Text(store.spawnEmptyShellByDefault ? "BẬT" : "TẮT")
+                        .font(.system(size: 9.8, weight: .bold, design: .monospaced))
+                        .foregroundColor(store.spawnEmptyShellByDefault ? ZeroTheme.bgOuter : ZeroTheme.textMuted)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(store.spawnEmptyShellByDefault ? ZeroTheme.green : ZeroTheme.bgInput)
+                        .clipShape(Capsule())
+                }
+                .padding(.horizontal, 11).frame(height: 38)
+                .background(ZeroTheme.bgInner)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(store.spawnEmptyShellByDefault ? ZeroTheme.green.opacity(0.5) : ZeroTheme.hairline, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+
             ForEach(StudioFrameGroup.allCases) { group in
                 let kinds = StudioFrameKind.allCases.filter { $0.group == group }
                 VStack(alignment: .leading, spacing: 8) {

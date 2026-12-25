@@ -91,6 +91,25 @@ struct InteractivePreviewPieceView: View {
     let rawPiece: CanvasPiece
     @ObservedObject var store: CanvasStore
 
+    private var isExpandedBox: Bool {
+        store.previewExpandedIds.contains(rawPiece.id)
+    }
+
+    private var expandedYOffset: CGFloat {
+        guard isExpandedBox && rawPiece.pieceType == .frame else { return 0 }
+        let baseH = CGFloat(resolvedPiece.height)
+        switch rawPiece.frameKind {
+        case .statusStrip2Tier:
+            let openH = max(baseH + 236, 326)
+            return (openH - baseH) / 2.0
+        case .accordionRow:
+            let openH = max(baseH + 92, 146)
+            return (openH - baseH) / 2.0
+        default:
+            return 0
+        }
+    }
+
     var body: some View {
         let isLiveFrame = rawPiece.isLiveControlFrame && rawPiece.tapAction == .none && !rawPiece.isDisabled
         let useButton = rawPiece.isInteractive && !isLiveFrame
@@ -125,8 +144,12 @@ struct InteractivePreviewPieceView: View {
                 pieceBody
             }
         }
-        .position(x: CGFloat(resolvedPiece.x), y: CGFloat(resolvedPiece.y))
-        .zIndex(Double(resolvedPiece.zIndex))
+        .position(
+            x: CGFloat(resolvedPiece.x),
+            y: CGFloat(resolvedPiece.y) + expandedYOffset
+        )
+        .zIndex(Double(resolvedPiece.zIndex) + (isExpandedBox ? 900 : 0))
+        .animation(.spring(response: 0.32, dampingFraction: 0.86), value: isExpandedBox)
     }
 }
 
@@ -358,36 +381,57 @@ struct ContentView: View {
     }
 
     private var blankPlusCenter: some View {
-        HStack(spacing: 16) {
-            Button(action: {
-                StudioHaptics.medium()
-                showAddSheet = true
-            }) {
-                Image(systemName: "plus")
-                    .font(.system(size: 26, weight: .bold))
-                    .foregroundColor(ZeroTheme.cyan)
-                    .frame(width: 62, height: 62)
-                    .background(ZeroTheme.bgInner)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(ZeroTheme.cyan.opacity(0.55), lineWidth: 1.2))
-                    .shadow(color: ZeroTheme.cyan.opacity(0.18), radius: 14, y: 4)
-            }
-            .buttonStyle(ZeroScaleButtonStyle(scale: 0.93))
+        VStack(spacing: 18) {
+            HStack(spacing: 16) {
+                Button(action: {
+                    StudioHaptics.medium()
+                    showAddSheet = true
+                }) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 26, weight: .bold))
+                        .foregroundColor(ZeroTheme.cyan)
+                        .frame(width: 62, height: 62)
+                        .background(ZeroTheme.bgInner)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(ZeroTheme.cyan.opacity(0.55), lineWidth: 1.2))
+                        .shadow(color: ZeroTheme.cyan.opacity(0.18), radius: 14, y: 4)
+                }
+                .buttonStyle(ZeroScaleButtonStyle(scale: 0.93))
 
-            Button(action: {
-                _ = store.addText()
-                popoverMode = .adjust
-            }) {
-                Text("T")
-                    .font(.system(size: 23, weight: .bold, design: .monospaced))
-                    .foregroundColor(ZeroTheme.green)
-                    .frame(width: 62, height: 62)
-                    .background(ZeroTheme.bgInner)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(ZeroTheme.green.opacity(0.5), lineWidth: 1.2))
-                    .shadow(color: ZeroTheme.green.opacity(0.14), radius: 14, y: 4)
+                Button(action: {
+                    _ = store.addText()
+                    popoverMode = .adjust
+                }) {
+                    Text("T")
+                        .font(.system(size: 23, weight: .bold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.green)
+                        .frame(width: 62, height: 62)
+                        .background(ZeroTheme.bgInner)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(ZeroTheme.green.opacity(0.5), lineWidth: 1.2))
+                        .shadow(color: ZeroTheme.green.opacity(0.14), radius: 14, y: 4)
+                }
+                .buttonStyle(ZeroScaleButtonStyle(scale: 0.93))
             }
-            .buttonStyle(ZeroScaleButtonStyle(scale: 0.93))
+
+            if store.currentPage.kind == .screen {
+                Button(action: {
+                    store.loadBlankZeroWireframe()
+                }) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "square.grid.2x2.fill")
+                            .font(.system(size: 12, weight: .bold))
+                        Text("Nạp Khung Trống (Đã Nối Hiệu Ứng)")
+                            .font(.system(size: 11.2, weight: .bold, design: .monospaced))
+                    }
+                    .foregroundColor(ZeroTheme.amber)
+                    .padding(.horizontal, 15).frame(height: 38)
+                    .background(ZeroTheme.badgeAmberBg.opacity(0.85))
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(ZeroTheme.amber.opacity(0.55), lineWidth: 1))
+                }
+                .buttonStyle(ZeroScaleButtonStyle())
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -599,24 +643,26 @@ struct ContentView: View {
         let back = store.previewIsGoingBack
         switch store.previewTransition {
         case .slideRight:
+            // Exact ZERO ADMIN ContentView.swift card slide: old content fades in place, new card glides smoothly from trailing (or leading on Back)!
             return .asymmetric(
-                insertion: .move(edge: back ? .leading : .trailing).combined(with: .opacity),
-                removal: .move(edge: back ? .trailing : .leading).combined(with: .opacity)
+                insertion: .opacity.combined(with: .move(edge: back ? .leading : .trailing)),
+                removal: .opacity
             )
         case .curtainDown:
+            // Exact ZERO ADMIN ServerStatusCard expand: shared card stretches smoothly while detail content drops from top!
             return .asymmetric(
-                insertion: .move(edge: back ? .bottom : .top).combined(with: .opacity),
-                removal: .move(edge: back ? .top : .bottom).combined(with: .opacity)
+                insertion: .opacity.combined(with: .move(edge: back ? .bottom : .top)),
+                removal: .opacity
             )
         case .slideUp:
             return .asymmetric(
-                insertion: .move(edge: back ? .top : .bottom).combined(with: .opacity),
+                insertion: .opacity.combined(with: .move(edge: back ? .top : .bottom)),
                 removal: .opacity
             )
         case .zoomFade:
             return .asymmetric(
                 insertion: .scale(scale: back ? 1.04 : 0.94).combined(with: .opacity),
-                removal: .scale(scale: back ? 0.94 : 1.04).combined(with: .opacity)
+                removal: .opacity
             )
         case .crossfade:
             return .opacity
@@ -626,24 +672,25 @@ struct ContentView: View {
     private var fullScreenPreviewView: some View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
-                let activePage = store.activePreviewPage
+                let renderItems = store.activePreviewRenderItems
+                let nonSharedTransition = activePageTransition
+
                 ZStack(alignment: .topLeading) {
                     ZeroTheme.bgOuter
                         .contentShape(Rectangle())
                         .onTapGesture { store.dismissKeyboard() }
 
-                    ForEach(activePage.pieces.sorted { $0.zIndex < $1.zIndex }) { rawPiece in
-                        if store.isPieceVisibleInPreview(rawPiece) {
-                            let resolved = store.resolvedPieceForPreview(rawPiece)
-                            InteractivePreviewPieceView(resolvedPiece: resolved, rawPiece: rawPiece, store: store)
-                                .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                        }
+                    ForEach(renderItems) { item in
+                        InteractivePreviewPieceView(
+                            resolvedPiece: item.resolvedPiece,
+                            rawPiece: item.rawPiece,
+                            store: store
+                        )
+                        .transition(item.isShared ? .identity : nonSharedTransition)
                     }
                 }
-                .id(activePage.id)
                 .frame(width: geo.size.width, height: geo.size.height)
                 .clipped()
-                .transition(activePageTransition)
 
                 if let sheetPage = store.activePreviewSheet {
                     Color.black.opacity(0.55)
@@ -1536,17 +1583,42 @@ struct ContentView: View {
     }
 
     private func disabledPill(_ sel: CanvasPiece) -> some View {
-        Button(action: {
-            StudioHaptics.selection()
-            store.updatePiece(sel.id) { $0.isDisabled.toggle() }
-        }) {
-            Text(sel.isDisabled ? "Đã mờ" : "Bình thường")
-                .font(.system(size: 9.8, weight: .semibold, design: .monospaced))
-                .foregroundColor(sel.isDisabled ? .white : ZeroTheme.textMuted)
-                .padding(.horizontal, 9).frame(height: 26)
-                .background(sel.isDisabled ? ZeroTheme.red : ZeroTheme.bgInput)
+        HStack(spacing: 5) {
+            Button(action: {
+                StudioHaptics.selection()
+                store.updatePiece(sel.id) {
+                    $0.isPinnedShared.toggle()
+                    if $0.isPinnedShared && $0.morphKey.isEmpty {
+                        $0.morphKey = $0.id
+                    }
+                }
+                store.showToast(sel.isPinnedShared ? "Đã tắt Ghim cố định" : "📌 Đã ghim đứng yên / co dãn mượt khi chuyển trang")
+            }) {
+                HStack(spacing: 3) {
+                    Image(systemName: sel.isPinnedShared ? "pin.fill" : "pin")
+                        .font(.system(size: 9, weight: .bold))
+                    Text(sel.isPinnedShared ? "Đang ghim" : "Ghim")
+                        .font(.system(size: 9.6, weight: .semibold, design: .monospaced))
+                }
+                .foregroundColor(sel.isPinnedShared ? ZeroTheme.bgOuter : ZeroTheme.textMuted)
+                .padding(.horizontal, 8.5).frame(height: 26)
+                .background(sel.isPinnedShared ? ZeroTheme.amber : ZeroTheme.bgInput)
                 .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+
+            Button(action: {
+                StudioHaptics.selection()
+                store.updatePiece(sel.id) { $0.isDisabled.toggle() }
+            }) {
+                Text(sel.isDisabled ? "Đã mờ" : "Bình thường")
+                    .font(.system(size: 9.6, weight: .semibold, design: .monospaced))
+                    .foregroundColor(sel.isDisabled ? .white : ZeroTheme.textMuted)
+                    .padding(.horizontal, 8.5).frame(height: 26)
+                    .background(sel.isDisabled ? ZeroTheme.red : ZeroTheme.bgInput)
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
     }
 }

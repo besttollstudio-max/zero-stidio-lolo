@@ -395,8 +395,8 @@ enum StudioPageTransition: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .slideRight:  return "Trượt phải"
-        case .curtainDown: return "Bung xuống"
+        case .slideRight:  return "Trượt ZERO"
+        case .curtainDown: return "Bung thẻ"
         case .slideUp:     return "Trượt lên"
         case .zoomFade:    return "Phóng mượt"
         case .crossfade:   return "Mờ dần"
@@ -608,12 +608,14 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var motionEffect: StudioMotionEffect = .none
     var isDisabled: Bool = false
     var isLocked: Bool = false
+    var isPinnedShared: Bool = false
+    var morphKey: String = ""
 
     enum CodingKeys: String, CodingKey {
         case id, pieceType, frameKind, widgetKind, x, y, width, height, zIndex, cornerRadius
         case titleText, subText, iconSymbol, badgeStyle, tone, fxBadge, isToggledOn, isCleanEmptyFrame
         case fontSize, isBoldText, textAlign, useMonoFont
-        case tapAction, transitionStyle, targetPageId, targetPieceId, altText, altSymbol, altTone, actionToast, isHiddenByDefault, motionEffect, isDisabled, isLocked
+        case tapAction, transitionStyle, targetPageId, targetPieceId, altText, altSymbol, altTone, actionToast, isHiddenByDefault, motionEffect, isDisabled, isLocked, isPinnedShared, morphKey
     }
 
     init(
@@ -650,7 +652,9 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         isHiddenByDefault: Bool = false,
         motionEffect: StudioMotionEffect = .none,
         isDisabled: Bool = false,
-        isLocked: Bool = false
+        isLocked: Bool = false,
+        isPinnedShared: Bool = false,
+        morphKey: String = ""
     ) {
         self.id = id
         self.pieceType = pieceType
@@ -686,6 +690,8 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.motionEffect = motionEffect
         self.isDisabled = isDisabled
         self.isLocked = isLocked
+        self.isPinnedShared = isPinnedShared
+        self.morphKey = morphKey
     }
 
     init(from decoder: Decoder) throws {
@@ -724,6 +730,8 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         motionEffect = try c.decodeIfPresent(StudioMotionEffect.self, forKey: .motionEffect) ?? .none
         isDisabled = try c.decodeIfPresent(Bool.self, forKey: .isDisabled) ?? false
         isLocked = try c.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
+        isPinnedShared = try c.decodeIfPresent(Bool.self, forKey: .isPinnedShared) ?? false
+        morphKey = try c.decodeIfPresent(String.self, forKey: .morphKey) ?? ""
     }
 
     var displayTitle: String {
@@ -754,7 +762,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         if pieceType == .widget { return true }
         guard pieceType == .frame else { return false }
         switch frameKind {
-        case .searchBar, .singleInput, .multiTextArea, .chipFilterRow, .switchRow, .accordionRow, .compactTwoTierRow:
+        case .statusStrip2Tier, .searchBar, .singleInput, .multiTextArea, .chipFilterRow, .switchRow, .accordionRow, .compactTwoTierRow:
             return true
         default:
             return false
