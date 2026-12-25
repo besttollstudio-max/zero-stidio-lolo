@@ -48,6 +48,8 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     case skeletonCard   = "skeleton_card"
     case emptyStateCard = "empty_state_card"
     case offlineErrorCard = "offline_error_card"
+    case metricChart      = "metric_chart"
+    case codeBlock        = "code_block"
 
     // 2. KHUNG VỪA & THANH (18)
     case bentoSquare    = "bento_square"
@@ -72,6 +74,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     case pushBannerCard = "push_banner_card"
     case inlineErrorBar = "inline_error_bar"
     case posterCard     = "poster_card"
+    case uptimeBars     = "uptime_bars"
 
     // 3. Ô NHỎ & LINH KIỆN LẺ (22)
     case pillSingle     = "pill_single"
@@ -98,6 +101,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     case dashedBox      = "dashed_box"
     case loadingHudBox  = "loading_hud_box"
     case pagerDots      = "pager_dots"
+    case ringGauge      = "ring_gauge"
 
     var id: String { rawValue }
 
@@ -105,12 +109,12 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .heroCard, .mediumBanner, .tallContainer, .largeSquare, .media16x9,
              .sheetCard, .topBar, .headerBar, .floatingDock, .dockCenterFAB, .tabBarFlush,
-             .progressCard, .sunkenPanel, .mapCanvas, .receiptCard, .numPadGrid, .skeletonCard, .emptyStateCard, .offlineErrorCard:
+             .progressCard, .sunkenPanel, .mapCanvas, .receiptCard, .numPadGrid, .skeletonCard, .emptyStateCard, .offlineErrorCard, .metricChart, .codeBlock:
             return .large
         case .bentoSquare, .bentoTall, .bentoWide, .productCard, .voucherTicket,
              .routeTrackCard, .pinCodeRow, .bankCard, .kpiThirdTile, .shortcutTile,
              .singleRow, .richRow, .inputField, .textArea, .segmentedBar,
-             .primaryBtnWide, .outlineBtnWide, .searchBar, .alertStrip, .pushBannerCard, .inlineErrorBar, .posterCard:
+             .primaryBtnWide, .outlineBtnWide, .searchBar, .alertStrip, .pushBannerCard, .inlineErrorBar, .posterCard, .uptimeBars:
             return .medium
         default:
             return .small
@@ -143,6 +147,8 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .skeletonCard:   return "Khung Đang Tải Mờ"
         case .emptyStateCard: return "Khung Màn Trống"
         case .offlineErrorCard: return "Khung Lỗi / Mất Mạng"
+        case .metricChart:      return "Biểu Đồ Cột Live"
+        case .codeBlock:        return "Khung Mã / Terminal"
 
         case .bentoSquare:    return "Ô Vuông Bento"
         case .bentoTall:      return "Ô Chữ Nhật Đứng"
@@ -166,6 +172,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .pushBannerCard: return "Banner Đẩy Trên Cùng"
         case .inlineErrorBar: return "Thanh Lỗi Đỏ Tại Chỗ"
         case .posterCard:     return "Thẻ Poster Phim"
+        case .uptimeBars:     return "Vạch Uptime 99.9%"
 
         case .pillSingle:     return "Viên Thuốc"
         case .statusPill:     return "Viên Chấm Màu"
@@ -191,6 +198,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .dashedBox:      return "Ô Viền Nét Đứt"
         case .loadingHudBox:  return "Ô Xoay Đang Xử Lý"
         case .pagerDots:      return "Chấm Trang Trượt"
+        case .ringGauge:      return "Vòng % CPU / RAM"
         }
     }
 
@@ -215,6 +223,8 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .skeletonCard:   return CGSize(width: 344, height: 112)
         case .emptyStateCard: return CGSize(width: 320, height: 186)
         case .offlineErrorCard: return CGSize(width: 328, height: 176)
+        case .metricChart:      return CGSize(width: 344, height: 132)
+        case .codeBlock:        return CGSize(width: 344, height: 158)
 
         case .bentoSquare:    return CGSize(width: 166, height: 120)
         case .bentoTall:      return CGSize(width: 166, height: 184)
@@ -238,6 +248,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .pushBannerCard: return CGSize(width: 346, height: 74)
         case .inlineErrorBar: return CGSize(width: 340, height: 38)
         case .posterCard:     return CGSize(width: 146, height: 196)
+        case .uptimeBars:     return CGSize(width: 344, height: 42)
 
         case .pillSingle:     return CGSize(width: 86,  height: 28)
         case .statusPill:     return CGSize(width: 96,  height: 28)
@@ -263,6 +274,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .dashedBox:      return CGSize(width: 128, height: 64)
         case .loadingHudBox:  return CGSize(width: 108, height: 108)
         case .pagerDots:      return CGSize(width: 76, height: 16)
+        case .ringGauge:      return CGSize(width: 86, height: 86)
         }
     }
 
@@ -451,7 +463,17 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
             case .finance:
                 return [.heroCard, .mediumBanner, .singleRow, .segmentedBar, .sliderThin, .qrMiniBox, .pinCodeRow, .receiptCard, .primaryBtnWide, .outlineBtnWide, .floatingDock]
             case .admin:
-                return [.topBar, .tallContainer, .heroCard, .sunkenPanel, .shortcutTile, .singleRow, .inputField, .switchToggle, .progressThin, .miniBtnSub, .alertStrip, .dividerLine]
+                return [
+                    .headerBar, .tabBarFlush, .topBar, .heroCard, .mediumBanner,
+                    .tallContainer, .sunkenPanel, .metricChart, .codeBlock,
+                    .uptimeBars, .ringGauge, .kpiThirdTile, .bentoSquare,
+                    .shortcutTile, .singleRow, .richRow, .searchBar, .segmentedBar,
+                    .inputField, .textArea, .switchToggle, .progressThin, .sliderThin,
+                    .avatarSmall, .avatarStory, .avatarLarge, .iconBoxSmall, .circleIcon,
+                    .pillSingle, .statusPill, .alertStrip, .dividerLine, .sheetCard,
+                    .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard,
+                    .offlineErrorCard, .loadingHudBox
+                ]
             default:
                 return [.heroCard, .bentoTall, .bentoSquare, .singleRow, .media16x9, .avatarLarge, .switchToggle, .progressThin, .primaryBtnWide, .floatingDock]
             }

@@ -152,6 +152,20 @@ struct StudioThemePack: Identifiable, Equatable {
         case "vcb_emerald":   return Color(studioHex: "#065F46")
         case "stripe_clean":  return Color(studioHex: "#4F46E5")
         case "be_yellow":     return Color(studioHex: "#18181C")
+        case "zero_admin":    return Color(studioHex: "#0E131D")
+        case "github_dark":   return Color(studioHex: "#161B22")
+        case "vercel_black":  return Color(studioHex: "#000000")
+        case "vscode_dark":   return Color(studioHex: "#252526")
+        case "supabase_db":   return Color(studioHex: "#161616")
+        case "linear":        return Color(studioHex: "#111322")
+        case "crimson":       return Color(studioHex: "#230F14")
+        case "hacker":        return Color(studioHex: "#0A1A13")
+        case "dracula":       return Color(studioHex: "#21222C")
+        case "minimal":       return Color(studioHex: "#12151E")
+        case "amoled":        return Color(studioHex: "#000000")
+        case "titanium":      return Color(studioHex: "#191A1F")
+        case "monochrome":    return Color(studioHex: "#111111")
+        case "nord":          return Color(studioHex: "#1A202C")
         default:              return accent
         }
     }
@@ -165,6 +179,20 @@ struct StudioThemePack: Identifiable, Equatable {
         case "tpbank_purple": return Color(studioHex: "#7C3AED")
         case "vnpay_qr":      return Color(studioHex: "#1B8AF5")
         case "zalopay_blue":  return Color(studioHex: "#1884FF")
+        case "zero_admin":    return Color(studioHex: "#172033")
+        case "github_dark":   return Color(studioHex: "#0D1117")
+        case "vercel_black":  return Color(studioHex: "#0E0E0E")
+        case "vscode_dark":   return Color(studioHex: "#1E1E1E")
+        case "supabase_db":   return Color(studioHex: "#1F2924")
+        case "linear":        return Color(studioHex: "#1A1E36")
+        case "crimson":       return Color(studioHex: "#38151D")
+        case "hacker":        return Color(studioHex: "#102C20")
+        case "dracula":       return Color(studioHex: "#2B2D42")
+        case "minimal":       return Color(studioHex: "#1A1F2E")
+        case "amoled":        return Color(studioHex: "#0D1017")
+        case "titanium":      return Color(studioHex: "#24262D")
+        case "monochrome":    return Color(studioHex: "#1D1D1D")
+        case "nord":          return Color(studioHex: "#252D3D")
         default:              return accent
         }
     }
@@ -535,7 +563,7 @@ enum StudioThemeCatalog {
     private static let adminPacks: [StudioThemePack] = [
         StudioThemePack(
             id: "zero_admin", group: .admin, name: "Admin Dark", badge: "ADMIN",
-            subtitle: "Obsidian Dark Mode · Chuẩn ZERO DEPLOY", isLight: false,
+            subtitle: "Admin Server Pro · Online, User, CPU/RAM 1-1", isLight: false,
             bgHex: "#0C0E12", cardHex: "#14171F", sunkenHex: "#1A1E28", elevatedHex: "#1E2433",
             accentHex: "#56D6F8", secondHex: "#40E894", borderHex: "#2B3447",
             primaryTextHex: "#FFFFFF", mutedTextHex: "#8792A8", accentTextHex: "#080A0E", secondTextHex: "#080A0E",
@@ -583,7 +611,7 @@ enum StudioThemeCatalog {
         ),
         StudioThemePack(
             id: "linear", group: .admin, name: "Linear Tím", badge: "LINEAR",
-            subtitle: "Midnight Indigo · Dashboard SaaS cao cấp", isLight: false,
+            subtitle: "Linear Ops · Issues, Inbox, Active Cycle 1-1", isLight: false,
             bgHex: "#0B0C14", cardHex: "#141626", sunkenHex: "#0E101C", elevatedHex: "#1D2038",
             accentHex: "#818CF8", secondHex: "#38BDF8", borderHex: "#2C3052",
             primaryTextHex: "#F8FAFC", mutedTextHex: "#8C92B8", accentTextHex: "#080A0E", secondTextHex: "#080A0E",
@@ -615,7 +643,7 @@ enum StudioThemeCatalog {
         ),
         StudioThemePack(
             id: "github_dark", group: .admin, name: "GitHub Dark", badge: "GH",
-            subtitle: "Kho mã nguồn · Xanh than + Xanh dương Git", isLight: false,
+            subtitle: "GitHub Mobile · My Work, Repo, Actions 1-1", isLight: false,
             bgHex: "#0D1117", cardHex: "#161B22", sunkenHex: "#11161D", elevatedHex: "#21262D",
             accentHex: "#58A6FF", secondHex: "#3FB950", borderHex: "#30363D",
             primaryTextHex: "#E6EDF3", mutedTextHex: "#8B949E", accentTextHex: "#080A0E", secondTextHex: "#080A0E",
@@ -623,7 +651,7 @@ enum StudioThemeCatalog {
         ),
         StudioThemePack(
             id: "vercel_black", group: .admin, name: "Vercel Đen", badge: "VERCEL",
-            subtitle: "Cloud deploy · Đen tuyệt đối + Viền mảnh", isLight: false,
+            subtitle: "Vercel Cloud · Deploy, Analytics, WAF 1-1", isLight: false,
             bgHex: "#000000", cardHex: "#0A0A0A", sunkenHex: "#050505", elevatedHex: "#141414",
             accentHex: "#FFFFFF", secondHex: "#0070F3", borderHex: "#262626",
             primaryTextHex: "#EDEDED", mutedTextHex: "#888888", accentTextHex: "#080A0E", secondTextHex: "#FFFFFF",
@@ -631,7 +659,7 @@ enum StudioThemeCatalog {
         ),
         StudioThemePack(
             id: "vscode_dark", group: .admin, name: "VS Code", badge: "VSC",
-            subtitle: "Trình viết code · Xám chì + Xanh dương IDE", isLight: false,
+            subtitle: "VS Code IDE · Explorer, Code, Git, Terminal 1-1", isLight: false,
             bgHex: "#1E1E1E", cardHex: "#252526", sunkenHex: "#1A1A1A", elevatedHex: "#2D2D30",
             accentHex: "#007ACC", secondHex: "#4EC9B0", borderHex: "#3E3E42",
             primaryTextHex: "#D4D4D4", mutedTextHex: "#858585", accentTextHex: "#FFFFFF", secondTextHex: "#080A0E",
@@ -639,7 +667,7 @@ enum StudioThemeCatalog {
         ),
         StudioThemePack(
             id: "supabase_db", group: .admin, name: "Supabase DB", badge: "DB",
-            subtitle: "Database Console · Than chì + Xanh ngọc lục", isLight: false,
+            subtitle: "Supabase DB · Tables, SQL, Auth Users 1-1", isLight: false,
             bgHex: "#121212", cardHex: "#1C1C1C", sunkenHex: "#161616", elevatedHex: "#262626",
             accentHex: "#3ECF8E", secondHex: "#38BDF8", borderHex: "#2E2E2E",
             primaryTextHex: "#EDEDED", mutedTextHex: "#8F8F8F", accentTextHex: "#080A0E", secondTextHex: "#080A0E",

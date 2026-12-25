@@ -1035,7 +1035,7 @@ struct ContentView: View {
             }
             .buttonStyle(StudioTapScaleStyle())
 
-            Text("65 Khung · 240+ Icon · 180+ Nhãn · Dựng App 1-1")
+            Text("69 Khung · 255+ Icon · 205+ Nhãn · Dựng App 1-1")
                 .font(.system(size: 12))
                 .foregroundColor(store.theme.mutedText)
         }

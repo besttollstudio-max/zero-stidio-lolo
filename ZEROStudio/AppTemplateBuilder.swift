@@ -216,9 +216,24 @@ enum AppTemplateBuilder {
         case "tiktok_live":
             return buildTikTokApp(theme: theme, cw: cw, ch: ch)
 
-        case "zero_admin", "github_dark", "vercel_black", "vscode_dark", "supabase_db",
-             "hacker", "linear", "crimson", "nord", "dracula", "minimal", "amoled", "titanium", "monochrome":
-            return buildAdminDeployApp(theme: theme, cw: cw, ch: ch)
+        // === ĐỢT 4 (v2.15): BỘ 6 APP ADMIN · SERVER · DEV OPS CHUẨN 1-1 TRÀN VIỀN ===
+        case "zero_admin", "crimson", "minimal", "amoled", "titanium", "monochrome", "nord":
+            return buildAdminDarkApp(theme: theme, cw: cw, ch: ch)
+
+        case "github_dark":
+            return buildGitHubDarkApp(theme: theme, cw: cw, ch: ch)
+
+        case "vercel_black":
+            return buildVercelBlackApp(theme: theme, cw: cw, ch: ch)
+
+        case "supabase_db":
+            return buildSupabaseDBApp(theme: theme, cw: cw, ch: ch)
+
+        case "vscode_dark", "dracula", "hacker":
+            return buildVSCodeApp(theme: theme, cw: cw, ch: ch)
+
+        case "linear":
+            return buildLinearApp(theme: theme, cw: cw, ch: ch)
 
         case "cashapp_neon", "wise_lime", "black_card":
             return buildWalletBankApp(theme: theme, cw: cw, ch: ch)

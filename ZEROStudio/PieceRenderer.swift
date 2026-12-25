@@ -1162,6 +1162,122 @@ struct PurePieceView: View {
                         }
                     }
                 }
+
+            case .metricChart:
+                let ratios: [CGFloat] = [0.34, 0.48, 0.42, 0.62, 0.55, 0.72, 0.66, 0.80, 0.74, 0.88, 0.82, 0.94, 0.86, 1.0]
+                let barAreaH = max(24, height - 28)
+                PureSurface(theme: theme, radius: radius, border: border, surface: surface, isSunken: !accentOn) {
+                    ZStack(alignment: .bottom) {
+                        VStack(spacing: max(12, barAreaH * 0.30)) {
+                            ForEach(0..<3, id: \.self) { _ in
+                                Rectangle()
+                                    .fill(theme.border.opacity(0.45))
+                                    .frame(height: 0.7)
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 14)
+
+                        HStack(alignment: .bottom, spacing: max(3, min(7, width * 0.018))) {
+                            ForEach(0..<ratios.count, id: \.self) { idx in
+                                let isLiveBar = idx >= ratios.count - 2
+                                let barCol: Color = isLiveBar ? theme.accent : (idx >= ratios.count - 5 ? theme.second.opacity(0.75) : theme.accent.opacity(0.32))
+                                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                                    .fill(barCol)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: max(8, barAreaH * ratios[idx]))
+                                    .shadow(color: isLiveBar ? theme.accent.opacity(0.45) : .clear, radius: 4)
+                                    .modifier(StudioPulseModifier(active: isPreviewMode && idx == ratios.count - 1 && motionEffect == .pulse))
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 10)
+                    }
+                }
+
+            case .codeBlock:
+                let lineCount = max(4, min(10, Int((height - 20) / 22)))
+                PureSurface(theme: theme, radius: max(8, min(radius, 14)), border: border, surface: .sunken, isSunken: true) {
+                    HStack(alignment: .top, spacing: 0) {
+                        VStack(alignment: .trailing, spacing: 8) {
+                            ForEach(1...lineCount, id: \.self) { ln in
+                                Text(String(format: "%02d", ln))
+                                    .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                                    .foregroundColor(theme.mutedText.opacity(0.55))
+                                    .frame(height: 14)
+                            }
+                        }
+                        .frame(width: 28)
+                        .padding(.vertical, 12)
+                        .background(theme.bg.opacity(0.45))
+
+                        Rectangle()
+                            .fill(theme.border.opacity(0.65))
+                            .frame(width: 0.8)
+
+                        if !accentOn {
+                            let barWidths: [CGFloat] = [0.64, 0.82, 0.52, 0.76, 0.44, 0.68, 0.58, 0.72, 0.48, 0.60]
+                            VStack(alignment: .leading, spacing: 8) {
+                                ForEach(0..<lineCount, id: \.self) { idx in
+                                    let col: Color = (idx % 3 == 0) ? theme.accent.opacity(0.45) : ((idx % 3 == 1) ? theme.second.opacity(0.40) : theme.mutedText.opacity(0.28))
+                                    Capsule()
+                                        .fill(col)
+                                        .frame(width: max(28, (width - 56) * barWidths[idx % barWidths.count]), height: 6)
+                                        .frame(height: 14, alignment: .leading)
+                                }
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 12)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+
+            case .uptimeBars:
+                let barCount = max(12, min(26, Int(width / 13)))
+                let okCol = Color(studioHex: theme.isLight ? "#15803D" : "#40E894")
+                let warnCol = Color(studioHex: "#F8C040")
+                PureSurface(theme: theme, radius: max(8, min(radius, 12)), border: border, surface: surface, isSunken: !accentOn) {
+                    HStack(spacing: max(2.5, min(4.5, width * 0.011))) {
+                        ForEach(0..<barCount, id: \.self) { idx in
+                            let isWarn = (idx == barCount - 7)
+                            let isLatest = (idx == barCount - 1)
+                            Capsule()
+                                .fill(isWarn ? warnCol : okCol.opacity(isLatest ? 1.0 : 0.86))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: max(12, height - 16))
+                                .shadow(color: isLatest ? okCol.opacity(0.55) : .clear, radius: 4)
+                                .modifier(StudioPulseModifier(active: isPreviewMode && isLatest))
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                }
+
+            case .ringGauge:
+                let d = max(36, min(width, height) - 8)
+                let pct: CGFloat = {
+                    if let v = Double(placeholderText.replacingOccurrences(of: "%", with: "").trimmingCharacters(in: .whitespaces)) {
+                        return CGFloat(max(0.08, min(1.0, v / 100.0)))
+                    }
+                    return accentOn ? 0.72 : 0.42
+                }()
+                let strokeW = max(5, d * 0.105)
+                let ringCol: Color = pct >= 0.80 ? Color(studioHex: "#F8525E") : (pct >= 0.60 ? Color(studioHex: "#F8C040") : theme.accent)
+                ZStack {
+                    Circle()
+                        .stroke(theme.sunken, lineWidth: strokeW)
+                    Circle()
+                        .stroke(theme.border.opacity(0.45), lineWidth: 0.7)
+                    Circle()
+                        .trim(from: 0, to: pct)
+                        .stroke(
+                            LinearGradient(colors: [ringCol, theme.second], startPoint: .topLeading, endPoint: .bottomTrailing),
+                            style: StrokeStyle(lineWidth: strokeW, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                        .shadow(color: ringCol.opacity(0.35), radius: 4)
+                }
+                .frame(width: d, height: d)
             }
         }
         .frame(width: width, height: height)
