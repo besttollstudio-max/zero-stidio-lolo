@@ -1,11 +1,19 @@
-name: ZEROStudio
+name: ZERO_APEX
 options:
   bundleIdPrefix: com.zero
   deploymentTarget:
     iOS: "16.0"
+  xcodeVersion: "15.0"
+
 settings:
   base:
+    SWIFT_COMPILATION_MODE: singlefile
+    SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+    GCC_OPTIMIZATION_LEVEL: "0"
+    DEBUG_INFORMATION_FORMAT: dwarf
     SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "5"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGNING_ALLOWED: "NO"
@@ -13,37 +21,31 @@ settings:
     CODE_SIGN_IDENTITY: ""
     DEVELOPMENT_TEAM: ""
     ENABLE_BITCODE: "NO"
-    SWIFT_COMPILATION_MODE: singlefile
-    SWIFT_OPTIMIZATION_LEVEL: "-Onone"
-    GCC_OPTIMIZATION_LEVEL: "0"
-    DEBUG_INFORMATION_FORMAT: dwarf
-    MARKETING_VERSION: "2.21.1"
-    CURRENT_PROJECT_VERSION: "38"
+
 targets:
-  ZEROStudio:
+  ZERO_APEX:
     type: application
     platform: iOS
     deploymentTarget: "16.0"
     sources:
-      - path: ZEROStudio
+      - path: ZEROApex
         excludes:
-          - Resources/Info.plist
+          - "Resources/Info.plist"
     info:
-      path: ZEROStudio/Resources/Info.plist
+      path: ZEROApex/Resources/Info.plist
       properties:
-        CFBundleDisplayName: ZERO STUDIO
-        CFBundleShortVersionString: "2.21.1"
-        CFBundleVersion: "38"
+        CFBundleDisplayName: "ZERO APEX"
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "5"
+        LSRequiresIPhoneOS: true
+        UIStatusBarStyle: UIStatusBarStyleLightContent
         UIUserInterfaceStyle: Dark
+        UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        UILaunchScreen: {}
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.zero.studio
-        PRODUCT_NAME: ZEROStudio
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        PRODUCT_BUNDLE_IDENTIFIER: com.zero.apex
+        PRODUCT_NAME: ZERO_APEX
         GENERATE_INFOPLIST_FILE: "NO"
-        INFOPLIST_FILE: ZEROStudio/Resources/Info.plist
-        SWIFT_COMPILATION_MODE: singlefile
-        SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
