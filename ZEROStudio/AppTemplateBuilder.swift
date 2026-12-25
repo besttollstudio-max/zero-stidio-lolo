@@ -191,6 +191,28 @@ enum AppTemplateBuilder {
         case "vnpay_qr":
             return buildVNPayApp(theme: theme, cw: cw, ch: ch)
 
+        // === ĐỢT 3 (v2.13): HOÀN THIỆN 15/15 APP NHÓM DỊCH VỤ (NGÂN HÀNG · STRIPE · BE) ===
+        case "bank_vip":
+            return buildBankVIPApp(theme: theme, cw: cw, ch: ch)
+
+        case "techcombank":
+            return buildTechcombankApp(theme: theme, cw: cw, ch: ch)
+
+        case "mb_royal":
+            return buildMBBankApp(theme: theme, cw: cw, ch: ch)
+
+        case "tpbank_purple":
+            return buildTPBankApp(theme: theme, cw: cw, ch: ch)
+
+        case "vcb_emerald":
+            return buildVCBApp(theme: theme, cw: cw, ch: ch)
+
+        case "stripe_clean":
+            return buildStripeApp(theme: theme, cw: cw, ch: ch)
+
+        case "be_yellow":
+            return buildBeApp(theme: theme, cw: cw, ch: ch)
+
         case "tiktok_live":
             return buildTikTokApp(theme: theme, cw: cw, ch: ch)
 
@@ -198,12 +220,8 @@ enum AppTemplateBuilder {
              "hacker", "linear", "crimson", "nord", "dracula", "minimal", "amoled", "titanium", "monochrome":
             return buildAdminDeployApp(theme: theme, cw: cw, ch: ch)
 
-        case "bank_vip", "techcombank",
-             "mb_royal", "tpbank_purple", "vcb_emerald", "stripe_clean", "cashapp_neon", "wise_lime", "black_card":
+        case "cashapp_neon", "wise_lime", "black_card":
             return buildWalletBankApp(theme: theme, cw: cw, ch: ch)
-
-        case "be_yellow":
-            return buildServiceShopApp(theme: theme, cw: cw, ch: ch)
 
         case "binance_gold", "okx_black", "bybit_amber", "coinbase_blue", "metamask_fox",
              "phantom_sol", "tradingview", "bloomberg_pro", "robinhood_neo", "trust_wallet", "tonkeeper":

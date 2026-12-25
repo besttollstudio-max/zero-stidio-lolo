@@ -271,6 +271,7 @@ extension AppTemplateBuilder {
             let cx = pad + 42.0 + Double(i) * 84.0
             pTr.badge(a.0, x: cx, y: 402, w: 74, h: 30, style: i == 1 ? .solidPill : .outlinePill, tone: .accent, targetPiece: vnTrAmtId, hScroll: "vn_tr_amts", radio: "vn_tr_amt", isDefault: i == 1, altStyle: i == 1 ? .outlinePill : .solidPill, syncText: a.1)
         }
+        pTr.badge("10TR (Thiếu)", x: pad + 42.0 + 6.0 * 84.0 + 18.0, y: 402, w: 108, h: 30, style: .outlinePill, tone: .red, tap: .showErrorAlert, targetPage: "vn_sh_source", altText: "Số dư Ví VNPAY không đủ", toast: "Số dư 6.340.000đ không đủ chuyển 10.000.000đ. Chuyển sang tài khoản ngân hàng?", hScroll: "vn_tr_amts", syncText: "Đổi nguồn NH")
 
         pTr.frame(.singleRow, x: midX, y: 458, w: fullW, h: 50, radius: 14, tap: .openSheet, targetPage: "vn_sh_source")
         pTr.icon("building.columns.fill", x: pad + 24, y: 458, size: 19, tone: .accent)
@@ -435,7 +436,7 @@ extension AppTemplateBuilder {
         pHist.frame(.heroCard, x: midX, y: 184, w: fullW, h: 78, radius: 14)
         pHist.badge("Tiền vào: +9.000.000đ", x: pad + 90, y: 168, w: 154, h: 20, style: .plainText, tone: .green)
         pHist.badge("Tiền ra: -2.660.000đ", x: pad + 86, y: 198, w: 148, h: 20, style: .plainText, tone: .red)
-        pHist.badge("Tháng 12", x: cw - pad - 44, y: 184, w: 68, h: 24, style: .softPill, tone: .accent)
+        pHist.badge("TB VNPAY-QR", x: cw - pad - 54, y: 184, w: 94, h: 24, style: .solidPill, tone: .red, tap: .showPushBanner, targetPage: "vn_receipt", altText: "VNPAY-QR · Thanh toán thành công", altTone: .green, toast: "-185.000đ tại WinMart+ (Đã giảm 20K mã VNPAY50)")
 
         let txList: [(String, String, String, String, StudioSemanticTone)] = [
             ("qrcode.viewfinder", "VNPAY-QR · WinMart+", "25/12 · Thành công", "-185.000đ", .red),
@@ -467,8 +468,9 @@ extension AppTemplateBuilder {
         pOtp.badge("Soft OTP", x: midX - 54, y: 164, w: 88, h: 24, style: .softPill, tone: .accent)
         pOtp.badge("01:59", x: midX + 46, y: 164, w: 72, h: 24, style: .countdown, tone: .red)
 
-        pOtp.frame(.pinCodeRow, x: midX, y: 226, w: fullW - 24, h: 48, tap: .navigatePage, targetPage: "vn_receipt", toast: "Xác thực Soft OTP thành công ✓")
-        pOtp.badge("Gửi lại mã", x: midX, y: 278, w: 104, h: 26, style: .outlinePill, tone: .accent, tap: .showToast, toast: "Đã cấp mới mã Soft OTP ✓")
+        let vnPinId = pOtp.frame(.pinCodeRow, id: "vn_otp_pin", x: midX, y: 226, w: fullW - 24, h: 48, tap: .navigatePage, targetPage: "vn_receipt", toast: "Xác thực Soft OTP thành công ✓")
+        pOtp.badge("Gửi lại mã", x: midX - 66, y: 278, w: 104, h: 26, style: .outlinePill, tone: .accent, tap: .showToast, toast: "Đã cấp mới mã Soft OTP ✓")
+        pOtp.badge("Thử sai OTP", x: midX + 66, y: 278, w: 108, h: 26, style: .softPill, tone: .red, tap: .triggerShakeError, targetPiece: vnPinId, toast: "Mã Soft OTP không đúng · Vui lòng thử lại")
 
         pOtp.frame(.numPadGrid, x: midX, y: ch - 124, w: fullW, h: 236, radius: 12, tap: .navigatePage, targetPage: "vn_receipt", toast: "Xác thực thành công ✓", pin: .bottom)
 
@@ -552,7 +554,7 @@ extension AppTemplateBuilder {
         shConf.badge("Tổng thanh toán: 185.000đ", x: pad + 104, y: 214, w: 196, h: 24, style: .plainText, tone: .accent)
         shConf.badge("Soft OTP", x: cw - pad - 50, y: 214, w: 80, h: 22, style: .iconPill, tone: .green, symbol: "checkmark.shield.fill")
 
-        shConf.badge("Xác nhận & Nhập Soft OTP", x: midX, y: 286, w: fullW - 4, h: 46, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "vn_otp")
+        shConf.badge("Xác nhận & Nhập Soft OTP", x: midX, y: 286, w: fullW - 4, h: 46, style: .solidPill, tone: .accent, tap: .showLoadingThen, targetPage: "vn_otp", altText: "Đang khởi tạo Soft OTP...")
 
         let shSrc = PageCraft(id: "vn_sh_source", name: "Ngân Hàng Liên Kết", kind: .sheet, sheetHeight: 330)
         shSrc.badge("Chọn nguồn tiền", x: pad + 78, y: 34, w: 140, h: 24, style: .plainText, tone: .neutral)

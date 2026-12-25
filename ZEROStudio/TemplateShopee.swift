@@ -397,7 +397,7 @@ extension AppTemplateBuilder {
         // Thanh Đặt Hàng Ghim Đáy
         pChk.frame(.tabBarFlush, x: midX, y: ch - 32, w: cw, h: 64, radius: 0, border: .none, pin: .bottom)
         pChk.badge("Tổng: 568.000đ", x: pad + 82, y: ch - 32, w: 144, h: 22, style: .plainText, tone: .accent, pin: .bottom)
-        pChk.badge("Đặt hàng", x: cw - pad - 66, y: ch - 32, w: 118, h: 42, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sh_order_done", toast: "Đặt hàng thành công ✓", pin: .bottom)
+        pChk.badge("Đặt hàng", x: cw - pad - 66, y: ch - 32, w: 118, h: 42, style: .solidPill, tone: .accent, tap: .showLoadingThen, targetPage: "sh_order_done", altText: "Đang tạo đơn Shopee...", toast: "Đặt hàng thành công ✓", pin: .bottom)
 
         // =====================================================================
         // 7. ĐẶT HÀNG THÀNH CÔNG
@@ -427,6 +427,7 @@ extension AppTemplateBuilder {
         let pNoti = PageCraft(id: "sh_noti", name: "Thông Báo", builtHeight: ch, topBleed: true, bottomBleed: true)
         pNoti.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
         pNoti.badge("Thông báo", x: pad + 56, y: 27, w: 104, h: 22, style: .plainText, tone: .onColor, pin: .top)
+        pNoti.badge("Thử TB đơn hàng", x: midX, y: dockY - 62, w: fullW, h: 42, style: .solidPill, tone: .accent, tap: .showPushBanner, targetPage: "sh_orders", altText: "Shopee · Đơn #SP26122589 đang giao", altTone: .green, toast: "Shipper đang trên đường giao hàng đến bạn · Chạm theo dõi", pin: .bottom)
         pNoti.icon("cart.fill", x: cw - pad - 16, y: 27, size: 20, tone: .onColor, tap: .navigatePage, targetPage: "sh_cart", pin: .top)
 
         let shNotis = [
@@ -515,7 +516,7 @@ extension AppTemplateBuilder {
         shVar.badge("Màu sắc", x: pad + 42, y: 112, w: 74, h: 18, style: .plainText, tone: .muted)
         shVar.badge("Đen", x: pad + 44, y: 144, w: 68, h: 30, style: .solidPill, tone: .accent, altTone: .neutral, radio: "sh_var_col", isDefault: true, altStyle: .outlinePill)
         shVar.badge("Trắng", x: pad + 122, y: 144, w: 72, h: 30, style: .outlinePill, tone: .neutral, altTone: .accent, radio: "sh_var_col", isDefault: false, altStyle: .solidPill)
-        shVar.badge("Xanh", x: pad + 202, y: 144, w: 72, h: 30, style: .outlinePill, tone: .neutral, altTone: .accent, radio: "sh_var_col", isDefault: false, altStyle: .solidPill)
+        shVar.badge("Xanh (Hết)", x: pad + 216, y: 144, w: 92, h: 30, style: .outlinePill, tone: .muted, tap: .triggerShakeError, toast: "Màu Xanh tạm hết hàng · Vui lòng chọn Đen hoặc Trắng")
 
         shVar.badge("Số lượng", x: pad + 46, y: 200, w: 80, h: 20, style: .plainText, tone: .neutral)
         shVar.frame(.stepperBox, x: cw - pad - 50, y: 200, w: 90, h: 32)
@@ -539,7 +540,8 @@ extension AppTemplateBuilder {
             shVou.badge(v.1, x: pad + 124, y: vy + 14, w: 76, h: 18, style: .softPill, tone: v.2)
             shVou.icon(v.3 ? "checkmark.circle.fill" : "circle", x: cw - pad - 20, y: vy, size: 20, tone: v.3 ? .accent : .muted, altSymbol: v.3 ? "circle" : "checkmark.circle.fill", altTone: v.3 ? .muted : .accent, radio: "sh_vou_pick", isDefault: v.3)
         }
-        shVou.badge("Đồng ý", x: midX, y: 298, w: fullW - 6, h: 42, style: .solidPill, tone: .accent, tap: .goBack, toast: "Đã áp dụng Shopee Voucher ✓")
+        shVou.badge("Thử mã hết lượt", x: pad + halfW / 2, y: 298, w: halfW, h: 42, style: .outlinePill, tone: .red, tap: .showErrorAlert, altText: "Mã giảm giá đã hết lượt", toast: "Mã Freeship 0đ khung giờ 12H đã hết lượt sử dụng. Vui lòng chọn mã khác!", syncText: "Chọn mã khác")
+        shVou.badge("Đồng ý", x: cw - pad - halfW / 2, y: 298, w: halfW, h: 42, style: .solidPill, tone: .accent, tap: .goBack, toast: "Đã áp dụng Shopee Voucher ✓")
 
         let shShare = PageCraft(id: "sh_sh_share", name: "Chia Sẻ SP", kind: .sheet, sheetHeight: 250)
         shShare.badge("Chia sẻ sản phẩm", x: pad + 78, y: 34, w: 146, h: 22, style: .plainText, tone: .neutral)

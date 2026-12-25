@@ -232,6 +232,7 @@ extension AppTemplateBuilder {
             let cx = pad + 42.0 + Double(i) * 84.0
             pTr.badge(a.0, x: cx, y: 402, w: 74, h: 30, style: i == 3 ? .solidPill : .outlinePill, tone: .accent, targetPiece: mmTrAmtId, hScroll: "mm_tr_amts", radio: "mm_tr_amt", isDefault: i == 3, altStyle: i == 3 ? .outlinePill : .solidPill, syncText: a.1)
         }
+        pTr.badge("20TR (Thiếu)", x: pad + 42.0 + 6.0 * 84.0 + 18.0, y: 402, w: 108, h: 30, style: .outlinePill, tone: .red, tap: .openSheet, targetPage: "mm_sh_lowbal", hScroll: "mm_tr_amts")
 
         pTr.frame(.singleRow, x: midX, y: 458, w: fullW, h: 50, radius: 14, tap: .openSheet, targetPage: "mm_sh_source")
         pTr.icon("creditcard.fill", x: pad + 24, y: 458, size: 20, tone: .accent)
@@ -600,6 +601,7 @@ extension AppTemplateBuilder {
         // =====================================================================
         let pNoti = PageCraft(id: "mm_noti", name: "Thông Báo", builtHeight: ch, topBleed: true, bottomBleed: true)
         addMoMoTopBar(pNoti, title: "Thông báo")
+        pNoti.badge("Thử Banner Đẩy +2TR", x: midX, y: dockY - 62, w: fullW, h: 42, style: .solidPill, tone: .accent, tap: .showPushBanner, targetPage: "mm_receipt", altText: "Nhận +2.000.000đ từ Linh Chi", altTone: .green, toast: "Số dư Ví MoMo mới: 14.850.000đ · Chạm xem biên lai", pin: .bottom)
 
         let notis = [
             ("Nhận +2.000.000đ từ Linh Chi", "Vừa xong · Giao dịch", "mm_receipt"),
@@ -629,8 +631,9 @@ extension AppTemplateBuilder {
         pOtp.badge("Smart OTP", x: midX - 54, y: 164, w: 92, h: 24, style: .softPill, tone: .accent)
         pOtp.badge("01:59", x: midX + 46, y: 164, w: 72, h: 24, style: .countdown, tone: .accent)
 
-        pOtp.frame(.pinCodeRow, x: midX, y: 226, w: fullW - 24, h: 48, tap: .navigatePage, targetPage: "mm_receipt", toast: "Xác thực OTP thành công ✓")
-        pOtp.badge("Gửi lại mã", x: midX, y: 278, w: 104, h: 26, style: .outlinePill, tone: .accent, tap: .showToast, toast: "Đã gửi lại mã Smart OTP mới ✓")
+        let mmPinId = pOtp.frame(.pinCodeRow, id: "mm_otp_pin", x: midX, y: 226, w: fullW - 24, h: 48, tap: .navigatePage, targetPage: "mm_receipt", toast: "Xác thực OTP thành công ✓")
+        pOtp.badge("Gửi lại mã", x: midX - 66, y: 278, w: 104, h: 26, style: .outlinePill, tone: .accent, tap: .showToast, toast: "Đã gửi lại mã Smart OTP mới ✓")
+        pOtp.badge("Thử sai PIN", x: midX + 66, y: 278, w: 108, h: 26, style: .softPill, tone: .red, tap: .triggerShakeError, targetPiece: mmPinId, toast: "Mã PIN chưa đúng · Còn 4 lần thử")
 
         pOtp.frame(.numPadGrid, x: midX, y: ch - 124, w: fullW, h: 236, radius: 12, tap: .navigatePage, targetPage: "mm_receipt", toast: "Xác thực thành công ✓", pin: .bottom)
 
@@ -682,7 +685,7 @@ extension AppTemplateBuilder {
         shConf.badge("Tổng thanh toán: 500.000đ", x: pad + 104, y: 214, w: 196, h: 24, style: .plainText, tone: .accent)
         shConf.badge("Đang bảo vệ", x: cw - pad - 58, y: 214, w: 98, h: 22, style: .iconPill, tone: .green, symbol: "checkmark.shield.fill")
 
-        shConf.badge("Xác nhận & Nhập PIN", x: midX, y: 286, w: fullW - 4, h: 46, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "mm_otp")
+        shConf.badge("Xác nhận & Nhập PIN", x: midX, y: 286, w: fullW - 4, h: 46, style: .solidPill, tone: .accent, tap: .showLoadingThen, targetPage: "mm_otp", altText: "Đang kiểm tra giao dịch...")
 
         let shSrc = PageCraft(id: "mm_sh_source", name: "Chọn Nguồn Tiền", kind: .sheet, sheetHeight: 350)
         shSrc.badge("Chọn nguồn tiền", x: pad + 78, y: 34, w: 140, h: 24, style: .plainText, tone: .neutral)
@@ -748,11 +751,21 @@ extension AppTemplateBuilder {
         }
         shShare.badge("Đóng", x: midX, y: 204, w: fullW - 12, h: 40, style: .outlinePill, tone: .neutral, tap: .goBack)
 
+        let shLow = PageCraft(id: "mm_sh_lowbal", name: "Thiếu Số Dư", kind: .sheet, sheetHeight: 310)
+        shLow.icon("exclamationmark.octagon.fill", x: pad + 24, y: 36, size: 22, tone: .red)
+        shLow.badge("Số dư Ví MoMo không đủ", x: pad + 132, y: 36, w: 196, h: 24, style: .plainText, tone: .red)
+        shLow.icon("xmark", x: cw - pad - 16, y: 36, size: 18, tone: .muted, tap: .goBack)
+        shLow.frame(.inlineErrorBar, x: midX, y: 102, w: fullW, h: 64, radius: 12)
+        shLow.badge("Cần thêm 7.150.000đ để chuyển 20.000.000đ", x: midX, y: 92, w: fullW - 24, h: 19, style: .plainText, tone: .red)
+        shLow.badge("Số dư hiện tại: 12.850.000đ", x: midX, y: 116, w: fullW - 24, h: 16, style: .plainText, tone: .muted)
+        shLow.badge("Nạp thêm ngay", x: midX, y: 182, w: fullW - 6, h: 44, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "mm_topup")
+        shLow.badge("Đổi nguồn tiền khác", x: midX, y: 240, w: fullW - 6, h: 42, style: .outlinePill, tone: .accent, tap: .openSheet, targetPage: "mm_sh_source")
+
         return [
             pHome.build(), pTr.build(), pTop.build(), pScan.build(), pRec.build(),
             pBill.build(), pMob.build(), pTui.build(), pPost.build(), pCin.build(),
             pDeals.build(), pHist.build(), pProf.build(), pNoti.build(), pOtp.build(), pRecp.build(),
-            shConf.build(), shSrc.build(), shAll.build(), shShare.build()
+            shConf.build(), shSrc.build(), shAll.build(), shShare.build(), shLow.build()
         ]
     }
 

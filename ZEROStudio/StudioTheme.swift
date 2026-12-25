@@ -23,6 +23,8 @@ enum StudioHaptics {
     static func soft() { UIImpactFeedbackGenerator(style: .soft).impactOccurred() }
     static func selection() { UISelectionFeedbackGenerator().selectionChanged() }
     static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+    static func warning() { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
+    static func error() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
 }
 
 struct StudioTapScaleStyle: ButtonStyle {
@@ -135,15 +137,22 @@ struct StudioThemePack: Identifiable, Equatable {
 
     var headerTopColor: Color {
         switch id {
-        case "momo_pink":    return Color(studioHex: "#A50064")
-        case "service_pro":  return Color(studioHex: "#1D4ED8")
-        case "super_green":  return Color(studioHex: "#00A047")
-        case "ecom_orange":  return Color(studioHex: "#DF3B1C")
-        case "lazada_blue":  return Color(studioHex: "#0B0F5C")
-        case "tiki_sky":     return Color(studioHex: "#0B74E5")
-        case "zalopay_blue": return Color(studioHex: "#0052CC")
-        case "vnpay_qr":     return Color(studioHex: "#004488")
-        default:             return accent
+        case "momo_pink":     return Color(studioHex: "#A50064")
+        case "service_pro":   return Color(studioHex: "#1D4ED8")
+        case "super_green":   return Color(studioHex: "#00A047")
+        case "ecom_orange":   return Color(studioHex: "#DF3B1C")
+        case "lazada_blue":   return Color(studioHex: "#0B0F5C")
+        case "tiki_sky":      return Color(studioHex: "#0B74E5")
+        case "zalopay_blue":  return Color(studioHex: "#0052CC")
+        case "vnpay_qr":      return Color(studioHex: "#004488")
+        case "bank_vip":      return Color(studioHex: "#0D1E3A")
+        case "techcombank":   return Color(studioHex: "#C80410")
+        case "mb_royal":      return Color(studioHex: "#141FA8")
+        case "tpbank_purple": return Color(studioHex: "#4C1D95")
+        case "vcb_emerald":   return Color(studioHex: "#065F46")
+        case "stripe_clean":  return Color(studioHex: "#4F46E5")
+        case "be_yellow":     return Color(studioHex: "#18181C")
+        default:              return accent
         }
     }
 }
@@ -216,59 +225,59 @@ enum StudioThemeCatalog {
         ),
         StudioThemePack(
             id: "bank_vip", group: .service, name: "Ngân Hàng VIP", badge: "BANK",
-            subtitle: "Private Banking · Xanh hoàng gia + Vàng kim", isLight: false,
+            subtitle: "Private Banking · Navy + Vàng 24K tràn viền 1-1", isLight: false,
             bgHex: "#081426", cardHex: "#0F213B", sunkenHex: "#0B192E", elevatedHex: "#162E52",
             accentHex: "#EAB308", secondHex: "#38BDF8", borderHex: "#1F3B63",
             primaryTextHex: "#F8FAFC", mutedTextHex: "#89A3C7", accentTextHex: "#080A0E", secondTextHex: "#080A0E",
-            defaultRadius: 18, defaultBorder: .thin, defaultSurface: .shadow
+            defaultRadius: 16, defaultBorder: .thin, defaultSurface: .flat
         ),
         StudioThemePack(
             id: "techcombank", group: .service, name: "Ngân Hàng Đỏ", badge: "TCB",
-            subtitle: "Banking tối giản · Trắng sắc nét + Đỏ đô", isLight: true,
-            bgHex: "#F7F7F8", cardHex: "#FFFFFF", sunkenHex: "#F0ECEC", elevatedHex: "#FFFFFF",
-            accentHex: "#E30613", secondHex: "#18181B", borderHex: "#E2DADA",
+            subtitle: "Techcombank Mobile · Trắng Đỏ tràn viền 1-1", isLight: true,
+            bgHex: "#F5F5F7", cardHex: "#FFFFFF", sunkenHex: "#F2EFEF", elevatedHex: "#FFFFFF",
+            accentHex: "#E30613", secondHex: "#18181B", borderHex: "#E6E1E1",
             primaryTextHex: "#141416", mutedTextHex: "#71717A", accentTextHex: "#FFFFFF", secondTextHex: "#FFFFFF",
-            defaultRadius: 14, defaultBorder: .thin, defaultSurface: .shadow
+            defaultRadius: 14, defaultBorder: .thin, defaultSurface: .flat
         ),
         StudioThemePack(
             id: "mb_royal", group: .service, name: "MB Bank", badge: "MB",
-            subtitle: "App tài chính năng động · Xanh lam điện tử", isLight: false,
+            subtitle: "App MBBank · Xanh hoàng gia tràn viền 1-1", isLight: false,
             bgHex: "#0B1026", cardHex: "#141C3D", sunkenHex: "#0E142E", elevatedHex: "#1C2754",
-            accentHex: "#3B82F6", secondHex: "#F43F5E", borderHex: "#26346B",
-            primaryTextHex: "#F8FAFC", mutedTextHex: "#8FA0D4", accentTextHex: "#080A0E", secondTextHex: "#080A0E",
-            defaultRadius: 16, defaultBorder: .thin, defaultSurface: .glass
+            accentHex: "#3B82F6", secondHex: "#F43F5E", borderHex: "#243266",
+            primaryTextHex: "#F8FAFC", mutedTextHex: "#8FA0D4", accentTextHex: "#FFFFFF", secondTextHex: "#FFFFFF",
+            defaultRadius: 14, defaultBorder: .thin, defaultSurface: .flat
         ),
         StudioThemePack(
             id: "tpbank_purple", group: .service, name: "TPBank Tím", badge: "TPB",
-            subtitle: "Ngân hàng số · Tím hiện đại + Cam nhấn", isLight: false,
+            subtitle: "TPBank ChatPay & LiveBank · Tím tràn viền 1-1", isLight: false,
             bgHex: "#140A24", cardHex: "#21123B", sunkenHex: "#190D2E", elevatedHex: "#2C184F",
-            accentHex: "#A855F7", secondHex: "#FB923C", borderHex: "#432575",
-            primaryTextHex: "#FAF5FF", mutedTextHex: "#AA92CC", accentTextHex: "#080A0E", secondTextHex: "#080A0E",
-            defaultRadius: 18, defaultBorder: .thin, defaultSurface: .glass
+            accentHex: "#A855F7", secondHex: "#FB923C", borderHex: "#3C2169",
+            primaryTextHex: "#FAF5FF", mutedTextHex: "#AA92CC", accentTextHex: "#FFFFFF", secondTextHex: "#080A0E",
+            defaultRadius: 16, defaultBorder: .thin, defaultSurface: .flat
         ),
         StudioThemePack(
             id: "vcb_emerald", group: .service, name: "VCB Xanh Lá", badge: "VCB",
-            subtitle: "Ngân hàng truyền thống · Xanh lá đậm tin cậy", isLight: false,
+            subtitle: "VCB Digibank · Lục bảo tràn viền 1-1", isLight: false,
             bgHex: "#061710", cardHex: "#0C261B", sunkenHex: "#081E15", elevatedHex: "#123627",
-            accentHex: "#22C55E", secondHex: "#84CC16", borderHex: "#1D4D39",
+            accentHex: "#22C55E", secondHex: "#84CC16", borderHex: "#1A4533",
             primaryTextHex: "#ECFDF5", mutedTextHex: "#81B39C", accentTextHex: "#080A0E", secondTextHex: "#080A0E",
-            defaultRadius: 16, defaultBorder: .thin, defaultSurface: .flat
+            defaultRadius: 14, defaultBorder: .thin, defaultSurface: .flat
         ),
         StudioThemePack(
             id: "stripe_clean", group: .service, name: "Stripe Billing", badge: "STRIPE",
-            subtitle: "Cổng thanh toán SaaS · Tím xanh sắc sảo", isLight: true,
-            bgHex: "#F6F9FC", cardHex: "#FFFFFF", sunkenHex: "#EBF1F8", elevatedHex: "#FFFFFF",
-            accentHex: "#635BFF", secondHex: "#00D4B6", borderHex: "#D8E2EE",
+            subtitle: "Stripe SaaS Dashboard · Tràn viền chuẩn 1-1", isLight: true,
+            bgHex: "#F6F9FC", cardHex: "#FFFFFF", sunkenHex: "#EDF2F8", elevatedHex: "#FFFFFF",
+            accentHex: "#635BFF", secondHex: "#00D4B6", borderHex: "#DCE4EF",
             primaryTextHex: "#0A2540", mutedTextHex: "#5F728B", accentTextHex: "#FFFFFF", secondTextHex: "#080A0E",
-            defaultRadius: 12, defaultBorder: .thin, defaultSurface: .shadow
+            defaultRadius: 12, defaultBorder: .thin, defaultSurface: .flat
         ),
         StudioThemePack(
             id: "be_yellow", group: .service, name: "Be Vàng Đen", badge: "BE",
-            subtitle: "App gọi xe & giao hàng · Vàng rực + Đen đậm", isLight: false,
+            subtitle: "Siêu app Be & Ví Cake · Vàng Đen tràn viền 1-1", isLight: false,
             bgHex: "#0E0E10", cardHex: "#18181C", sunkenHex: "#121215", elevatedHex: "#222228",
-            accentHex: "#FACC15", secondHex: "#38BDF8", borderHex: "#303038",
+            accentHex: "#FACC15", secondHex: "#38BDF8", borderHex: "#2C2C34",
             primaryTextHex: "#FAFAFA", mutedTextHex: "#9A9AA6", accentTextHex: "#080A0E", secondTextHex: "#080A0E",
-            defaultRadius: 16, defaultBorder: .thin, defaultSurface: .flat
+            defaultRadius: 14, defaultBorder: .thin, defaultSurface: .flat
         )
     ]
 

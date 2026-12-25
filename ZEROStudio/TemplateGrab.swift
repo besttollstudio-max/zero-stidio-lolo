@@ -233,8 +233,9 @@ extension AppTemplateBuilder {
 
         // Thanh Ví + Khuyến Mãi + Nút Đặt Xe Sát Đáy
         pMap.badge("Ví Grab", x: pad + 52, y: ch - 118, w: 88, h: 28, style: .outlinePill, tone: .accent, tap: .openSheet, targetPage: "gr_sh_pay", pin: .bottom)
+        pMap.badge("Cao điểm", x: midX, y: ch - 118, w: 82, h: 28, style: .softPill, tone: .red, tap: .showErrorAlert, altText: "Khu vực đang cao điểm", toast: "Tất cả tài xế quanh đây đang bận. Vui lòng thử chọn GrabBike hoặc thử lại sau 1 phút.", pin: .bottom, syncText: "Thử lại")
         pMap.badge("Ưu đãi -15K", x: cw - pad - 58, y: ch - 118, w: 102, h: 28, style: .softPill, tone: .amber, tap: .openSheet, targetPage: "gr_sh_pay", pin: .bottom)
-        pMap.badge("Đặt GrabCar 4 chỗ · 58.000đ", id: grBookBtnId, x: midX, y: ch - 62, w: fullW, h: 48, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "gr_sh_driver", pin: .bottom)
+        pMap.badge("Đặt GrabCar 4 chỗ · 58.000đ", id: grBookBtnId, x: midX, y: ch - 62, w: fullW, h: 48, style: .solidPill, tone: .accent, tap: .showLoadingThen, targetPage: "gr_sh_driver", altText: "Đang tìm tài xế Grab gần bạn...", pin: .bottom)
 
         // =====================================================================
         // 4. GRABFOOD ĐỒ ĂN (CUỘN DỌC 900pt · 2 DẢI VUỐT NGANG!)
@@ -481,7 +482,7 @@ extension AppTemplateBuilder {
         shDrv.icon("phone.fill", x: cw - pad - 56, y: 108, size: 21, tone: .green, tap: .showToast, toast: "Đang gọi tài xế...")
         shDrv.icon("bubble.left.fill", x: cw - pad - 22, y: 108, size: 21, tone: .accent, tap: .showToast, toast: "Mở nhắn tin tài xế")
 
-        shDrv.badge("An toàn", x: pad + 56, y: 182, w: 94, h: 30, style: .iconPill, tone: .cyan, symbol: "shield.fill", tap: .showToast, toast: "Chia sẻ hành trình trực tiếp")
+        shDrv.badge("TB Tài xế tới", x: pad + 68, y: 182, w: 118, h: 30, style: .softPill, tone: .green, tap: .showPushBanner, targetPage: "gr_activity", altText: "Tài xế Grab đã tới điểm đón!", altTone: .green, toast: "Nguyễn Văn Hùng · Biển số 29E1-889.24 đang đợi bạn")
         shDrv.badge("58.000đ · Ví Grab", x: cw - pad - 74, y: 182, w: 130, h: 26, style: .softPill, tone: .green)
 
         shDrv.badge("Hủy chuyến", x: midX, y: 266, w: fullW - 6, h: 44, style: .outlinePill, tone: .red, tap: .openAlert, targetPage: "gr_home", altText: "Hủy chuyến xe?", toast: "Xác nhận hủy chuyến GrabCar hiện tại.")

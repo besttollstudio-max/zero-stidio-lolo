@@ -385,7 +385,7 @@ extension AppTemplateBuilder {
 
         pChk.frame(.tabBarFlush, x: midX, y: ch - 32, w: cw, h: 64, radius: 0, border: .none, pin: .bottom)
         pChk.badge("Tổng: 438.000đ", x: pad + 82, y: ch - 32, w: 144, h: 22, style: .plainText, tone: .red, pin: .bottom)
-        pChk.badge("Đặt hàng", x: cw - pad - 66, y: ch - 32, w: 118, h: 42, style: .solidPill, tone: .red, tap: .navigatePage, targetPage: "tk_done", toast: "Đặt đơn TikiNOW 2H thành công ✓", pin: .bottom)
+        pChk.badge("Đặt hàng", x: cw - pad - 66, y: ch - 32, w: 118, h: 42, style: .solidPill, tone: .red, tap: .showLoadingThen, targetPage: "tk_done", altText: "Đang xác nhận kho TikiNOW 2H...", toast: "Đặt đơn TikiNOW 2H thành công ✓", pin: .bottom)
 
         // =====================================================================
         // 7. ĐẶT HÀNG THÀNH CÔNG
@@ -415,6 +415,7 @@ extension AppTemplateBuilder {
         let pChat = PageCraft(id: "tk_chat", name: "Trò Chuyện", builtHeight: ch, topBleed: true, bottomBleed: true)
         pChat.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
         pChat.badge("Trò chuyện & Thông báo", x: pad + 104, y: 27, w: 204, h: 22, style: .plainText, tone: .onColor, pin: .top)
+        pChat.badge("Thử TB TikiNOW 2H", x: midX, y: dockY - 62, w: fullW, h: 42, style: .solidPill, tone: .accent, tap: .showPushBanner, targetPage: "tk_account", altText: "TikiNOW 2H · Đang giao trước 16:00", altTone: .green, toast: "Đơn #TK26122577 đã rời kho Hoàn Kiếm · Chạm xem", pin: .bottom)
 
         let tkChats = [
             ("Trợ lý Tiki 24/7", "Đơn #TK26122577 đang đóng gói giao 2H", "tk_account"),
@@ -520,7 +521,8 @@ extension AppTemplateBuilder {
             shVou.badge(v.1, x: pad + 124, y: vy + 14, w: 76, h: 18, style: .softPill, tone: v.2)
             shVou.icon(v.3 ? "checkmark.circle.fill" : "circle", x: cw - pad - 20, y: vy, size: 20, tone: v.3 ? .accent : .muted, altSymbol: v.3 ? "circle" : "checkmark.circle.fill", altTone: v.3 ? .muted : .accent, radio: "tk_vou_pick", isDefault: v.3)
         }
-        shVou.badge("Áp dụng", x: midX, y: 298, w: fullW - 6, h: 42, style: .solidPill, tone: .accent, tap: .goBack, toast: "Đã áp dụng mã giảm giá Tiki ✓")
+        shVou.badge("Mã hết hạn", x: pad + halfW / 2, y: 298, w: halfW, h: 42, style: .outlinePill, tone: .red, tap: .showErrorAlert, altText: "Mã Freeship+ không khả dụng", toast: "Địa chỉ giao hàng chưa hỗ trợ mã này hoặc mã đã hết hạn.", syncText: "Đổi địa chỉ")
+        shVou.badge("Áp dụng", x: cw - pad - halfW / 2, y: 298, w: halfW, h: 42, style: .solidPill, tone: .accent, tap: .goBack, toast: "Đã áp dụng mã giảm giá Tiki ✓")
 
         let shAddr = PageCraft(id: "tk_sh_address", name: "Địa Chỉ Giao 2H", kind: .sheet, sheetHeight: 280)
         shAddr.badge("Chọn khu vực giao hàng", x: pad + 96, y: 34, w: 178, h: 22, style: .plainText, tone: .neutral)

@@ -225,6 +225,7 @@ extension AppTemplateBuilder {
             let cx = pad + 42.0 + Double(i) * 84.0
             pTr.badge(a.0, x: cx, y: 402, w: 74, h: 30, style: i == 3 ? .solidPill : .outlinePill, tone: .accent, targetPiece: zpTrAmtId, hScroll: "zp_tr_amts", radio: "zp_tr_amt", isDefault: i == 3, altStyle: i == 3 ? .outlinePill : .solidPill, syncText: a.1)
         }
+        pTr.badge("10TR (Thiếu)", x: pad + 42.0 + 6.0 * 84.0 + 18.0, y: 402, w: 108, h: 30, style: .outlinePill, tone: .red, tap: .showErrorAlert, targetPage: "zp_topup", altText: "Số dư ZaloPay không đủ", toast: "Bạn thiếu 1.580.000đ để chuyển 10.000.000đ. Nạp thêm từ ngân hàng liên kết?", hScroll: "zp_tr_amts", syncText: "Nạp tiền ngay")
 
         pTr.frame(.singleRow, x: midX, y: 458, w: fullW, h: 50, radius: 14, tap: .openSheet, targetPage: "zp_sh_source")
         pTr.icon("creditcard.fill", x: pad + 24, y: 458, size: 20, tone: .accent)
@@ -408,7 +409,7 @@ extension AppTemplateBuilder {
         pHist.frame(.heroCard, x: midX, y: 184, w: fullW, h: 78, radius: 14)
         pHist.badge("Tiền vào: +11.200.000đ", x: pad + 94, y: 168, w: 162, h: 20, style: .plainText, tone: .green)
         pHist.badge("Tiền ra: -2.780.000đ", x: pad + 86, y: 198, w: 148, h: 20, style: .plainText, tone: .red)
-        pHist.badge("Tháng 12", x: cw - pad - 44, y: 184, w: 68, h: 24, style: .softPill, tone: .accent)
+        pHist.badge("TB biến động", x: cw - pad - 54, y: 184, w: 92, h: 24, style: .solidPill, tone: .accent, tap: .showPushBanner, targetPage: "zp_receipt", altText: "ZaloPay · Nhận +1.500.000đ", altTone: .green, toast: "Thảo Vy vừa chuyển tiền cho bạn · Chạm xem biên lai")
 
         let txList: [(String, String, String, String, StudioSemanticTone)] = [
             ("arrow.up.right", "Chuyển tiền · Hoàng Nam", "25/12 · Thành công", "-350.000đ", .red),
@@ -440,8 +441,9 @@ extension AppTemplateBuilder {
         pOtp.badge("Smart OTP", x: midX - 54, y: 164, w: 92, h: 24, style: .softPill, tone: .accent)
         pOtp.badge("01:59", x: midX + 46, y: 164, w: 72, h: 24, style: .countdown, tone: .accent)
 
-        pOtp.frame(.pinCodeRow, x: midX, y: 226, w: fullW - 24, h: 48, tap: .navigatePage, targetPage: "zp_receipt", toast: "Xác thực ZaloPay thành công ✓")
-        pOtp.badge("Quên mật khẩu?", x: midX, y: 278, w: 124, h: 26, style: .outlinePill, tone: .accent, tap: .showToast, toast: "Mở khôi phục mã PIN ZaloPay")
+        let zpPinId = pOtp.frame(.pinCodeRow, id: "zp_otp_pin", x: midX, y: 226, w: fullW - 24, h: 48, tap: .navigatePage, targetPage: "zp_receipt", toast: "Xác thực ZaloPay thành công ✓")
+        pOtp.badge("Quên PIN?", x: midX - 66, y: 278, w: 104, h: 26, style: .outlinePill, tone: .accent, tap: .showToast, toast: "Mở khôi phục mã PIN ZaloPay")
+        pOtp.badge("Thử sai PIN", x: midX + 66, y: 278, w: 108, h: 26, style: .softPill, tone: .red, tap: .triggerShakeError, targetPiece: zpPinId, toast: "Sai mã PIN ZaloPay · Còn 4 lần thử")
 
         pOtp.frame(.numPadGrid, x: midX, y: ch - 124, w: fullW, h: 236, radius: 12, tap: .navigatePage, targetPage: "zp_receipt", toast: "Xác thực thành công ✓", pin: .bottom)
 
@@ -530,7 +532,7 @@ extension AppTemplateBuilder {
         shConf.badge("Tổng tiền: 350.000đ", x: pad + 92, y: 214, w: 168, h: 24, style: .plainText, tone: .accent)
         shConf.badge("Đang bảo vệ", x: cw - pad - 58, y: 214, w: 98, h: 22, style: .iconPill, tone: .green, symbol: "checkmark.shield.fill")
 
-        shConf.badge("Xác nhận & Nhập PIN", x: midX, y: 286, w: fullW - 4, h: 46, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "zp_otp")
+        shConf.badge("Xác nhận & Nhập PIN", x: midX, y: 286, w: fullW - 4, h: 46, style: .solidPill, tone: .accent, tap: .showLoadingThen, targetPage: "zp_otp", altText: "Đang kiểm tra số dư...")
 
         let shSrc = PageCraft(id: "zp_sh_source", name: "Chọn Nguồn Tiền", kind: .sheet, sheetHeight: 330)
         shSrc.badge("Chọn nguồn tiền", x: pad + 78, y: 34, w: 140, h: 24, style: .plainText, tone: .neutral)

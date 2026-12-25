@@ -376,7 +376,7 @@ extension AppTemplateBuilder {
 
         pChk.frame(.tabBarFlush, x: midX, y: ch - 32, w: cw, h: 64, radius: 0, border: .none, pin: .bottom)
         pChk.badge("Tổng: 2.080.000đ", x: pad + 88, y: ch - 32, w: 156, h: 22, style: .plainText, tone: .second, pin: .bottom)
-        pChk.badge("Đặt hàng", x: cw - pad - 66, y: ch - 32, w: 118, h: 42, style: .solidPill, tone: .second, tap: .navigatePage, targetPage: "lz_done", toast: "Đặt đơn Lazada thành công ✓", pin: .bottom)
+        pChk.badge("Đặt hàng", x: cw - pad - 66, y: ch - 32, w: 118, h: 42, style: .solidPill, tone: .second, tap: .showLoadingThen, targetPage: "lz_done", altText: "Đang xử lý đơn Lazada...", toast: "Đặt đơn Lazada thành công ✓", pin: .bottom)
 
         // =====================================================================
         // 7. ĐẶT HÀNG THÀNH CÔNG
@@ -405,6 +405,7 @@ extension AppTemplateBuilder {
         // =====================================================================
         let pCoins = PageCraft(id: "lz_coins", name: "Săn LazXu", builtHeight: ch, topBleed: true, bottomBleed: true)
         addLazadaTopBar(pCoins, title: "Săn LazXu mỗi ngày")
+        pCoins.badge("Thử TB đẩy LazMall", x: midX, y: dockY - 62, w: fullW, h: 42, style: .solidPill, tone: .second, tap: .showPushBanner, targetPage: "lz_account", altText: "Lazada · Đơn #LZ26122591 đang giao", altTone: .green, toast: "Lazada Express giao trong hôm nay · Chạm theo dõi", pin: .bottom)
 
         pCoins.frame(.heroCard, x: midX, y: 122, w: fullW, h: 108, radius: 16)
         pCoins.icon("sparkles", x: pad + 26, y: 94, size: 22, tone: .amber)
@@ -497,7 +498,7 @@ extension AppTemplateBuilder {
         shVar.badge("Màu sắc", x: pad + 42, y: 112, w: 74, h: 18, style: .plainText, tone: .muted)
         shVar.badge("Đen", x: pad + 44, y: 144, w: 68, h: 30, style: .solidPill, tone: .accent, altTone: .neutral, radio: "lz_var_col", isDefault: true, altStyle: .outlinePill)
         shVar.badge("Bạc", x: pad + 122, y: 144, w: 68, h: 30, style: .outlinePill, tone: .neutral, altTone: .accent, radio: "lz_var_col", isDefault: false, altStyle: .solidPill)
-        shVar.badge("Xanh Navy", x: pad + 214, y: 144, w: 94, h: 30, style: .outlinePill, tone: .neutral, altTone: .accent, radio: "lz_var_col", isDefault: false, altStyle: .solidPill)
+        shVar.badge("Navy (Hết)", x: pad + 216, y: 144, w: 94, h: 30, style: .outlinePill, tone: .muted, tap: .triggerShakeError, toast: "Phiên bản Xanh Navy tạm hết hàng trong kho LazMall")
 
         shVar.badge("Số lượng", x: pad + 46, y: 200, w: 80, h: 20, style: .plainText, tone: .neutral)
         shVar.frame(.stepperBox, x: cw - pad - 50, y: 200, w: 90, h: 32)
@@ -521,7 +522,8 @@ extension AppTemplateBuilder {
             shVou.badge(v.1, x: pad + 124, y: vy + 14, w: 76, h: 18, style: .softPill, tone: v.2)
             shVou.icon(v.3 ? "checkmark.circle.fill" : "circle", x: cw - pad - 20, y: vy, size: 20, tone: v.3 ? .accent : .muted, altSymbol: v.3 ? "circle" : "checkmark.circle.fill", altTone: v.3 ? .muted : .accent, radio: "lz_vou_pick", isDefault: v.3)
         }
-        shVou.badge("Áp dụng", x: midX, y: 298, w: fullW - 6, h: 42, style: .solidPill, tone: .second, tap: .goBack, toast: "Đã áp dụng Voucher Max ✓")
+        shVou.badge("Mã lỗi", x: pad + halfW / 2, y: 298, w: halfW, h: 42, style: .outlinePill, tone: .red, tap: .showErrorAlert, altText: "Voucher Max chưa đủ điều kiện", toast: "Mua thêm 120.000đ sản phẩm LazMall để áp dụng mã giảm 100K.", syncText: "Mua thêm")
+        shVou.badge("Áp dụng", x: cw - pad - halfW / 2, y: 298, w: halfW, h: 42, style: .solidPill, tone: .second, tap: .goBack, toast: "Đã áp dụng Voucher Max ✓")
 
         let shShare = PageCraft(id: "lz_sh_share", name: "Chia Sẻ SP", kind: .sheet, sheetHeight: 250)
         shShare.badge("Chia sẻ sản phẩm", x: pad + 78, y: 34, w: 146, h: 22, style: .plainText, tone: .neutral)

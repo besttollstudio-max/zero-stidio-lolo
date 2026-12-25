@@ -1,40 +1,52 @@
 import SwiftUI
 
 enum StudioTapActionType: String, CaseIterable, Identifiable, Codable {
-    case none             = "none"
-    case navigatePage     = "navigate_page"
-    case openSheet        = "open_sheet"
-    case openAlert        = "open_alert"
-    case toggleState      = "toggle_state"
-    case toggleVisibility = "toggle_visibility"
-    case goBack           = "go_back"
-    case showToast        = "show_toast"
+    case none              = "none"
+    case navigatePage      = "navigate_page"
+    case openSheet         = "open_sheet"
+    case openAlert         = "open_alert"
+    case showErrorAlert    = "show_error_alert"
+    case showPushBanner    = "show_push_banner"
+    case triggerShakeError = "trigger_shake_error"
+    case showLoadingThen   = "show_loading_then"
+    case toggleState       = "toggle_state"
+    case toggleVisibility  = "toggle_visibility"
+    case goBack            = "go_back"
+    case showToast         = "show_toast"
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .none:             return "Không"
-        case .navigatePage:     return "Chuyển Trang"
-        case .openSheet:        return "Mở Bảng"
-        case .openAlert:        return "Hộp Thoại"
-        case .toggleState:      return "Đổi Trạng Thái"
-        case .toggleVisibility: return "Hiện / Ẩn Ô"
-        case .goBack:           return "Quay Lại"
-        case .showToast:        return "Thông Báo"
+        case .none:              return "Không"
+        case .navigatePage:      return "Chuyển Trang"
+        case .openSheet:         return "Mở Bảng"
+        case .openAlert:         return "Hộp Thoại"
+        case .showErrorAlert:    return "Lỗi Chặn"
+        case .showPushBanner:    return "Banner Đẩy"
+        case .triggerShakeError: return "Lắc Báo Lỗi"
+        case .showLoadingThen:   return "Đang Xử Lý"
+        case .toggleState:       return "Đổi Trạng Thái"
+        case .toggleVisibility:  return "Hiện / Ẩn Ô"
+        case .goBack:            return "Quay Lại"
+        case .showToast:         return "Thông Báo"
         }
     }
 
     var icon: String {
         switch self {
-        case .none:             return "hand.tap"
-        case .navigatePage:     return "arrow.right.square.fill"
-        case .openSheet:        return "rectangle.bottomhalf.inset.filled"
-        case .openAlert:        return "exclamationmark.bubble.fill"
-        case .toggleState:      return "arrow.2.squarepath"
-        case .toggleVisibility: return "eye.slash.fill"
-        case .goBack:           return "chevron.left.circle.fill"
-        case .showToast:        return "bell.fill"
+        case .none:              return "hand.tap"
+        case .navigatePage:      return "arrow.right.square.fill"
+        case .openSheet:         return "rectangle.bottomhalf.inset.filled"
+        case .openAlert:         return "exclamationmark.bubble.fill"
+        case .showErrorAlert:    return "exclamationmark.octagon.fill"
+        case .showPushBanner:    return "bell.and.waves.left.and.right.fill"
+        case .triggerShakeError: return "exclamationmark.triangle.fill"
+        case .showLoadingThen:   return "arrow.triangle.2.circlepath"
+        case .toggleState:       return "arrow.2.squarepath"
+        case .toggleVisibility:  return "eye.slash.fill"
+        case .goBack:            return "chevron.left.circle.fill"
+        case .showToast:         return "bell.fill"
         }
     }
 }
@@ -87,8 +99,46 @@ struct StudioAlertPayload: Identifiable, Equatable {
     let title: String
     let message: String
     let confirmLabel: String
+    let cancelLabel: String
     let targetPageId: String
     let confirmToast: String
+    let isError: Bool
+    let iconSymbol: String
+
+    init(
+        title: String,
+        message: String,
+        confirmLabel: String = "Xác nhận",
+        cancelLabel: String = "Hủy",
+        targetPageId: String = "",
+        confirmToast: String = "",
+        isError: Bool = false,
+        iconSymbol: String = "exclamationmark.circle.fill"
+    ) {
+        self.title = title
+        self.message = message
+        self.confirmLabel = confirmLabel
+        self.cancelLabel = cancelLabel
+        self.targetPageId = targetPageId
+        self.confirmToast = confirmToast
+        self.isError = isError
+        self.iconSymbol = iconSymbol
+    }
+}
+
+struct StudioPushBannerPayload: Identifiable, Equatable {
+    let id: String = UUID().uuidString
+    let appLabel: String
+    let title: String
+    let message: String
+    let iconSymbol: String
+    let tone: StudioSemanticTone
+    let targetPageId: String
+}
+
+struct StudioLoadingOverlayPayload: Identifiable, Equatable {
+    let id: String = UUID().uuidString
+    let title: String
 }
 
 enum StudioPageKind: String, CaseIterable, Identifiable, Codable {

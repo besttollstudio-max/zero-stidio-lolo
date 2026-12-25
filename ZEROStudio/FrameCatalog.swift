@@ -45,6 +45,9 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     case mapCanvas      = "map_canvas"
     case receiptCard    = "receipt_card"
     case numPadGrid     = "num_pad_grid"
+    case skeletonCard   = "skeleton_card"
+    case emptyStateCard = "empty_state_card"
+    case offlineErrorCard = "offline_error_card"
 
     // 2. KHUNG VỪA & THANH (18)
     case bentoSquare    = "bento_square"
@@ -66,6 +69,8 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     case outlineBtnWide = "outline_btn_wide"
     case searchBar      = "search_bar"
     case alertStrip     = "alert_strip"
+    case pushBannerCard = "push_banner_card"
+    case inlineErrorBar = "inline_error_bar"
 
     // 3. Ô NHỎ & LINH KIỆN LẺ (22)
     case pillSingle     = "pill_single"
@@ -90,6 +95,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     case dividerLine    = "divider_line"
     case branchLine     = "branch_line"
     case dashedBox      = "dashed_box"
+    case loadingHudBox  = "loading_hud_box"
 
     var id: String { rawValue }
 
@@ -97,12 +103,12 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .heroCard, .mediumBanner, .tallContainer, .largeSquare, .media16x9,
              .sheetCard, .topBar, .headerBar, .floatingDock, .dockCenterFAB, .tabBarFlush,
-             .progressCard, .sunkenPanel, .mapCanvas, .receiptCard, .numPadGrid:
+             .progressCard, .sunkenPanel, .mapCanvas, .receiptCard, .numPadGrid, .skeletonCard, .emptyStateCard, .offlineErrorCard:
             return .large
         case .bentoSquare, .bentoTall, .bentoWide, .productCard, .voucherTicket,
              .routeTrackCard, .pinCodeRow, .bankCard, .kpiThirdTile, .shortcutTile,
              .singleRow, .richRow, .inputField, .textArea, .segmentedBar,
-             .primaryBtnWide, .outlineBtnWide, .searchBar, .alertStrip:
+             .primaryBtnWide, .outlineBtnWide, .searchBar, .alertStrip, .pushBannerCard, .inlineErrorBar:
             return .medium
         default:
             return .small
@@ -132,6 +138,9 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .mapCanvas:      return "Khung Bản Đồ"
         case .receiptCard:    return "Khung Biên Lai"
         case .numPadGrid:     return "Bàn Phím Số 0–9"
+        case .skeletonCard:   return "Khung Đang Tải Mờ"
+        case .emptyStateCard: return "Khung Màn Trống"
+        case .offlineErrorCard: return "Khung Lỗi / Mất Mạng"
 
         case .bentoSquare:    return "Ô Vuông Bento"
         case .bentoTall:      return "Ô Chữ Nhật Đứng"
@@ -152,6 +161,8 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .outlineBtnWide: return "Nút Viền Dài"
         case .searchBar:      return "Thanh Tìm Kiếm"
         case .alertStrip:     return "Dải Cảnh Báo"
+        case .pushBannerCard: return "Banner Đẩy Trên Cùng"
+        case .inlineErrorBar: return "Thanh Lỗi Đỏ Tại Chỗ"
 
         case .pillSingle:     return "Viên Thuốc"
         case .statusPill:     return "Viên Chấm Màu"
@@ -196,6 +207,9 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .mapCanvas:      return CGSize(width: 354, height: 240)
         case .receiptCard:    return CGSize(width: 344, height: 210)
         case .numPadGrid:     return CGSize(width: 330, height: 224)
+        case .skeletonCard:   return CGSize(width: 344, height: 112)
+        case .emptyStateCard: return CGSize(width: 320, height: 186)
+        case .offlineErrorCard: return CGSize(width: 328, height: 176)
 
         case .bentoSquare:    return CGSize(width: 166, height: 120)
         case .bentoTall:      return CGSize(width: 166, height: 184)
@@ -269,7 +283,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
                 .stepperBox, .sliderThin, .switchToggle, .progressThin,
                 .receiptCard, .qrMiniBox, .sunkenPanel, .avatarStory,
                 .avatarLarge, .primaryBtnWide, .miniBtnPrimary, .miniBtnSub,
-                .circleIcon, .dividerLine, .floatingDock
+                .circleIcon, .dividerLine, .floatingDock, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
         case "momo_pink":
             return [
@@ -280,7 +294,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
                 .receiptCard, .sunkenPanel, .progressThin, .switchToggle,
                 .avatarSmall, .avatarStory, .avatarLarge, .circleIcon,
                 .primaryBtnWide, .outlineBtnWide, .miniBtnPrimary, .dividerLine,
-                .alertStrip, .sheetCard
+                .alertStrip, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
         case "super_green":
             return [
@@ -291,7 +305,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
                 .sunkenPanel, .stepperBox, .switchToggle, .bentoSquare,
                 .avatarSmall, .avatarStory, .circleIcon, .primaryBtnWide,
                 .outlineBtnWide, .miniBtnPrimary, .miniBtnSub, .dividerLine,
-                .floatingDock, .sheetCard
+                .floatingDock, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
         case "ecom_orange":
             return [
@@ -311,7 +325,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
                 .shortcutTile, .bentoSquare, .productCard, .voucherTicket,
                 .singleRow, .richRow, .inputField, .sunkenPanel,
                 .stepperBox, .avatarSmall, .avatarStory, .iconBoxLarge,
-                .circleIcon, .progressThin, .dividerLine, .sheetCard
+                .circleIcon, .progressThin, .dividerLine, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
         case "tiki_sky":
             return [
@@ -320,7 +334,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
                 .shortcutTile, .bentoSquare, .productCard, .voucherTicket,
                 .singleRow, .richRow, .inputField, .sunkenPanel,
                 .stepperBox, .switchToggle, .avatarSmall, .avatarStory,
-                .iconBoxLarge, .circleIcon, .progressThin, .sheetCard
+                .iconBoxLarge, .circleIcon, .progressThin, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
         case "zalopay_blue":
             return [
@@ -330,7 +344,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
                 .segmentedBar, .qrMiniBox, .media16x9, .inputField,
                 .pinCodeRow, .numPadGrid, .receiptCard, .sunkenPanel,
                 .progressThin, .switchToggle, .avatarSmall, .avatarStory,
-                .circleIcon, .sheetCard
+                .circleIcon, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
         case "vnpay_qr":
             return [
@@ -341,14 +355,81 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
                 .qrMiniBox, .media16x9, .inputField, .pinCodeRow,
                 .numPadGrid, .receiptCard, .sunkenPanel, .progressThin,
                 .switchToggle, .avatarSmall, .avatarStory, .circleIcon,
-                .sheetCard
+                .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
+            ]
+        case "bank_vip":
+            return [
+                .headerBar, .dockCenterFAB, .searchBar, .heroCard,
+                .mediumBanner, .tallContainer, .bankCard, .bentoSquare,
+                .singleRow, .richRow, .segmentedBar, .qrMiniBox,
+                .media16x9, .inputField, .pinCodeRow, .numPadGrid,
+                .receiptCard, .sunkenPanel, .progressThin, .sliderThin,
+                .switchToggle, .avatarSmall, .avatarStory, .circleIcon,
+                .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
+            ]
+        case "techcombank":
+            return [
+                .headerBar, .dockCenterFAB, .searchBar, .heroCard,
+                .mediumBanner, .tallContainer, .bankCard, .bentoSquare,
+                .voucherTicket, .singleRow, .richRow, .segmentedBar,
+                .qrMiniBox, .media16x9, .inputField, .pinCodeRow,
+                .numPadGrid, .receiptCard, .sunkenPanel, .progressThin,
+                .sliderThin, .switchToggle, .avatarSmall, .avatarStory,
+                .circleIcon, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
+            ]
+        case "mb_royal":
+            return [
+                .headerBar, .dockCenterFAB, .searchBar, .heroCard,
+                .mediumBanner, .tallContainer, .bankCard, .bentoSquare,
+                .voucherTicket, .singleRow, .richRow, .segmentedBar,
+                .qrMiniBox, .media16x9, .inputField, .pinCodeRow,
+                .numPadGrid, .receiptCard, .sunkenPanel, .progressThin,
+                .sliderThin, .switchToggle, .avatarSmall, .avatarStory,
+                .circleIcon, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
+            ]
+        case "tpbank_purple":
+            return [
+                .headerBar, .dockCenterFAB, .searchBar, .heroCard,
+                .mediumBanner, .tallContainer, .bankCard, .bentoSquare,
+                .mapCanvas, .singleRow, .richRow, .segmentedBar,
+                .qrMiniBox, .media16x9, .inputField, .pinCodeRow,
+                .numPadGrid, .receiptCard, .sunkenPanel, .progressThin,
+                .sliderThin, .switchToggle, .avatarSmall, .avatarStory,
+                .circleIcon, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
+            ]
+        case "vcb_emerald":
+            return [
+                .headerBar, .dockCenterFAB, .searchBar, .heroCard,
+                .mediumBanner, .tallContainer, .bankCard, .bentoSquare,
+                .voucherTicket, .singleRow, .richRow, .segmentedBar,
+                .qrMiniBox, .media16x9, .inputField, .pinCodeRow,
+                .numPadGrid, .receiptCard, .sunkenPanel, .progressThin,
+                .sliderThin, .switchToggle, .avatarSmall, .avatarStory,
+                .circleIcon, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
+            ]
+        case "stripe_clean":
+            return [
+                .headerBar, .tabBarFlush, .searchBar, .heroCard,
+                .mediumBanner, .tallContainer, .bankCard, .bentoSquare,
+                .singleRow, .richRow, .segmentedBar, .inputField,
+                .receiptCard, .sunkenPanel, .progressThin, .switchToggle,
+                .avatarSmall, .avatarStory, .circleIcon, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
+            ]
+        case "be_yellow":
+            return [
+                .headerBar, .tabBarFlush, .searchBar, .heroCard,
+                .mediumBanner, .tallContainer, .media16x9, .bankCard,
+                .shortcutTile, .mapCanvas, .routeTrackCard, .voucherTicket,
+                .productCard, .singleRow, .richRow, .inputField,
+                .sunkenPanel, .stepperBox, .switchToggle, .bentoSquare,
+                .avatarSmall, .avatarStory, .circleIcon, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
         case "tiktok_live":
             return [
                 .tallContainer, .singleRow, .richRow, .avatarSmall,
                 .avatarStory, .avatarLarge, .media16x9, .bentoTall,
                 .bentoSquare, .inputField, .circleIcon, .miniBtnPrimary,
-                .branchLine, .dividerLine, .sheetCard
+                .branchLine, .dividerLine, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
         default:
             switch theme.group {
@@ -644,7 +725,13 @@ final class CanvasStore: ObservableObject {
     @Published var previewAltStateIds: Set<String> = []
     @Published var previewToggledVisibilityIds: Set<String> = []
     @Published var previewAlert: StudioAlertPayload? = nil
+    @Published var previewPushBanner: StudioPushBannerPayload? = nil
+    @Published var previewLoading: StudioLoadingOverlayPayload? = nil
+    @Published var previewShakeCounts: [String: Int] = [:]
+    @Published var previewErrorBorderIds: Set<String> = []
     @Published var previewSegmentIndex: [String: Int] = [:]
+    private var pushBannerTask: Task<Void, Never>? = nil
+    private var loadingTask: Task<Void, Never>? = nil
     @Published var previewSliderValue: [String: Double] = [:]
     @Published var previewStepperValue: [String: Int] = [:]
     @Published var previewInputText: [String: String] = [:]
@@ -735,6 +822,12 @@ final class CanvasStore: ObservableObject {
         previewAltStateIds = []
         previewToggledVisibilityIds = []
         previewAlert = nil
+        previewPushBanner = nil
+        previewLoading = nil
+        previewShakeCounts = [:]
+        previewErrorBorderIds = []
+        pushBannerTask?.cancel()
+        loadingTask?.cancel()
         previewSegmentIndex = [:]
         previewSliderValue = [:]
         previewStepperValue = [:]
@@ -757,7 +850,13 @@ final class CanvasStore: ObservableObject {
             previewSheetStack = []
             previewNavStack = []
             previewAlert = nil
+            previewPushBanner = nil
+            previewLoading = nil
+            previewShakeCounts = [:]
+            previewErrorBorderIds = []
         }
+        pushBannerTask?.cancel()
+        loadingTask?.cancel()
     }
 
     func dismissTopPreviewSheet() {
@@ -768,11 +867,98 @@ final class CanvasStore: ObservableObject {
         }
     }
 
+    func showPushBanner(title: String, message: String, icon: String = "bell.badge.fill", tone: StudioSemanticTone = .accent, targetPageId: String = "") {
+        pushBannerTask?.cancel()
+        StudioHaptics.medium()
+        let payload = StudioPushBannerPayload(
+            appLabel: theme.name.uppercased(),
+            title: title.isEmpty ? theme.name : title,
+            message: message.isEmpty ? "Bạn có thông báo mới" : message,
+            iconSymbol: icon.isEmpty ? "bell.badge.fill" : icon,
+            tone: tone,
+            targetPageId: targetPageId
+        )
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
+            previewPushBanner = payload
+        }
+        pushBannerTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 3_600_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                if self.previewPushBanner?.id == payload.id {
+                    self.previewPushBanner = nil
+                }
+            }
+        }
+    }
+
+    func dismissPushBanner() {
+        pushBannerTask?.cancel()
+        StudioHaptics.soft()
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+            previewPushBanner = nil
+        }
+    }
+
+    func tapPushBanner() {
+        guard let banner = previewPushBanner else { return }
+        dismissPushBanner()
+        guard !banner.targetPageId.isEmpty, let dest = pages.first(where: { $0.id == banner.targetPageId }) else { return }
+        if dest.kind == .sheet {
+            StudioHaptics.medium()
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+                if previewSheetStack.last != dest.id { previewSheetStack.append(dest.id) }
+            }
+        } else {
+            StudioHaptics.light()
+            previewNavDirection = .push
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                previewSheetStack = []
+                if previewPageId != dest.id {
+                    previewNavStack.append(previewPageId)
+                    previewPageId = dest.id
+                }
+            }
+        }
+    }
+
+    func triggerShake(targetId: String, pageId: String, errorToast: String = "") {
+        StudioHaptics.error()
+        if !targetId.isEmpty {
+            withAnimation(.default) {
+                previewShakeCounts[targetId, default: 0] += 1
+            }
+            previewErrorBorderIds.insert(targetId)
+            if let page = pages.first(where: { $0.id == pageId }),
+               let targetP = page.pieces.first(where: { $0.id == targetId }),
+               targetP.isHiddenByDefault {
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.78)) {
+                    previewToggledVisibilityIds.insert(targetId)
+                }
+            }
+            let capturedId = targetId
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                withAnimation(.easeOut(duration: 0.25)) {
+                    self?.previewErrorBorderIds.remove(capturedId)
+                }
+            }
+        }
+        if !errorToast.isEmpty {
+            showToast(errorToast)
+        }
+    }
+
     func dismissPreviewAlert() {
         StudioHaptics.soft()
         withAnimation(.easeOut(duration: 0.16)) {
             previewAlert = nil
+            previewPushBanner = nil
+            previewLoading = nil
+            previewShakeCounts = [:]
+            previewErrorBorderIds = []
         }
+        pushBannerTask?.cancel()
+        loadingTask?.cancel()
     }
 
     func confirmPreviewAlert() {
@@ -780,7 +966,13 @@ final class CanvasStore: ObservableObject {
         StudioHaptics.medium()
         withAnimation(.easeOut(duration: 0.16)) {
             previewAlert = nil
+            previewPushBanner = nil
+            previewLoading = nil
+            previewShakeCounts = [:]
+            previewErrorBorderIds = []
         }
+        pushBannerTask?.cancel()
+        loadingTask?.cancel()
         if !alert.targetPageId.isEmpty, let dest = pages.first(where: { $0.id == alert.targetPageId }) {
             if dest.kind == .sheet {
                 withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
@@ -1014,14 +1206,88 @@ final class CanvasStore: ObservableObject {
             StudioHaptics.medium()
             let t = piece.altText.isEmpty ? "Xác nhận thao tác?" : piece.altText
             let msg = piece.actionToast.isEmpty ? "Bạn có chắc chắn muốn thực hiện hành động này không?" : piece.actionToast
+            let cta = piece.syncText.isEmpty ? "Xác nhận" : piece.syncText
             withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
                 previewAlert = StudioAlertPayload(
                     title: t,
                     message: msg,
-                    confirmLabel: "Xác nhận",
+                    confirmLabel: cta,
+                    cancelLabel: "Hủy",
                     targetPageId: piece.targetPageId,
-                    confirmToast: "Đã xác nhận ✓"
+                    confirmToast: "Đã xác nhận ✓",
+                    isError: false,
+                    iconSymbol: "exclamationmark.circle.fill"
                 )
+            }
+
+        case .showErrorAlert:
+            StudioHaptics.error()
+            let t = piece.altText.isEmpty ? "Không thể thực hiện giao dịch" : piece.altText
+            let msg = piece.actionToast.isEmpty ? "Số dư khả dụng không đủ hoặc thông tin chưa hợp lệ. Vui lòng kiểm tra lại." : piece.actionToast
+            let cta = piece.syncText.isEmpty ? "Thử lại" : piece.syncText
+            let sym = piece.altSymbol.isEmpty ? "exclamationmark.octagon.fill" : piece.altSymbol
+            withAnimation(.spring(response: 0.26, dampingFraction: 0.80)) {
+                previewAlert = StudioAlertPayload(
+                    title: t,
+                    message: msg,
+                    confirmLabel: cta,
+                    cancelLabel: "Đóng",
+                    targetPageId: piece.targetPageId,
+                    confirmToast: "",
+                    isError: true,
+                    iconSymbol: sym
+                )
+            }
+
+        case .showPushBanner:
+            let t = piece.altText.isEmpty ? theme.name : piece.altText
+            let msg = piece.actionToast.isEmpty ? "Bạn vừa nhận được thông báo mới" : piece.actionToast
+            let sym = piece.altSymbol.isEmpty ? (piece.iconSymbol.isEmpty ? "bell.and.waves.left.and.right.fill" : piece.iconSymbol) : piece.altSymbol
+            let tn = piece.altTone ?? piece.semanticTone
+            showPushBanner(title: t, message: msg, icon: sym, tone: tn, targetPageId: piece.targetPageId)
+
+        case .triggerShakeError:
+            let tid = piece.targetPieceId.isEmpty ? piece.id : piece.targetPieceId
+            let msg = piece.actionToast.isEmpty ? "Thông tin chưa hợp lệ · Vui lòng thử lại" : piece.actionToast
+            triggerShake(targetId: tid, pageId: pageId, errorToast: msg)
+
+        case .showLoadingThen:
+            loadingTask?.cancel()
+            StudioHaptics.medium()
+            let loadTitle = piece.altText.isEmpty ? "Đang xử lý..." : piece.altText
+            let targetPg = piece.targetPageId
+            let doneToast = piece.actionToast
+            withAnimation(.easeOut(duration: 0.16)) {
+                previewLoading = StudioLoadingOverlayPayload(title: loadTitle)
+            }
+            loadingTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 850_000_000)
+                guard !Task.isCancelled, self.isPreviewMode else { return }
+                withAnimation(.easeOut(duration: 0.16)) {
+                    self.previewLoading = nil
+                }
+                StudioHaptics.success()
+                if !targetPg.isEmpty, let dest = self.pages.first(where: { $0.id == targetPg }) {
+                    if dest.kind == .sheet {
+                        withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+                            if self.previewSheetStack.last != dest.id {
+                                self.previewSheetStack.append(dest.id)
+                            }
+                        }
+                    } else {
+                        self.previewNavDirection = .push
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                            self.previewSheetStack = []
+                            if self.previewPageId != dest.id {
+                                self.previewNavStack.append(self.previewPageId)
+                                self.previewPageId = dest.id
+                            }
+                        }
+                    }
+                }
+                if !doneToast.isEmpty {
+                    self.showToast(doneToast)
+                }
             }
 
         case .toggleVisibility:

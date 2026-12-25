@@ -202,7 +202,8 @@ extension AppTemplateBuilder {
 
         // Link Mục Tiêu (Sạch 100%, Không Đè Placeholder!)
         pOrd.badge("Link mục tiêu / ID kênh", x: pad + 88, y: 164, w: 174, h: 18, style: .plainText, tone: .muted)
-        pOrd.frame(.inputField, x: midX, y: 198, w: fullW, h: 44, radius: 12, placeholder: "Dán link bài viết, kênh hoặc ID...")
+        let svLinkId = pOrd.frame(.inputField, id: "sv_ord_link", x: midX, y: 198, w: fullW, h: 44, radius: 12, placeholder: "Dán link bài viết, kênh hoặc ID...")
+        pOrd.badge("Thử sai link", x: cw - pad - 48, y: 164, w: 86, h: 20, style: .softPill, tone: .red, tap: .triggerShakeError, targetPiece: svLinkId, toast: "Link không hợp lệ · Vui lòng dán đúng URL công khai")
 
         // Chọn Server
         pOrd.badge("Máy chủ (Server)", x: pad + 64, y: 242, w: 126, h: 18, style: .plainText, tone: .muted)
@@ -385,6 +386,7 @@ extension AppTemplateBuilder {
         // =====================================================================
         let pNoti = PageCraft(id: "sv_noti", name: "Thông Báo", builtHeight: ch, topBleed: true, bottomBleed: true)
         addServiceTopBar(pNoti, title: "Thông báo")
+        pNoti.badge("Thử TB Đơn Hoàn Thành", x: midX, y: dockY - 62, w: fullW, h: 42, style: .solidPill, tone: .accent, tap: .showPushBanner, targetPage: "sv_logs", altText: "Đơn #ORD-9824 đã hoàn thành 100%", altTone: .green, toast: "Đã tăng đủ 1.000/1.000 Follow TikTok · Chạm xem Log", pin: .bottom)
 
         let svNotis = [
             ("Đơn #ORD-9821 đã hoàn thành 100%", "Vừa xong · Đơn hàng", "sv_history"),
@@ -457,7 +459,7 @@ extension AppTemplateBuilder {
         ]
         for (i, s) in srvList.enumerated() {
             let sy = 92.0 + Double(i) * 58.0
-            shSrv.frame(.singleRow, x: midX, y: sy, w: fullW, h: 50, radius: 14, tap: .goBack, toast: "Đã chọn \(s.1)")
+            shSrv.frame(.singleRow, x: midX, y: sy, w: fullW, h: 50, radius: 14, tap: i == 3 ? .showErrorAlert : .goBack, toast: i == 3 ? "Máy chủ SV1 đang bảo trì định kỳ. Vui lòng chọn SV3 hoặc SV5 đang Online." : "Đã chọn \(s.1)")
             shSrv.icon(s.0, x: pad + 24, y: sy, size: 18, tone: s.3)
             shSrv.badge(s.1, x: pad + 128, y: sy, w: 168, h: 20, style: .plainText, tone: .neutral, tap: .goBack)
             shSrv.badge(s.2, x: cw - pad - 46, y: sy, w: 72, h: 22, style: .dotPill, tone: i == 3 ? .amber : .green)
@@ -470,7 +472,8 @@ extension AppTemplateBuilder {
         shConf.badge("Dịch vụ: Follow TikTok · SV3", x: pad + 116, y: 98, w: 206, h: 20, style: .plainText, tone: .neutral)
         shConf.badge("Số lượng: 1.000 · Delay 5s", x: pad + 110, y: 130, w: 194, h: 18, style: .plainText, tone: .muted)
         shConf.badge("Tổng trừ ví: 18.000đ", x: pad + 96, y: 164, w: 168, h: 22, style: .plainText, tone: .cyan)
-        shConf.badge("Xác nhận & Chạy Ngay", x: midX, y: 248, w: fullW - 6, h: 46, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sv_logs", toast: "Đã đẩy đơn #ORD-9825 vào hàng đợi ✓")
+        shConf.badge("Thiếu số dư", x: pad + halfW / 2, y: 248, w: halfW, h: 44, style: .outlinePill, tone: .red, tap: .showErrorAlert, targetPage: "sv_topup", altText: "Số dư ví không đủ", toast: "Cần tối thiểu 18.000đ để chạy đơn này. Nạp tự động qua VietQR 10s?", syncText: "Nạp VietQR")
+        shConf.badge("Chạy Ngay", x: cw - pad - halfW / 2, y: 248, w: halfW, h: 44, style: .solidPill, tone: .accent, tap: .showLoadingThen, targetPage: "sv_logs", altText: "Đang đẩy đơn lên SV3...", toast: "Đơn #ORD-9825 đã bắt đầu chạy ✓")
 
         let shDet = PageCraft(id: "sv_sh_detail", name: "Chi Tiết Đơn", kind: .sheet, sheetHeight: 360)
         shDet.badge("Chi tiết #ORD-9824", x: pad + 82, y: 34, w: 152, h: 22, style: .plainText, tone: .neutral)

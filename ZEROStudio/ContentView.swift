@@ -116,6 +116,10 @@ struct InteractivePreviewPieceView: View {
             }
         )
 
+        let shakeCount = store.previewShakeCounts[rawPiece.id] ?? 0
+        let hasErrBorder = store.previewErrorBorderIds.contains(rawPiece.id)
+        let errColor = Color(studioHex: store.theme.isLight ? "#E11D48" : "#F8525E")
+
         Group {
             if useButton {
                 Button(action: { store.handlePreviewTap(rawPiece, onPageId: pageId) }) {
@@ -126,6 +130,13 @@ struct InteractivePreviewPieceView: View {
                 pieceBody
             }
         }
+        .overlay(
+            RoundedRectangle(cornerRadius: resolvedPiece.effectiveRadius(global: store.globalRadius), style: .continuous)
+                .stroke(errColor, lineWidth: hasErrBorder ? 1.8 : 0)
+                .animation(.easeOut(duration: 0.2), value: hasErrBorder)
+        )
+        .modifier(StudioShakeEffect(animatableData: CGFloat(shakeCount)))
+        .animation(.easeInOut(duration: 0.36), value: shakeCount)
         .position(x: CGFloat(resolvedPiece.x), y: CGFloat(resolvedPiece.y + yOffset))
         .zIndex(Double(resolvedPiece.zIndex))
     }
@@ -499,17 +510,27 @@ struct ContentView: View {
                     }
 
                     if let alert = store.previewAlert {
+                        let alertToneColor: Color = alert.isError
+                            ? Color(studioHex: store.theme.isLight ? "#E11D48" : "#F8525E")
+                            : store.theme.accent
+                        let alertBtnText: Color = alert.isError ? .white : store.theme.accentText
+
                         ZStack {
                             Color.black.opacity(0.55)
                                 .ignoresSafeArea()
                                 .onTapGesture { store.dismissPreviewAlert() }
 
                             VStack(spacing: 14) {
-                                Image(systemName: "exclamationmark.circle.fill")
-                                    .font(.system(size: 30, weight: .semibold))
-                                    .foregroundColor(store.theme.accent)
+                                ZStack {
+                                    Circle()
+                                        .fill(alertToneColor.opacity(0.14))
+                                        .frame(width: 54, height: 54)
+                                    Image(systemName: alert.iconSymbol)
+                                        .font(.system(size: 26, weight: .semibold))
+                                        .foregroundColor(alertToneColor)
+                                }
 
-                                VStack(spacing: 5) {
+                                VStack(spacing: 6) {
                                     Text(alert.title)
                                         .font(.system(size: 16, weight: .bold))
                                         .foregroundColor(store.theme.primaryText)
@@ -522,7 +543,7 @@ struct ContentView: View {
 
                                 HStack(spacing: 10) {
                                     Button(action: { store.dismissPreviewAlert() }) {
-                                        Text("Hủy")
+                                        Text(alert.cancelLabel)
                                             .font(.system(size: 13, weight: .semibold))
                                             .foregroundColor(store.theme.primaryText)
                                             .frame(maxWidth: .infinity).frame(height: 40)
@@ -535,24 +556,116 @@ struct ContentView: View {
                                     Button(action: { store.confirmPreviewAlert() }) {
                                         Text(alert.confirmLabel)
                                             .font(.system(size: 13, weight: .bold))
-                                            .foregroundColor(store.theme.accentText)
+                                            .foregroundColor(alertBtnText)
                                             .frame(maxWidth: .infinity).frame(height: 40)
-                                            .background(store.theme.accent)
+                                            .background(alertToneColor)
                                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                     }
                                     .buttonStyle(StudioTapScaleStyle())
                                 }
                             }
                             .padding(18)
-                            .frame(maxWidth: 300)
+                            .frame(maxWidth: 308)
                             .background(store.theme.card)
                             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(store.theme.border, lineWidth: 1))
+                            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(alert.isError ? alertToneColor.opacity(0.45) : store.theme.border, lineWidth: 1))
                             .shadow(color: Color.black.opacity(0.45), radius: 24, y: 8)
                         }
                         .frame(width: geo.size.width, height: geo.size.height)
                         .transition(.opacity.combined(with: .scale(scale: 0.92)))
                         .zIndex(2500)
+                    }
+
+                    // Native iOS Frosted Loading HUD Overlay ("Đang Xử Lý...")
+                    if let loading = store.previewLoading {
+                        ZStack {
+                            Color.black.opacity(0.32)
+                                .ignoresSafeArea()
+
+                            VStack(spacing: 12) {
+                                ProgressView()
+                                    .progressViewStyle(CircularProgressViewStyle(tint: store.theme.accent))
+                                    .scaleEffect(1.25)
+                                Text(loading.title)
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .foregroundColor(store.theme.primaryText)
+                                    .multilineTextAlignment(.center)
+                            }
+                            .padding(.horizontal, 22)
+                            .padding(.vertical, 18)
+                            .frame(minWidth: 150)
+                            .background(store.theme.card.opacity(0.96))
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(store.theme.border, lineWidth: 0.9))
+                            .shadow(color: Color.black.opacity(0.28), radius: 18, y: 6)
+                        }
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .transition(.opacity.combined(with: .scale(scale: 0.94)))
+                        .zIndex(2650)
+                    }
+
+                    // Native iOS Top Push Notification Banner (Swipe Up to Dismiss · Tap to Open!)
+                    if let push = store.previewPushBanner {
+                        let pTint = push.tone.color(theme: store.theme)
+                        VStack {
+                            Button(action: { store.tapPushBanner() }) {
+                                HStack(spacing: 11) {
+                                    ZStack {
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .fill(pTint.opacity(0.16))
+                                            .frame(width: 38, height: 38)
+                                        Image(systemName: push.iconSymbol)
+                                            .font(.system(size: 17, weight: .bold))
+                                            .foregroundColor(pTint)
+                                    }
+
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack {
+                                            Text(push.appLabel)
+                                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                                .foregroundColor(store.theme.mutedText)
+                                            Spacer()
+                                            Text("Bây giờ")
+                                                .font(.system(size: 10, weight: .medium))
+                                                .foregroundColor(store.theme.mutedText)
+                                        }
+                                        Text(push.title)
+                                            .font(.system(size: 13, weight: .bold))
+                                            .foregroundColor(store.theme.primaryText)
+                                            .lineLimit(1)
+                                        Text(push.message)
+                                            .font(.system(size: 11.5, weight: .regular))
+                                            .foregroundColor(store.theme.mutedText)
+                                            .lineLimit(2)
+                                    }
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 10)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(store.theme.card.opacity(0.97))
+                                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                        .stroke(store.theme.border.opacity(0.9), lineWidth: 0.9)
+                                )
+                                .shadow(color: Color.black.opacity(0.24), radius: 14, y: 6)
+                            }
+                            .buttonStyle(StudioTapScaleStyle(scale: 0.98))
+                            .gesture(
+                                DragGesture(minimumDistance: 10)
+                                    .onEnded { val in
+                                        if val.translation.height < -24 {
+                                            store.dismissPushBanner()
+                                        }
+                                    }
+                            )
+                            .padding(.horizontal, 12)
+                            .padding(.top, 8)
+                            Spacer()
+                        }
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .zIndex(2800)
                     }
 
                     Button(action: { store.exitPreview() }) {
@@ -891,7 +1004,7 @@ struct ContentView: View {
             }
             .buttonStyle(StudioTapScaleStyle())
 
-            Text("63 Khung · 220+ Icon · 150+ Nhãn · Dựng App 1-1")
+            Text("69 Khung · 230+ Icon · 165+ Nhãn · Dựng App 1-1")
                 .font(.system(size: 12))
                 .foregroundColor(store.theme.mutedText)
         }
@@ -1276,9 +1389,26 @@ struct ContentView: View {
                 }
             }
 
-            // Target Picker: Hộp Thoại Xác Nhận (iOS Alert Popup!)
-            if sel.tapAction == .openAlert {
-                TextField("Tiêu đề hộp thoại (vd: Xác nhận xóa?)...", text: Binding(
+            // Target Picker: Hộp Thoại · Lỗi Chặn · Banner Đẩy · Đang Xử Lý
+            if sel.tapAction == .openAlert || sel.tapAction == .showErrorAlert || sel.tapAction == .showPushBanner || sel.tapAction == .showLoadingThen {
+                let titleHint: String = {
+                    switch sel.tapAction {
+                    case .showErrorAlert:  return "Tiêu đề lỗi (vd: Số dư không đủ)..."
+                    case .showPushBanner:  return "Tiêu đề Banner đẩy (vd: Nhận +500K)..."
+                    case .showLoadingThen: return "Chữ đang tải (vd: Đang xác thực...)..."
+                    default:               return "Tiêu đề hộp thoại (vd: Xác nhận xóa?)..."
+                    }
+                }()
+                let bodyHint: String = {
+                    switch sel.tapAction {
+                    case .showErrorAlert:  return "Nội dung báo lỗi chi tiết..."
+                    case .showPushBanner:  return "Nội dung thông báo trượt trên cùng..."
+                    case .showLoadingThen: return "Thông báo nhỏ sau khi tải xong (tùy chọn)..."
+                    default:               return "Nội dung thông báo trong hộp thoại..."
+                    }
+                }()
+
+                TextField(titleHint, text: Binding(
                     get: { sel.altText },
                     set: { v in store.updatePiece(sel.id) { $0.altText = v } }
                 ))
@@ -1288,7 +1418,7 @@ struct ContentView: View {
                 .background(store.theme.sunken)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
-                TextField("Nội dung thông báo trong hộp thoại...", text: Binding(
+                TextField(bodyHint, text: Binding(
                     get: { sel.actionToast },
                     set: { v in store.updatePiece(sel.id) { $0.actionToast = v } }
                 ))
@@ -1297,10 +1427,39 @@ struct ContentView: View {
                 .padding(.horizontal, 10).frame(height: 32)
                 .background(store.theme.sunken)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                if sel.tapAction == .showPushBanner || sel.tapAction == .showLoadingThen || sel.tapAction == .showErrorAlert {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            Button("Không chuyển") {
+                                StudioHaptics.selection()
+                                store.updatePiece(sel.id) { $0.targetPageId = "" }
+                            }
+                            .font(.system(size: 10, weight: sel.targetPageId.isEmpty ? .bold : .medium))
+                            .foregroundColor(sel.targetPageId.isEmpty ? store.theme.accentText : store.theme.primaryText)
+                            .padding(.horizontal, 9).frame(height: 26)
+                            .background(sel.targetPageId.isEmpty ? store.theme.accent : store.theme.sunken)
+                            .clipShape(Capsule())
+
+                            ForEach(store.pages) { pg in
+                                let on = sel.targetPageId == pg.id
+                                Button(pg.name) {
+                                    StudioHaptics.selection()
+                                    store.updatePiece(sel.id) { $0.targetPageId = pg.id }
+                                }
+                                .font(.system(size: 10, weight: on ? .bold : .medium))
+                                .foregroundColor(on ? store.theme.accentText : store.theme.primaryText)
+                                .padding(.horizontal, 9).frame(height: 26)
+                                .background(on ? store.theme.accent : store.theme.sunken)
+                                .clipShape(Capsule())
+                            }
+                        }
+                    }
+                }
             }
 
-            // Target Picker: Hiện / Ẩn Ô
-            if sel.tapAction == .toggleVisibility {
+            // Target Picker: Hiện / Ẩn Ô hoặc Chọn Ô Bị Rung Lắc Báo Lỗi
+            if sel.tapAction == .toggleVisibility || sel.tapAction == .triggerShakeError {
                 let others = store.pieces.filter { $0.id != sel.id }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -1371,7 +1530,7 @@ struct ContentView: View {
                 }
             }
 
-            if sel.tapAction != .none && sel.tapAction != .openAlert {
+            if sel.tapAction != .none && sel.tapAction != .openAlert && sel.tapAction != .showErrorAlert && sel.tapAction != .showPushBanner && sel.tapAction != .showLoadingThen {
                 TextField("Thông báo hiện ra khi bấm (tùy chọn)...", text: Binding(
                     get: { sel.actionToast },
                     set: { v in store.updatePiece(sel.id) { $0.actionToast = v } }

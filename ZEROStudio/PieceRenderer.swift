@@ -15,6 +15,22 @@ struct StudioCornerRoundedShape: Shape {
     }
 }
 
+
+struct StudioShakeEffect: GeometryEffect {
+    var travelDistance: CGFloat = 8
+    var shakesPerUnit: CGFloat = 3
+    var animatableData: CGFloat
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(
+            CGAffineTransform(
+                translationX: travelDistance * sin(animatableData * .pi * shakesPerUnit),
+                y: 0
+            )
+        )
+    }
+}
+
 struct PureSurface<Content: View>: View {
     let theme: StudioThemePack
     let radius: CGFloat
@@ -476,6 +492,63 @@ struct PurePieceView: View {
             case .numPadGrid:
                 numPadGridView
 
+            case .skeletonCard:
+                PureSurface(theme: theme, radius: radius, border: border, surface: surface) {
+                    TimelineView(.animation(minimumInterval: 0.06, paused: !isPreviewMode)) { ctx in
+                        let t = isPreviewMode ? ctx.date.timeIntervalSinceReferenceDate : 0
+                        let op = isPreviewMode ? (0.42 + 0.34 * (0.5 + 0.5 * sin(t * 3.4))) : 0.62
+                        HStack(spacing: 12) {
+                            Circle()
+                                .fill(theme.mutedText.opacity(0.26 * op))
+                                .frame(width: min(44, height * 0.48), height: min(44, height * 0.48))
+                            VStack(alignment: .leading, spacing: 8) {
+                                Capsule()
+                                    .fill(theme.mutedText.opacity(0.30 * op))
+                                    .frame(width: max(40, width * 0.46), height: 10)
+                                Capsule()
+                                    .fill(theme.mutedText.opacity(0.22 * op))
+                                    .frame(width: max(30, width * 0.62), height: 8)
+                                Capsule()
+                                    .fill(theme.mutedText.opacity(0.18 * op))
+                                    .frame(width: max(24, width * 0.34), height: 8)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 14)
+                    }
+                }
+
+            case .emptyStateCard:
+                RoundedRectangle(cornerRadius: max(radius, 14), style: .continuous)
+                    .fill(theme.sunken.opacity(0.65))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: max(radius, 14), style: .continuous)
+                            .stroke(theme.border, style: StrokeStyle(lineWidth: 1.1, dash: [6, 5]))
+                    )
+                    .overlay(
+                        VStack(spacing: 8) {
+                            Circle()
+                                .fill(theme.mutedText.opacity(0.14))
+                                .frame(width: min(48, height * 0.30), height: min(48, height * 0.30))
+                            Spacer().frame(height: min(26, height * 0.22))
+                        }
+                    )
+
+            case .offlineErrorCard:
+                let errCol = Color(studioHex: theme.isLight ? "#E11D48" : "#F8525E")
+                PureSurface(theme: theme, radius: max(radius, 16), border: border, surface: surface) {
+                    VStack(spacing: 0) {
+                        Rectangle()
+                            .fill(errCol.opacity(0.85))
+                            .frame(height: 4)
+                        Spacer(minLength: 0)
+                        Circle()
+                            .fill(errCol.opacity(0.14))
+                            .frame(width: min(48, height * 0.30), height: min(48, height * 0.30))
+                        Spacer(minLength: 0)
+                    }
+                }
+
             // ===== 2. KHUNG VỪA & THANH (18) =====
             case .bentoSquare, .bentoTall, .bentoWide, .kpiThirdTile, .shortcutTile, .singleRow:
                 PureSurface(theme: theme, radius: radius, border: border, surface: surface, isAccent: accentOn) {
@@ -929,6 +1002,53 @@ struct PurePieceView: View {
             case .dashedBox:
                 RoundedRectangle(cornerRadius: max(6, min(radius, 16)), style: .continuous)
                     .stroke(accentOn ? theme.accent.opacity(0.75) : theme.border, style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
+
+            case .pushBannerCard:
+                PureSurface(theme: theme, radius: max(radius, 18), border: border, surface: .shadow) {
+                    HStack(spacing: 10) {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(theme.accent.opacity(0.16))
+                            .frame(width: min(38, height * 0.56), height: min(38, height * 0.56))
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 12)
+                }
+
+            case .inlineErrorBar:
+                let errCol = Color(studioHex: theme.isLight ? "#E11D48" : "#F8525E")
+                RoundedRectangle(cornerRadius: max(8, min(radius, 12)), style: .continuous)
+                    .fill(errCol.opacity(theme.isLight ? 0.10 : 0.16))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: max(8, min(radius, 12)), style: .continuous)
+                            .stroke(errCol.opacity(0.55), lineWidth: 1.0)
+                    )
+                    .overlay(
+                        HStack(spacing: 0) {
+                            Rectangle()
+                                .fill(errCol)
+                                .frame(width: 3.5)
+                            Spacer()
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: max(8, min(radius, 12)), style: .continuous))
+                    )
+
+            case .loadingHudBox:
+                RoundedRectangle(cornerRadius: max(radius, 18), style: .continuous)
+                    .fill(theme.elevated.opacity(0.94))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: max(radius, 18), style: .continuous)
+                            .stroke(theme.border, lineWidth: 1.0)
+                    )
+                    .overlay(
+                        TimelineView(.animation(minimumInterval: 0.03, paused: !isPreviewMode)) { ctx in
+                            let deg = isPreviewMode ? (ctx.date.timeIntervalSinceReferenceDate * 240.0).truncatingRemainder(dividingBy: 360) : 45
+                            Circle()
+                                .trim(from: 0.0, to: 0.72)
+                                .stroke(theme.accent, style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
+                                .frame(width: min(32, min(width, height) * 0.34), height: min(32, min(width, height) * 0.34))
+                                .rotationEffect(.degrees(deg))
+                        }
+                    )
             }
         }
         .frame(width: width, height: height)
