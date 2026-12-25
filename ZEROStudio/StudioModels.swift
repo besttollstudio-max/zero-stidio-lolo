@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - 3 Clean Frame Groups (EXACTLY 15 CORE FRAMES FROM ZERO ADMIN!)
+// MARK: - 15 Core Frames (3 Groups)
 
 enum StudioFrameGroup: String, CaseIterable, Identifiable {
     case layout   = "layout"
@@ -27,20 +27,15 @@ enum StudioFrameGroup: String, CaseIterable, Identifiable {
 }
 
 enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
-    // 1. Bố cục & Đầu trang (3)
     case statusStrip2Tier  = "status_strip_2tier"
     case sectionContainer  = "section_container"
     case dividerLine       = "divider_line"
-
-    // 2. Thẻ & Dòng danh sách (6)
     case accentBarRow      = "accent_bar_row"
     case compactTwoTierRow = "compact_two_tier_row"
     case accordionRow      = "accordion_row"
     case coloredBanner     = "colored_banner"
     case statMetricCard    = "stat_metric_card"
     case emptyStateCard    = "empty_state_card"
-
-    // 3. Nhập liệu & Điều khiển (6)
     case searchBar         = "search_bar"
     case singleInput       = "single_input"
     case multiTextArea     = "multi_text_area"
@@ -91,7 +86,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
         case .statusStrip2Tier:  return "Trạng thái + 5 cột số + tay cầm"
         case .sectionContainer:  return "Vỏ thẻ lớn có tiêu đề & gạch ngang"
         case .dividerLine:       return "Vạch ngang hoặc đứng chia mục"
-        case .accentBarRow:      return "Menu 9 mục / 8 nền tảng dịch vụ"
+        case .accentBarRow:      return "Menu / nền tảng dịch vụ"
         case .compactTwoTierRow: return "Chấm xanh + giá + nút BẬT/TẮT"
         case .accordionRow:      return "Chạm xổ bảng chỉnh tại chỗ"
         case .coloredBanner:     return "Khung ONLINE / Quy tắc bảo vệ"
@@ -101,7 +96,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
         case .singleInput:       return "Nhập VNĐ / giây / URL + Dán"
         case .multiTextArea:     return "Lời nhắn bảo trì có đếm 0/200"
         case .chipFilterRow:     return "Chip lọc / 10K-500K / 30s-30p"
-        case .actionButton:      return "Nút dài / cặp 2-3 nút / nút nhỏ"
+        case .actionButton:      return "Nút dài / cặp nút / nút nhỏ"
         case .switchRow:         return "Dòng gạt bật/tắt sống kiểu iOS"
         }
     }
@@ -201,7 +196,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-// MARK: - 26 Live Interactive Widgets (8 Apple/Neon Switches · 10 Loaders · 8 Server Status Dots!)
+// MARK: - 26 Live Widgets (8 Apple/Neon Switches · 10 Loaders · 8 Server Status Dots)
 
 enum StudioWidgetGroup: String, CaseIterable, Identifiable {
     case switches   = "switches"
@@ -228,7 +223,6 @@ enum StudioWidgetGroup: String, CaseIterable, Identifiable {
 }
 
 enum StudioWidgetKind: String, CaseIterable, Identifiable, Codable {
-    // 8 Công tắc sống (Bật/Tắt nảy lò xo mượt kiểu Apple & Dark Web)
     case iosClassic      = "ios_classic"
     case iosIO           = "ios_io"
     case iosIcon         = "ios_icon"
@@ -238,7 +232,6 @@ enum StudioWidgetKind: String, CaseIterable, Identifiable, Codable {
     case powerButton     = "power_button"
     case checkboxToggle  = "checkbox_toggle"
 
-    // 10 Thanh Load & Vòng Xoay động 60fps
     case barLinear        = "bar_linear"
     case barStriped       = "bar_striped"
     case barNeonGlow      = "bar_neon_glow"
@@ -250,7 +243,6 @@ enum StudioWidgetKind: String, CaseIterable, Identifiable, Codable {
     case dotsBounce       = "dots_bounce"
     case waveBars         = "wave_bars"
 
-    // 8 Chấm trạng thái Server động (Chạm bật/tắt ONLINE ↔ OFFLINE)
     case dotPulse        = "dot_pulse"
     case dotRadar        = "dot_radar"
     case dotDoubleRing   = "dot_double_ring"
@@ -382,39 +374,7 @@ enum StudioWidgetKind: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-// MARK: - Silky Spring Page Transitions (Matching ZERO ADMIN Video!)
-
-enum StudioPageTransition: String, CaseIterable, Identifiable, Codable {
-    case slideRight  = "slide_right"
-    case curtainDown = "curtain_down"
-    case slideUp     = "slide_up"
-    case zoomFade    = "zoom_fade"
-    case crossfade   = "crossfade"
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .slideRight:  return "Trượt ZERO"
-        case .curtainDown: return "Bung thẻ"
-        case .slideUp:     return "Trượt lên"
-        case .zoomFade:    return "Phóng mượt"
-        case .crossfade:   return "Mờ dần"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .slideRight:  return "arrow.right.to.line"
-        case .curtainDown: return "arrow.down.to.line"
-        case .slideUp:     return "arrow.up.to.line"
-        case .zoomFade:    return "sparkles.rectangle.stack"
-        case .crossfade:   return "circle.lefthalf.filled"
-        }
-    }
-}
-
-// MARK: - Text Alignment & Precision Snap Guide Models
+// MARK: - Text Alignment & Motion
 
 enum StudioTextAlign: String, CaseIterable, Identifiable, Codable {
     case leading  = "leading"
@@ -422,14 +382,6 @@ enum StudioTextAlign: String, CaseIterable, Identifiable, Codable {
     case trailing = "trailing"
 
     var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .leading:  return "Trái"
-        case .center:   return "Giữa"
-        case .trailing: return "Phải"
-        }
-    }
 
     var icon: String {
         switch self {
@@ -452,59 +404,6 @@ enum StudioTextAlign: String, CaseIterable, Identifiable, Codable {
         case .leading:  return .leading
         case .center:   return .center
         case .trailing: return .trailing
-        }
-    }
-}
-
-enum StudioAlignAxis {
-    case left, centerX, right
-    case top, centerY, bottom
-}
-
-struct SnapGuideLine: Identifiable, Equatable {
-    let id: String
-    let isVertical: Bool
-    let position: CGFloat
-    let isCenter: Bool
-}
-
-// MARK: - Interactive Actions & Motion
-
-enum StudioTapActionType: String, CaseIterable, Identifiable, Codable {
-    case none             = "none"
-    case navigatePage     = "navigate_page"
-    case openSheet        = "open_sheet"
-    case openAlert        = "open_alert"
-    case toggleState      = "toggle_state"
-    case toggleVisibility = "toggle_visibility"
-    case goBack           = "go_back"
-    case showToast        = "show_toast"
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .none:             return "Không"
-        case .navigatePage:     return "Chuyển Trang"
-        case .openSheet:        return "Mở Bảng"
-        case .openAlert:        return "Hộp Thoại"
-        case .toggleState:      return "Đổi Trạng Thái"
-        case .toggleVisibility: return "Hiện / Ẩn Ô"
-        case .goBack:           return "Quay Lại"
-        case .showToast:        return "Thông Báo"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .none:             return "hand.tap"
-        case .navigatePage:     return "arrow.right.square.fill"
-        case .openSheet:        return "rectangle.bottomhalf.inset.filled"
-        case .openAlert:        return "exclamationmark.bubble.fill"
-        case .toggleState:      return "arrow.2.squarepath"
-        case .toggleVisibility: return "eye.slash.fill"
-        case .goBack:           return "chevron.left.circle.fill"
-        case .showToast:        return "bell.fill"
         }
     }
 }
@@ -536,28 +435,7 @@ enum StudioMotionEffect: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-enum StudioPageKind: String, CaseIterable, Identifiable, Codable {
-    case screen = "screen"
-    case sheet  = "sheet"
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .screen: return "Trang Màn Hình"
-        case .sheet:  return "Bảng Trượt"
-        }
-    }
-}
-
-struct StudioAlertPayload: Identifiable, Equatable {
-    let id: String = UUID().uuidString
-    let title: String
-    let message: String
-    let targetPageId: String
-}
-
-// MARK: - Canvas Piece & Page Models
+// MARK: - Clean Canvas Piece Model
 
 enum CanvasPieceType: String, Codable {
     case frame  = "frame"
@@ -579,7 +457,6 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var zIndex: Int
     var cornerRadius: Double = 11
 
-    // Editable content
     var titleText: String = ""
     var subText: String = ""
     var iconSymbol: String = ""
@@ -589,150 +466,14 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var isToggledOn: Bool = true
     var isCleanEmptyFrame: Bool = false
 
-    // Standalone Text Styling
     var fontSize: Double = 14
     var isBoldText: Bool = true
     var textAlign: StudioTextAlign = .leading
     var useMonoFont: Bool = true
 
-    // Interactive wiring + Silky Page Transition
-    var tapAction: StudioTapActionType = .none
-    var transitionStyle: StudioPageTransition = .slideRight
-    var targetPageId: String = ""
-    var targetPieceId: String = ""
-    var altText: String = ""
-    var altSymbol: String = ""
-    var altTone: StudioSemanticTone? = nil
-    var actionToast: String = ""
-    var isHiddenByDefault: Bool = false
     var motionEffect: StudioMotionEffect = .none
     var isDisabled: Bool = false
     var isLocked: Bool = false
-    var isPinnedShared: Bool = false
-    var morphKey: String = ""
-
-    enum CodingKeys: String, CodingKey {
-        case id, pieceType, frameKind, widgetKind, x, y, width, height, zIndex, cornerRadius
-        case titleText, subText, iconSymbol, badgeStyle, tone, fxBadge, isToggledOn, isCleanEmptyFrame
-        case fontSize, isBoldText, textAlign, useMonoFont
-        case tapAction, transitionStyle, targetPageId, targetPieceId, altText, altSymbol, altTone, actionToast, isHiddenByDefault, motionEffect, isDisabled, isLocked, isPinnedShared, morphKey
-    }
-
-    init(
-        id: String = "pc_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))",
-        pieceType: CanvasPieceType = .frame,
-        frameKind: StudioFrameKind = .accentBarRow,
-        widgetKind: StudioWidgetKind = .iosClassic,
-        x: Double,
-        y: Double,
-        width: Double,
-        height: Double,
-        zIndex: Int,
-        cornerRadius: Double = 11,
-        titleText: String = "",
-        subText: String = "",
-        iconSymbol: String = "",
-        badgeStyle: StudioBadgeStyle = .softPill,
-        tone: StudioSemanticTone = .cyan,
-        fxBadge: ZeroBadgeSpec? = nil,
-        isToggledOn: Bool = true,
-        isCleanEmptyFrame: Bool = false,
-        fontSize: Double = 14,
-        isBoldText: Bool = true,
-        textAlign: StudioTextAlign = .leading,
-        useMonoFont: Bool = true,
-        tapAction: StudioTapActionType = .none,
-        transitionStyle: StudioPageTransition = .slideRight,
-        targetPageId: String = "",
-        targetPieceId: String = "",
-        altText: String = "",
-        altSymbol: String = "",
-        altTone: StudioSemanticTone? = nil,
-        actionToast: String = "",
-        isHiddenByDefault: Bool = false,
-        motionEffect: StudioMotionEffect = .none,
-        isDisabled: Bool = false,
-        isLocked: Bool = false,
-        isPinnedShared: Bool = false,
-        morphKey: String = ""
-    ) {
-        self.id = id
-        self.pieceType = pieceType
-        self.frameKind = frameKind
-        self.widgetKind = widgetKind
-        self.x = x
-        self.y = y
-        self.width = width
-        self.height = height
-        self.zIndex = zIndex
-        self.cornerRadius = cornerRadius
-        self.titleText = titleText
-        self.subText = subText
-        self.iconSymbol = iconSymbol
-        self.badgeStyle = badgeStyle
-        self.tone = tone
-        self.fxBadge = fxBadge
-        self.isToggledOn = isToggledOn
-        self.isCleanEmptyFrame = isCleanEmptyFrame
-        self.fontSize = fontSize
-        self.isBoldText = isBoldText
-        self.textAlign = textAlign
-        self.useMonoFont = useMonoFont
-        self.tapAction = tapAction
-        self.transitionStyle = transitionStyle
-        self.targetPageId = targetPageId
-        self.targetPieceId = targetPieceId
-        self.altText = altText
-        self.altSymbol = altSymbol
-        self.altTone = altTone
-        self.actionToast = actionToast
-        self.isHiddenByDefault = isHiddenByDefault
-        self.motionEffect = motionEffect
-        self.isDisabled = isDisabled
-        self.isLocked = isLocked
-        self.isPinnedShared = isPinnedShared
-        self.morphKey = morphKey
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decodeIfPresent(String.self, forKey: .id) ?? "pc_\(Int.random(in: 1000...9999))"
-        pieceType = try c.decodeIfPresent(CanvasPieceType.self, forKey: .pieceType) ?? .frame
-        frameKind = try c.decodeIfPresent(StudioFrameKind.self, forKey: .frameKind) ?? .accentBarRow
-        widgetKind = try c.decodeIfPresent(StudioWidgetKind.self, forKey: .widgetKind) ?? .iosClassic
-        x = try c.decodeIfPresent(Double.self, forKey: .x) ?? 180
-        y = try c.decodeIfPresent(Double.self, forKey: .y) ?? 180
-        width = try c.decodeIfPresent(Double.self, forKey: .width) ?? 160
-        height = try c.decodeIfPresent(Double.self, forKey: .height) ?? 46
-        zIndex = try c.decodeIfPresent(Int.self, forKey: .zIndex) ?? 100
-        cornerRadius = try c.decodeIfPresent(Double.self, forKey: .cornerRadius) ?? 11
-        titleText = try c.decodeIfPresent(String.self, forKey: .titleText) ?? ""
-        subText = try c.decodeIfPresent(String.self, forKey: .subText) ?? ""
-        iconSymbol = try c.decodeIfPresent(String.self, forKey: .iconSymbol) ?? ""
-        badgeStyle = try c.decodeIfPresent(StudioBadgeStyle.self, forKey: .badgeStyle) ?? .softPill
-        tone = try c.decodeIfPresent(StudioSemanticTone.self, forKey: .tone) ?? .cyan
-        fxBadge = try c.decodeIfPresent(ZeroBadgeSpec.self, forKey: .fxBadge)
-        isToggledOn = try c.decodeIfPresent(Bool.self, forKey: .isToggledOn) ?? true
-        isCleanEmptyFrame = try c.decodeIfPresent(Bool.self, forKey: .isCleanEmptyFrame) ?? false
-        fontSize = try c.decodeIfPresent(Double.self, forKey: .fontSize) ?? 14
-        isBoldText = try c.decodeIfPresent(Bool.self, forKey: .isBoldText) ?? true
-        textAlign = try c.decodeIfPresent(StudioTextAlign.self, forKey: .textAlign) ?? .leading
-        useMonoFont = try c.decodeIfPresent(Bool.self, forKey: .useMonoFont) ?? true
-        tapAction = try c.decodeIfPresent(StudioTapActionType.self, forKey: .tapAction) ?? .none
-        transitionStyle = try c.decodeIfPresent(StudioPageTransition.self, forKey: .transitionStyle) ?? .slideRight
-        targetPageId = try c.decodeIfPresent(String.self, forKey: .targetPageId) ?? ""
-        targetPieceId = try c.decodeIfPresent(String.self, forKey: .targetPieceId) ?? ""
-        altText = try c.decodeIfPresent(String.self, forKey: .altText) ?? ""
-        altSymbol = try c.decodeIfPresent(String.self, forKey: .altSymbol) ?? ""
-        altTone = try c.decodeIfPresent(StudioSemanticTone.self, forKey: .altTone)
-        actionToast = try c.decodeIfPresent(String.self, forKey: .actionToast) ?? ""
-        isHiddenByDefault = try c.decodeIfPresent(Bool.self, forKey: .isHiddenByDefault) ?? false
-        motionEffect = try c.decodeIfPresent(StudioMotionEffect.self, forKey: .motionEffect) ?? .none
-        isDisabled = try c.decodeIfPresent(Bool.self, forKey: .isDisabled) ?? false
-        isLocked = try c.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
-        isPinnedShared = try c.decodeIfPresent(Bool.self, forKey: .isPinnedShared) ?? false
-        morphKey = try c.decodeIfPresent(String.self, forKey: .morphKey) ?? ""
-    }
 
     var displayTitle: String {
         switch pieceType {
@@ -757,33 +498,4 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
             return CGSize(width: 32, height: 20)
         }
     }
-
-    var isLiveControlFrame: Bool {
-        if pieceType == .widget { return true }
-        guard pieceType == .frame else { return false }
-        switch frameKind {
-        case .statusStrip2Tier, .searchBar, .singleInput, .multiTextArea, .chipFilterRow, .switchRow, .accordionRow, .compactTwoTierRow:
-            return true
-        default:
-            return false
-        }
-    }
-
-    var isInteractive: Bool {
-        if isDisabled { return false }
-        return tapAction != .none || isLiveControlFrame
-    }
-}
-
-struct StudioPage: Identifiable, Equatable, Codable {
-    var id: String = "pg_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
-    var name: String
-    var kind: StudioPageKind = .screen
-    var sheetHeight: Double = 360
-    var pieces: [CanvasPiece] = []
-}
-
-struct StudioWorkspaceSnapshot: Codable {
-    var currentPageId: String
-    var pages: [StudioPage]
 }

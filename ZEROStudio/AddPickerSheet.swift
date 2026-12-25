@@ -39,7 +39,7 @@ struct AddPickerSheet: View {
     @ObservedObject var store: CanvasStore
     @Environment(\.dismiss) private var dismiss
 
-    @State private var mainTab: AddMainTab = .frames
+    @State private var mainTab: AddMainTab = .widgets
     @State private var widgetGroup: StudioWidgetGroup = .switches
 
     // Icon tab state
@@ -106,7 +106,7 @@ struct AddPickerSheet: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     HStack(spacing: 10) {
                         Button(action: {
-                            _ = store.addText()
+                            store.addText()
                             dismiss()
                         }) {
                             HStack(spacing: 4) {
