@@ -1642,19 +1642,31 @@ struct CanvasPieceBodyView: View {
                 isDisabled: piece.isDisabled
             )
         case .badge:
-            PureBadgePieceView(
-                text: piece.badgeText,
-                style: piece.badgeStyle,
-                symbol: piece.iconSymbol,
-                tone: piece.semanticTone,
-                theme: theme,
-                width: CGFloat(piece.width),
-                height: CGFloat(piece.height),
-                motionEffect: piece.motionEffect,
-                isPreviewMode: isPreviewMode,
-                isDisabled: piece.isDisabled,
-                previewStartDate: previewStartDate
-            )
+            if let fx = piece.fxBadge {
+                ZeroBadgeView(
+                    spec: fx,
+                    compact: false,
+                    animated: true,
+                    targetHeight: CGFloat(piece.height)
+                )
+                .id("\(fx.anim.rawValue)_\(fx.shape.rawValue)")
+                .frame(width: CGFloat(piece.width), height: CGFloat(piece.height))
+                .opacity(piece.isDisabled ? 0.38 : 1.0)
+            } else {
+                PureBadgePieceView(
+                    text: piece.badgeText,
+                    style: piece.badgeStyle,
+                    symbol: piece.iconSymbol,
+                    tone: piece.semanticTone,
+                    theme: theme,
+                    width: CGFloat(piece.width),
+                    height: CGFloat(piece.height),
+                    motionEffect: piece.motionEffect,
+                    isPreviewMode: isPreviewMode,
+                    isDisabled: piece.isDisabled,
+                    previewStartDate: previewStartDate
+                )
+            }
         }
     }
 }

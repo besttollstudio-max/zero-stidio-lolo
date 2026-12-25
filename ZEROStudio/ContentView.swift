@@ -1035,7 +1035,7 @@ struct ContentView: View {
             }
             .buttonStyle(StudioTapScaleStyle())
 
-            Text("69 Khung · 255+ Icon · 205+ Nhãn · Dựng App 1-1")
+            Text("69 Khung · 255+ Icon · 600+ Nhãn · Tự Tạo Vô Hạn · Dựng App 1-1")
                 .font(.system(size: 12))
                 .foregroundColor(store.theme.mutedText)
         }
@@ -1131,46 +1131,118 @@ struct ContentView: View {
 
         return VStack(spacing: 9) {
             if sel.pieceType == .badge {
-                HStack(spacing: 8) {
-                    TextField("Gõ chữ nhãn...", text: Binding(
-                        get: { sel.badgeText },
-                        set: { v in store.updatePiece(sel.id) { $0.badgeText = v } }
-                    ))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(store.theme.primaryText)
-                    .padding(.horizontal, 11).frame(height: 34)
-                    .background(store.theme.sunken)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(store.theme.accent.opacity(0.5), lineWidth: 0.9))
-                }
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 5) {
-                        ForEach(StudioBadgeStyle.allCases) { st in
-                            let on = sel.badgeStyle == st
-                            Button(st.title) {
-                                StudioHaptics.selection()
+                if let fx = sel.fxBadge {
+                    HStack(spacing: 8) {
+                        TextField("Gõ chữ nhãn động...", text: Binding(
+                            get: { fx.text },
+                            set: { v in
                                 store.updatePiece(sel.id) {
-                                    $0.badgeStyle = st
-                                    if st == .counterDot && $0.width > 42 {
-                                        $0.width = 24; $0.height = 20
-                                    }
+                                    $0.badgeText = v
+                                    $0.fxBadge?.text = v
                                 }
                             }
-                            .font(.system(size: 10, weight: on ? .bold : .medium))
-                            .foregroundColor(on ? store.theme.accentText : store.theme.primaryText)
-                            .padding(.horizontal, 9).frame(height: 26)
-                            .background(on ? store.theme.accent : store.theme.sunken)
-                            .clipShape(Capsule())
+                        ))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(store.theme.primaryText)
+                        .padding(.horizontal, 11).frame(height: 34)
+                        .background(store.theme.sunken)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(store.theme.accent.opacity(0.5), lineWidth: 0.9))
+                    }
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 5) {
+                            ForEach(ZeroBadgeShape.allCases) { sh in
+                                let on = fx.shape == sh
+                                Button(sh.title) {
+                                    StudioHaptics.selection()
+                                    store.updatePiece(sel.id) { $0.fxBadge?.shape = sh }
+                                }
+                                .font(.system(size: 10, weight: on ? .bold : .medium))
+                                .foregroundColor(on ? store.theme.accentText : store.theme.primaryText)
+                                .padding(.horizontal, 9).frame(height: 26)
+                                .background(on ? store.theme.accent : store.theme.sunken)
+                                .clipShape(Capsule())
+                            }
                         }
                     }
-                }
 
-                toneRow(selected: sel.semanticTone) { tone in
-                    store.updatePiece(sel.id) { $0.semanticTone = tone }
-                }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 5) {
+                            ForEach(ZeroBadgeAnim.allCases) { an in
+                                let on = fx.anim == an
+                                Button(an.title) {
+                                    StudioHaptics.selection()
+                                    store.updatePiece(sel.id) { $0.fxBadge?.anim = an }
+                                }
+                                .font(.system(size: 10, weight: on ? .bold : .medium))
+                                .foregroundColor(on ? store.theme.secondText : store.theme.primaryText)
+                                .padding(.horizontal, 9).frame(height: 26)
+                                .background(on ? store.theme.second : store.theme.sunken)
+                                .clipShape(Capsule())
+                            }
+                        }
+                    }
 
-                motionRow(for: sel, options: [.none, .pulse, .spin])
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(ZeroBadgePalette.swatches, id: \.hex) { sw in
+                                let on = fx.primaryHex.uppercased() == sw.hex.uppercased()
+                                Button(action: {
+                                    StudioHaptics.selection()
+                                    store.updatePiece(sel.id) { $0.fxBadge?.primaryHex = sw.hex }
+                                }) {
+                                    Circle()
+                                        .fill(Color(zeroHex: sw.hex))
+                                        .frame(width: 22, height: 22)
+                                        .overlay(Circle().stroke(on ? Color.white : store.theme.border, lineWidth: on ? 2.2 : 0.8))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        TextField("Gõ chữ nhãn...", text: Binding(
+                            get: { sel.badgeText },
+                            set: { v in store.updatePiece(sel.id) { $0.badgeText = v } }
+                        ))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(store.theme.primaryText)
+                        .padding(.horizontal, 11).frame(height: 34)
+                        .background(store.theme.sunken)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(store.theme.accent.opacity(0.5), lineWidth: 0.9))
+                    }
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 5) {
+                            ForEach(StudioBadgeStyle.allCases) { st in
+                                let on = sel.badgeStyle == st
+                                Button(st.title) {
+                                    StudioHaptics.selection()
+                                    store.updatePiece(sel.id) {
+                                        $0.badgeStyle = st
+                                        if st == .counterDot && $0.width > 42 {
+                                            $0.width = 24; $0.height = 20
+                                        }
+                                    }
+                                }
+                                .font(.system(size: 10, weight: on ? .bold : .medium))
+                                .foregroundColor(on ? store.theme.accentText : store.theme.primaryText)
+                                .padding(.horizontal, 9).frame(height: 26)
+                                .background(on ? store.theme.accent : store.theme.sunken)
+                                .clipShape(Capsule())
+                            }
+                        }
+                    }
+
+                    toneRow(selected: sel.semanticTone) { tone in
+                        store.updatePiece(sel.id) { $0.semanticTone = tone }
+                    }
+
+                    motionRow(for: sel, options: [.none, .pulse, .spin])
+                }
 
                 HStack(spacing: 10) {
                     Text("Rộng").font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(store.theme.mutedText).frame(width: 34, alignment: .leading)

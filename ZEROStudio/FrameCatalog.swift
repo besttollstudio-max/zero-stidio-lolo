@@ -533,6 +533,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var badgeText: String = ""
     var badgeStyle: StudioBadgeStyle = .softPill
     var semanticTone: StudioSemanticTone = .accent
+    var fxBadge: ZeroBadgeSpec? = nil
 
     // Live Interactive Prototyping & Multi-Page Chaining
     var tapAction: StudioTapActionType = .none
@@ -557,7 +558,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     enum CodingKeys: String, CodingKey {
         case id, pieceType, kind, x, y, width, height, zIndex
         case customRadius, customBorder, customSurface, accentOn, isToggledOn
-        case iconSymbol, badgeText, badgeStyle, semanticTone
+        case iconSymbol, badgeText, badgeStyle, semanticTone, fxBadge
         case tapAction, targetPageId, targetPieceId, altText, altSymbol, altTone, actionToast, isHiddenByDefault
         case motionEffect, pinMode, hScrollGroup, radioGroup, isDefaultSelected, altStyle, syncText, isDisabled
     }
@@ -580,6 +581,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         badgeText: String = "",
         badgeStyle: StudioBadgeStyle = .softPill,
         semanticTone: StudioSemanticTone = .accent,
+        fxBadge: ZeroBadgeSpec? = nil,
         tapAction: StudioTapActionType = .none,
         targetPageId: String = "",
         targetPieceId: String = "",
@@ -614,6 +616,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.badgeText = badgeText
         self.badgeStyle = badgeStyle
         self.semanticTone = semanticTone
+        self.fxBadge = fxBadge
         self.tapAction = tapAction
         self.targetPageId = targetPageId
         self.targetPieceId = targetPieceId
@@ -651,6 +654,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         badgeText = try c.decodeIfPresent(String.self, forKey: .badgeText) ?? ""
         badgeStyle = try c.decodeIfPresent(StudioBadgeStyle.self, forKey: .badgeStyle) ?? .softPill
         semanticTone = try c.decodeIfPresent(StudioSemanticTone.self, forKey: .semanticTone) ?? .accent
+        fxBadge = try c.decodeIfPresent(ZeroBadgeSpec.self, forKey: .fxBadge)
         tapAction = try c.decodeIfPresent(StudioTapActionType.self, forKey: .tapAction) ?? .none
         targetPageId = try c.decodeIfPresent(String.self, forKey: .targetPageId) ?? ""
         targetPieceId = try c.decodeIfPresent(String.self, forKey: .targetPieceId) ?? ""
@@ -673,7 +677,12 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         switch pieceType {
         case .frame: return kind.title
         case .icon:  return "Icon"
-        case .badge: return badgeText.isEmpty ? "Nhãn" : badgeText
+        case .badge:
+            if let fx = fxBadge {
+                if !fx.text.isEmpty { return fx.text }
+                if !fx.name.isEmpty { return fx.name }
+            }
+            return badgeText.isEmpty ? "Nhãn" : badgeText
         }
     }
 
@@ -749,6 +758,7 @@ final class CanvasStore: ObservableObject {
     @Published var selectedId: String? = nil
     @Published var canvasSize: CGSize = CGSize(width: 390, height: 740)
     @Published var toastText: String? = nil
+    @Published var customBadges: [ZeroBadgeSpec] = []
 
     // Full-Screen Live Preview Runtime
     @Published var isPreviewMode: Bool = false
@@ -777,6 +787,7 @@ final class CanvasStore: ObservableObject {
 
     private let storageKey = "zero_studio_v2_4_app_workspace"
     private let legacyKey  = "zero_studio_v2_pure_canvas"
+    private let customBadgesKey = "zero_studio_custom_badges_v1"
     private var toastTask: Task<Void, Never>? = nil
 
     var theme: StudioThemePack { StudioThemeCatalog.pack(id: themeId) }
@@ -831,6 +842,7 @@ final class CanvasStore: ObservableObject {
 
     init() {
         load()
+        loadCustomBadges()
         if pages.isEmpty {
             pages = [StudioPage(id: "pg_main", name: "Trang 1", kind: .screen, pieces: [])]
         }
@@ -1098,7 +1110,14 @@ final class CanvasStore: ObservableObject {
                 if !p.altSymbol.isEmpty { p.iconSymbol = p.altSymbol }
                 if let at = p.altTone { p.semanticTone = at }
             case .badge:
-                if !p.altText.isEmpty { p.badgeText = p.altText }
+                if !p.altText.isEmpty {
+                    p.badgeText = p.altText
+                    p.fxBadge?.text = p.altText
+                }
+                if !p.altSymbol.isEmpty {
+                    p.iconSymbol = p.altSymbol
+                    p.fxBadge?.icon = p.altSymbol
+                }
                 if let aStyle = p.altStyle { p.badgeStyle = aStyle }
                 if let at = p.altTone { p.semanticTone = at }
             }
@@ -1106,6 +1125,7 @@ final class CanvasStore: ObservableObject {
 
         if let dyn = previewDynamicText[piece.id], !dyn.isEmpty {
             p.badgeText = dyn
+            p.fxBadge?.text = dyn
         }
 
         return p
@@ -1621,6 +1641,79 @@ final class CanvasStore: ObservableObject {
         selectedId = p.id
         save()
         showToast("+ Nhãn: \(preset.text)")
+    }
+
+    func addFxBadge(_ spec: ZeroBadgeSpec) {
+        StudioHaptics.medium()
+        let cw = max(320, Double(canvasSize.width))
+        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(560, max(Double(canvasSize.height), currentPage.contentHeight))
+        let step = Double(pieces.count % 7) * 14.0
+
+        let estW: Double
+        let estH: Double
+        if spec.shape == .iconOnly {
+            estW = 34.0
+            estH = 34.0
+        } else {
+            let extra = spec.icon.isEmpty ? 30.0 : 48.0
+            estW = max(64.0, min(240.0, Double(spec.text.count) * 8.6 + extra))
+            estH = 28.0
+        }
+
+        let cx = min(cw - estW / 2 - 12, max(estW / 2 + 12, cw / 2 + step - 36))
+        let cy = min(ch - 32, max(32, ch * 0.38 + step - 10))
+        let maxZ = pieces.map(\.zIndex).max() ?? 340
+
+        let p = CanvasPiece(
+            pieceType: .badge,
+            kind: .pillSingle,
+            x: cx,
+            y: cy,
+            width: estW,
+            height: estH,
+            zIndex: max(340, maxZ + 1),
+            iconSymbol: spec.icon,
+            badgeText: spec.text.isEmpty ? spec.name : spec.text,
+            badgeStyle: .solidPill,
+            semanticTone: .accent,
+            fxBadge: spec
+        )
+        pieces.append(p)
+        selectedId = p.id
+        save()
+        showToast("+ Nhãn động: \(spec.text.isEmpty ? spec.name : spec.text)")
+    }
+
+    func saveCustomBadge(_ spec: ZeroBadgeSpec) {
+        StudioHaptics.success()
+        var saved = spec
+        if saved.id.isEmpty {
+            saved.id = "custom_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
+        }
+        customBadges.removeAll { $0.id == saved.id }
+        customBadges.insert(saved, at: 0)
+        persistCustomBadges()
+        showToast("✓ Đã lưu nhãn: \(saved.text.isEmpty ? saved.name : saved.text)")
+    }
+
+    func deleteCustomBadge(_ id: String) {
+        StudioHaptics.light()
+        customBadges.removeAll { $0.id == id }
+        persistCustomBadges()
+        showToast("Đã xóa nhãn tự tạo")
+    }
+
+    private func persistCustomBadges() {
+        if let data = try? JSONEncoder().encode(customBadges) {
+            UserDefaults.standard.set(data, forKey: customBadgesKey)
+        }
+    }
+
+    private func loadCustomBadges() {
+        if let data = UserDefaults.standard.data(forKey: customBadgesKey),
+           let decoded = try? JSONDecoder().decode([ZeroBadgeSpec].self, from: data) {
+            customBadges = decoded
+        }
     }
 
     func addSeparateSet(_ set: StudioSeparateSet) {
