@@ -13,8 +13,12 @@ settings:
     CODE_SIGN_IDENTITY: ""
     DEVELOPMENT_TEAM: ""
     ENABLE_BITCODE: "NO"
-    MARKETING_VERSION: "2.12.0"
-    CURRENT_PROJECT_VERSION: "19"
+    SWIFT_COMPILATION_MODE: singlefile
+    SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+    GCC_OPTIMIZATION_LEVEL: "0"
+    DEBUG_INFORMATION_FORMAT: dwarf
+    MARKETING_VERSION: "2.12.1"
+    CURRENT_PROJECT_VERSION: "20"
 targets:
   ZEROStudio:
     type: application
@@ -28,8 +32,8 @@ targets:
       path: ZEROStudio/Resources/Info.plist
       properties:
         CFBundleDisplayName: ZERO STUDIO
-        CFBundleShortVersionString: "2.12.0"
-        CFBundleVersion: "19"
+        CFBundleShortVersionString: "2.12.1"
+        CFBundleVersion: "20"
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -41,3 +45,5 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: "NO"
         INFOPLIST_FILE: ZEROStudio/Resources/Info.plist
+        SWIFT_COMPILATION_MODE: singlefile
+        SWIFT_OPTIMIZATION_LEVEL: "-Onone"
