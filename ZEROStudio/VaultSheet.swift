@@ -1,28 +1,31 @@
 import SwiftUI
 
 enum VaultMainTab: String, CaseIterable, Identifiable {
-    case frames   = "frames"
-    case icons    = "icons"
-    case badges   = "badges"
-    case fxBadges = "fx_badges"
+    case frames      = "frames"
+    case icons       = "icons"
+    case badges      = "badges"
+    case fxBadges    = "fx_badges"
+    case backgrounds = "backgrounds"
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .frames:   return "Khung"
-        case .icons:    return "Icon"
-        case .badges:   return "Nhãn"
-        case .fxBadges: return "Động"
+        case .frames:      return "Khung"
+        case .icons:       return "Icon"
+        case .badges:      return "Nhãn"
+        case .fxBadges:    return "Động"
+        case .backgrounds: return "Nền"
         }
     }
 
     var icon: String {
         switch self {
-        case .frames:   return "square.grid.2x2.fill"
-        case .icons:    return "sparkles"
-        case .badges:   return "tag.fill"
-        case .fxBadges: return "flame.fill"
+        case .frames:      return "square.grid.2x2.fill"
+        case .icons:       return "sparkles"
+        case .badges:      return "tag.fill"
+        case .fxBadges:    return "flame.fill"
+        case .backgrounds: return "photo.fill"
         }
     }
 }
@@ -60,6 +63,8 @@ struct VaultSheet: View {
     @State private var fxDomain: ZeroBadgeDomain = .serviceSale
     @State private var fxSubSeries: String = ""
     @State private var fxSearchText: String = ""
+    @State private var bgGroupFilter: StudioThemeGroup? = nil
+    @State private var bgSearchText: String = ""
     @State private var showStyleTools: Bool = false
     @State private var showThemePicker: Bool = false
     @State private var showTemplateConfirm: Bool = false
@@ -111,8 +116,9 @@ struct VaultSheet: View {
                             switch mainTab {
                             case .frames:   framesContent
                             case .icons:    iconsContent
-                            case .badges:   basicBadgesContent
-                            case .fxBadges: fxBadgesTabContent
+                            case .badges:      basicBadgesContent
+                            case .fxBadges:    fxBadgesTabContent
+                            case .backgrounds: backgroundsContent
                             }
                         }
                         .padding(.horizontal, 14)
@@ -185,7 +191,8 @@ struct VaultSheet: View {
         case .frames:   return "KHO KHUNG (\(StudioPieceKind.allCases.count + StudioSeparateSet.allCases.count))"
         case .icons:    return "KHO ICON (255+)"
         case .badges:   return "KHO NHÃN (205+)"
-        case .fxBadges: return "NHÃN ĐỘNG (\(ZeroBadgeCatalog.all.count + store.customBadges.count)+)"
+        case .fxBadges:    return "NHÃN ĐỘNG (\(ZeroBadgeCatalog.all.count + store.customBadges.count)+)"
+        case .backgrounds: return "PHÔNG NỀN (103)"
         }
     }
 
@@ -292,6 +299,8 @@ struct VaultSheet: View {
                 badgeGroupGrid
             case .fxBadges:
                 fxDomainSubHeader
+            case .backgrounds:
+                backgroundsSubHeader
             }
         }
         .padding(.vertical, 10)
@@ -613,6 +622,196 @@ struct VaultSheet: View {
                         }
                         .padding(.horizontal, 14)
                     }
+                }
+            }
+        }
+    }
+
+
+    // MARK: - Sub-Header & Content for Tab 5: PHÔNG NỀN TỔNG HỢP (ZERO ADMIN XÁM + 100 APP!)
+
+    private var visibleBgPacks: [StudioThemePack] {
+        let base = bgGroupFilter.map { StudioThemeCatalog.packs(in: $0) } ?? StudioThemeCatalog.all
+        let q = bgSearchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if q.isEmpty { return base }
+        return base.filter {
+            $0.name.lowercased().contains(q)
+                || $0.badge.lowercased().contains(q)
+                || $0.bgHex.lowercased().contains(q)
+        }
+    }
+
+    private var backgroundsSubHeader: some View {
+        let cols = [
+            GridItem(.flexible(), spacing: 5),
+            GridItem(.flexible(), spacing: 5),
+            GridItem(.flexible(), spacing: 5),
+            GridItem(.flexible(), spacing: 5)
+        ]
+        return VStack(spacing: 7) {
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(store.theme.mutedText)
+                TextField("Tìm nền trong 100 app (Admin, MoMo, Binance...)", text: $bgSearchText)
+                    .font(.system(size: 11.2))
+                    .foregroundColor(store.theme.primaryText)
+                    .autocorrectionDisabled(true)
+                if !bgSearchText.isEmpty {
+                    Button(action: { bgSearchText = "" }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 13))
+                            .foregroundColor(store.theme.mutedText)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 33)
+            .background(store.theme.sunken)
+            .clipShape(RoundedRectangle(cornerRadius: 9.5, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 9.5, style: .continuous).stroke(store.theme.border, lineWidth: 0.85))
+            .padding(.horizontal, 14)
+
+            LazyVGrid(columns: cols, spacing: 5) {
+                bgFilterPill(nil, title: "Tất cả")
+                ForEach(StudioThemeGroup.allCases) { grp in
+                    bgFilterPill(grp, title: grp.shortTitle)
+                }
+            }
+            .padding(.horizontal, 14)
+        }
+    }
+
+    private func bgFilterPill(_ grp: StudioThemeGroup?, title: String) -> some View {
+        let on = bgGroupFilter == grp
+        return Button(action: {
+            StudioHaptics.selection()
+            bgGroupFilter = grp
+        }) {
+            Text(title)
+                .font(.system(size: 9.8, weight: on ? .bold : .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .foregroundColor(on ? store.theme.accentText : store.theme.mutedText)
+                .frame(maxWidth: .infinity)
+                .frame(height: 27)
+                .background(on ? store.theme.accent : store.theme.card)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(on ? store.theme.accent : store.theme.border, lineWidth: 0.85))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var backgroundsContent: some View {
+        let adminGrays: [(name: String, hex: String, note: String)] = [
+            ("ZERO Admin Xám Đen", "#14171F", "Nền chuẩn ZERO ADMIN v5.4"),
+            ("ZERO Admin Xám Nhám", "#1A1E26", "Xám đậm dễ nhìn nổi viền"),
+            ("ZERO Admin Đen Sâu", "#0C0E12", "Obsidian Dark gốc")
+        ]
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack {
+                Text("NỀN XÁM CHUẨN ZERO ADMIN v5.4")
+                    .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                    .foregroundColor(store.theme.mutedText)
+                Spacer()
+                if !store.customBgHex.isEmpty {
+                    Button("Về nền Theme") {
+                        store.resetCustomBackground()
+                    }
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(store.theme.accent)
+                }
+            }
+
+            HStack(spacing: 8) {
+                ForEach(adminGrays, id: \.hex) { ag in
+                    let on = store.customBgHex.uppercased() == ag.hex.uppercased()
+                    Button(action: {
+                        store.setCustomBackground(hex: ag.hex, name: ag.name)
+                    }) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color(studioHex: ag.hex))
+                                .frame(height: 44)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .stroke(on ? store.theme.accent : Color.white.opacity(0.18), lineWidth: on ? 1.8 : 0.9)
+                                )
+                                .overlay(
+                                    Text(ag.hex)
+                                        .font(.system(size: 8.8, weight: .bold, design: .monospaced))
+                                        .foregroundColor(Color.white.opacity(0.72))
+                                )
+                            Text(ag.name)
+                                .font(.system(size: 9.8, weight: .bold))
+                                .foregroundColor(store.theme.primaryText)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                        }
+                        .padding(7)
+                        .frame(maxWidth: .infinity)
+                        .background(store.theme.card.opacity(0.75))
+                        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(on ? store.theme.accent : store.theme.border, lineWidth: on ? 1.4 : 0.9))
+                    }
+                    .buttonStyle(StudioTapScaleStyle(scale: 0.95))
+                }
+            }
+
+            Text("PHÔNG NỀN TỔNG HỢP CỦA 100 APP (\(visibleBgPacks.count))")
+                .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                .foregroundColor(store.theme.mutedText)
+                .padding(.top, 2)
+
+            LazyVGrid(
+                columns: [GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)],
+                spacing: 9
+            ) {
+                ForEach(visibleBgPacks) { pack in
+                    let on = store.customBgHex.uppercased() == pack.bgHex.uppercased() && store.customBgName == pack.name
+                    Button(action: {
+                        store.setCustomBackground(hex: pack.bgHex, name: pack.name)
+                    }) {
+                        HStack(spacing: 9) {
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(pack.bg)
+                                .frame(width: 40, height: 40)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                        .stroke(pack.accent.opacity(0.65), lineWidth: 1.0)
+                                )
+                                .overlay(
+                                    Circle()
+                                        .fill(pack.accent)
+                                        .frame(width: 9, height: 9)
+                                )
+
+                            VStack(alignment: .leading, spacing: 2.5) {
+                                Text(pack.name)
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(store.theme.primaryText)
+                                    .lineLimit(1)
+                                Text(pack.bgHex)
+                                    .font(.system(size: 9.2, design: .monospaced))
+                                    .foregroundColor(store.theme.mutedText)
+                            }
+                            Spacer(minLength: 2)
+                            if on {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 14))
+                                    .foregroundColor(store.theme.accent)
+                            }
+                        }
+                        .padding(8)
+                        .background(store.theme.card.opacity(0.75))
+                        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                .stroke(on ? store.theme.accent : store.theme.border.opacity(0.85), lineWidth: on ? 1.5 : 0.9)
+                        )
+                    }
+                    .buttonStyle(StudioTapScaleStyle(scale: 0.95))
                 }
             }
         }

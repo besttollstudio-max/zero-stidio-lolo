@@ -880,6 +880,39 @@ final class CanvasStore: ObservableObject {
 
     var theme: StudioThemePack { StudioThemeCatalog.pack(id: themeId) }
 
+    var effectiveBg: Color {
+        let h = customBgHex.trimmingCharacters(in: .whitespacesAndNewlines)
+        return h.isEmpty ? theme.bg : Color(studioHex: h)
+    }
+
+    func setCustomBackground(hex: String, name: String) {
+        StudioHaptics.medium()
+        customBgHex = hex
+        customBgName = name
+        UserDefaults.standard.set(hex, forKey: customBgHexKey)
+        UserDefaults.standard.set(name, forKey: customBgNameKey)
+        showToast("🎨 Đã đổi phông nền: \(name)")
+    }
+
+    func resetCustomBackground() {
+        StudioHaptics.light()
+        customBgHex = ""
+        customBgName = ""
+        UserDefaults.standard.removeObject(forKey: customBgHexKey)
+        UserDefaults.standard.removeObject(forKey: customBgNameKey)
+        showToast("Đã khôi phục nền mặc định của Theme")
+    }
+
+    func togglePieceLock(_ id: String) {
+        StudioHaptics.medium()
+        var nowLocked = false
+        updatePiece(id) {
+            $0.isLocked.toggle()
+            nowLocked = $0.isLocked
+        }
+        showToast(nowLocked ? "🔒 Đã khóa ô này — chạm chọn không bị xê dịch" : "🔓 Đã mở khóa kéo thả ô này")
+    }
+
     var currentPageIndex: Int {
         pages.firstIndex(where: { $0.id == currentPageId }) ?? 0
     }

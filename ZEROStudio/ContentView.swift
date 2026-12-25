@@ -185,7 +185,7 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            store.theme.bg.ignoresSafeArea()
+            store.effectiveBg.ignoresSafeArea()
 
             if store.isPreviewMode {
                 fullScreenPreviewView
@@ -420,7 +420,7 @@ struct ContentView: View {
         let topBleedInfo = topBleedAppearance(for: activePage)
 
         return ZStack {
-            store.theme.bg.ignoresSafeArea()
+            store.effectiveBg.ignoresSafeArea()
 
             VStack(spacing: 0) {
                 topBleedInfo.color
@@ -871,7 +871,7 @@ struct ContentView: View {
         let topBleedInfo = topBleedAppearance(for: store.currentPage)
         return ZStack {
             if isFullScreenEdit {
-                store.theme.bg.ignoresSafeArea()
+                store.effectiveBg.ignoresSafeArea()
                 VStack(spacing: 0) {
                     topBleedInfo.color
                         .frame(height: 110)
@@ -1136,7 +1136,7 @@ struct ContentView: View {
             globalBorder: store.globalBorder,
             globalSurface: store.globalSurface,
             isSelected: store.selectedId == piece.id,
-            isLocked: isCanvasLocked,
+            isLocked: isCanvasLocked || piece.isLocked,
             onSelect: {
                 if store.selectedId != piece.id {
                     StudioHaptics.soft()
@@ -1351,6 +1351,19 @@ struct ContentView: View {
                 .background((activePopover == .action || hasAction) ? store.theme.second : store.theme.sunken)
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(store.theme.second.opacity(0.45), lineWidth: 0.8))
+            }
+            .buttonStyle(.plain)
+
+            Button(action: {
+                store.togglePieceLock(sel.id)
+            }) {
+                Image(systemName: sel.isLocked ? "lock.fill" : "lock.open")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(sel.isLocked ? Color(studioHex: "#080A0E") : store.theme.primaryText)
+                    .frame(width: 27, height: 27)
+                    .background(sel.isLocked ? Color(studioHex: "#F8C040") : store.theme.sunken)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(sel.isLocked ? Color(studioHex: "#F8C040") : store.theme.border.opacity(0.8), lineWidth: 0.8))
             }
             .buttonStyle(.plain)
 
