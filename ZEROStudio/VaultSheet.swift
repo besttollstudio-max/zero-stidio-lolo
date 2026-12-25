@@ -25,6 +25,7 @@ struct VaultSheet: View {
 
     @State private var filter: VaultFilter = .all
     @State private var showStyleTools: Bool = false
+    @State private var showThemePicker: Bool = false
 
     private var visibleKinds: [StudioPieceKind] {
         switch filter {
@@ -110,34 +111,57 @@ struct VaultSheet: View {
             }
         }
         .preferredColorScheme(store.theme.isLight ? .light : .dark)
+        .sheet(isPresented: $showThemePicker) {
+            ThemePickerSheet(store: store)
+        }
     }
 
     // MARK: - Header Controls (15 Theme Packs + Corner Radius/Border + Category Filter)
 
     private var headerControls: some View {
         VStack(alignment: .leading, spacing: 9) {
-            // 15 Synchronized Theme Styles
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(StudioThemeCatalog.all) { pack in
-                        let on = store.themeId == pack.id
-                        Button(action: { store.selectTheme(pack) }) {
-                            HStack(spacing: 5) {
-                                Circle().fill(pack.accent).frame(width: 7, height: 7)
-                                Text(pack.name)
-                                    .font(.system(size: 11, weight: on ? .bold : .medium))
-                                    .foregroundColor(on ? pack.accentText : store.theme.primaryText)
-                            }
-                            .padding(.horizontal, 10).frame(height: 29)
-                            .background(on ? pack.accent : store.theme.card)
-                            .clipShape(Capsule())
-                            .overlay(Capsule().stroke(on ? pack.accent : store.theme.border, lineWidth: 0.9))
+            // Compact 1-Tap Style Selector (Opens 2-Column 100-Style Grid — No Long Swiping!)
+            HStack(spacing: 8) {
+                Button(action: {
+                    StudioHaptics.light()
+                    showThemePicker = true
+                }) {
+                    HStack(spacing: 8) {
+                        HStack(spacing: 3) {
+                            Circle().fill(store.theme.accent).frame(width: 8.5, height: 8.5)
+                            Circle().fill(store.theme.second).frame(width: 8.5, height: 8.5)
                         }
-                        .buttonStyle(StudioTapScaleStyle())
+                        Text(store.theme.name)
+                            .font(.system(size: 12.2, weight: .bold))
+                            .foregroundColor(store.theme.primaryText)
+                            .lineLimit(1)
+                        Text(store.theme.badge)
+                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                            .foregroundColor(store.theme.accentText)
+                            .padding(.horizontal, 5).padding(.vertical, 2)
+                            .background(store.theme.accent)
+                            .clipShape(Capsule())
+                        Spacer(minLength: 2)
+                        Text("100 kiểu")
+                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .foregroundColor(store.theme.accent)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundColor(store.theme.accent)
                     }
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 36)
+                    .background(store.theme.card)
+                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .stroke(store.theme.accent.opacity(0.5), lineWidth: 1)
+                    )
                 }
-                .padding(.horizontal, 14)
+                .buttonStyle(StudioTapScaleStyle())
             }
+            .padding(.horizontal, 14)
 
             // Quick Corner Radius + Viền Drawer Button
             HStack(spacing: 6) {
