@@ -1,5 +1,29 @@
 import SwiftUI
 
+enum VaultMainTab: String, CaseIterable, Identifiable {
+    case frames = "frames"
+    case icons  = "icons"
+    case badges = "badges"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .frames: return "Khung"
+        case .icons:  return "Icon"
+        case .badges: return "Nhãn"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .frames: return "square.grid.2x2.fill"
+        case .icons:  return "sparkles"
+        case .badges: return "tag.fill"
+        }
+    }
+}
+
 enum VaultFilter: String, CaseIterable, Identifiable {
     case all    = "all"
     case large  = "large"
@@ -11,10 +35,10 @@ enum VaultFilter: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .all:    return "Tất cả"
-        case .large:  return "Khung Lớn (10)"
-        case .medium: return "Khung Vừa (14)"
-        case .small:  return "Ô Nhỏ (20)"
-        case .sets:   return "Cụm Rời (6)"
+        case .large:  return "Lớn (10)"
+        case .medium: return "Vừa (14)"
+        case .small:  return "Nhỏ (20)"
+        case .sets:   return "Cụm (6)"
         }
     }
 }
@@ -23,18 +47,30 @@ struct VaultSheet: View {
     @ObservedObject var store: CanvasStore
     @Environment(\.dismiss) private var dismiss
 
-    @State private var filter: VaultFilter = .all
+    @State private var mainTab: VaultMainTab = .frames
+    @State private var frameFilter: VaultFilter = .all
+    @State private var iconGroup: StudioIconGroup = .recommended
+    @State private var badgeGroup: StudioBadgeGroup = .recommended
     @State private var showStyleTools: Bool = false
     @State private var showThemePicker: Bool = false
+    @State private var showTemplateConfirm: Bool = false
 
     private var visibleKinds: [StudioPieceKind] {
-        switch filter {
+        switch frameFilter {
         case .all:    return StudioPieceKind.allCases
         case .large:  return StudioPieceKind.allCases.filter { $0.category == .large }
         case .medium: return StudioPieceKind.allCases.filter { $0.category == .medium }
         case .small:  return StudioPieceKind.allCases.filter { $0.category == .small }
         case .sets:   return []
         }
+    }
+
+    private var visibleIcons: [StudioIconPreset] {
+        StudioIconCatalog.icons(in: iconGroup, for: store.theme)
+    }
+
+    private var visibleBadges: [StudioBadgePreset] {
+        StudioBadgeCatalog.badges(in: badgeGroup, for: store.theme)
     }
 
     var body: some View {
@@ -47,30 +83,11 @@ struct VaultSheet: View {
                     Divider().background(store.theme.border.opacity(0.6))
 
                     ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 14) {
-                            if filter == .all || filter == .sets {
-                                if filter == .sets {
-                                    setsGrid
-                                }
-                            }
-
-                            if !visibleKinds.isEmpty {
-                                LazyVGrid(
-                                    columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
-                                    spacing: 10
-                                ) {
-                                    ForEach(visibleKinds) { kind in
-                                        pieceTile(kind)
-                                    }
-                                }
-                            }
-
-                            if filter == .all {
-                                Text("CỤM XẾP SẴN (TÁCH TỪNG Ô RỜI · KHÔNG VIỀN BỌC)")
-                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                                    .foregroundColor(store.theme.mutedText)
-                                    .padding(.top, 8)
-                                setsGrid
+                        Group {
+                            switch mainTab {
+                            case .frames: framesContent
+                            case .icons:  iconsContent
+                            case .badges: badgesContent
                             }
                         }
                         .padding(.horizontal, 14)
@@ -84,7 +101,7 @@ struct VaultSheet: View {
                 ToolbarItem(placement: .navigationBarLeading) {
                     HStack(spacing: 6) {
                         Circle().fill(store.theme.accent).frame(width: 7, height: 7)
-                        Text("KHO KHUNG (\(StudioPieceKind.allCases.count + StudioSeparateSet.allCases.count))")
+                        Text(navTitle)
                             .font(.system(size: 11.5, weight: .bold, design: .monospaced))
                             .foregroundColor(store.theme.primaryText)
                     }
@@ -114,56 +131,137 @@ struct VaultSheet: View {
         .sheet(isPresented: $showThemePicker) {
             ThemePickerSheet(store: store)
         }
+        .confirmationDialog(
+            "Dựng giao diện mẫu \(store.theme.name)?",
+            isPresented: $showTemplateConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Dựng mẫu mới (thay màn hiện tại)", role: .destructive) {
+                store.applyAppBlueprint(for: store.theme)
+                dismiss()
+            }
+            Button("Hủy", role: .cancel) {}
+        } message: {
+            Text("Toàn bộ khung, icon và nhãn của \(store.theme.name) đều tách rời để bạn tự do kéo thả & sửa.")
+        }
     }
 
-    // MARK: - Header Controls (15 Theme Packs + Corner Radius/Border + Category Filter)
+    private var navTitle: String {
+        switch mainTab {
+        case .frames: return "KHO KHUNG (50)"
+        case .icons:  return "KHO ICON (140+)"
+        case .badges: return "KHO NHÃN (60+)"
+        }
+    }
+
+    // MARK: - Top Controls: 100-Style Selector + Dựng Mẫu + 3 Separate Tabs (Khung / Icon / Nhãn)
 
     private var headerControls: some View {
         VStack(alignment: .leading, spacing: 9) {
-            // Compact 1-Tap Style Selector (Opens 2-Column 100-Style Grid — No Long Swiping!)
+            // Row 1: Compact 100-Theme Selector + 1-Tap "Dựng Mẫu" Button!
             HStack(spacing: 8) {
                 Button(action: {
                     StudioHaptics.light()
                     showThemePicker = true
                 }) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 7) {
                         HStack(spacing: 3) {
-                            Circle().fill(store.theme.accent).frame(width: 8.5, height: 8.5)
-                            Circle().fill(store.theme.second).frame(width: 8.5, height: 8.5)
+                            Circle().fill(store.theme.accent).frame(width: 8, height: 8)
+                            Circle().fill(store.theme.second).frame(width: 8, height: 8)
                         }
                         Text(store.theme.name)
-                            .font(.system(size: 12.2, weight: .bold))
+                            .font(.system(size: 12, weight: .bold))
                             .foregroundColor(store.theme.primaryText)
                             .lineLimit(1)
-                        Text(store.theme.badge)
-                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                            .foregroundColor(store.theme.accentText)
-                            .padding(.horizontal, 5).padding(.vertical, 2)
-                            .background(store.theme.accent)
-                            .clipShape(Capsule())
                         Spacer(minLength: 2)
                         Text("100 kiểu")
-                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
                             .foregroundColor(store.theme.accent)
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 10.5, weight: .bold))
+                            .font(.system(size: 10, weight: .bold))
                             .foregroundColor(store.theme.accent)
                     }
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 11)
                     .frame(maxWidth: .infinity)
                     .frame(height: 36)
                     .background(store.theme.card)
                     .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .stroke(store.theme.accent.opacity(0.5), lineWidth: 1)
-                    )
+                    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(store.theme.accent.opacity(0.45), lineWidth: 1))
+                }
+                .buttonStyle(StudioTapScaleStyle())
+
+                Button(action: {
+                    StudioHaptics.medium()
+                    if store.pieces.isEmpty {
+                        store.applyAppBlueprint(for: store.theme)
+                        dismiss()
+                    } else {
+                        showTemplateConfirm = true
+                    }
+                }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "wand.and.stars")
+                            .font(.system(size: 11, weight: .bold))
+                        Text("Dựng Mẫu")
+                            .font(.system(size: 11.2, weight: .bold))
+                            .lineLimit(1)
+                    }
+                    .foregroundColor(store.theme.accentText)
+                    .padding(.horizontal, 12)
+                    .frame(height: 36)
+                    .background(store.theme.accent)
+                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 }
                 .buttonStyle(StudioTapScaleStyle())
             }
             .padding(.horizontal, 14)
 
-            // Quick Corner Radius + Viền Drawer Button
+            // Row 2: Strictly Separated 3 Main Tabs (Khung · Icon · Nhãn)
+            HStack(spacing: 4) {
+                ForEach(VaultMainTab.allCases) { tab in
+                    let on = mainTab == tab
+                    Button(action: {
+                        StudioHaptics.selection()
+                        withAnimation(.easeInOut(duration: 0.16)) { mainTab = tab }
+                    }) {
+                        HStack(spacing: 5) {
+                            Image(systemName: tab.icon)
+                                .font(.system(size: 10.5, weight: .bold))
+                            Text(tab.title)
+                                .font(.system(size: 11.8, weight: on ? .bold : .medium))
+                        }
+                        .foregroundColor(on ? store.theme.accentText : store.theme.mutedText)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 32)
+                        .background(on ? store.theme.accent : Color.clear)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(3)
+            .background(store.theme.sunken)
+            .clipShape(RoundedRectangle(cornerRadius: 11.5, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 11.5, style: .continuous).stroke(store.theme.border, lineWidth: 0.9))
+            .padding(.horizontal, 14)
+
+            // Row 3: Context Sub-Filters per Tab (Wrapped Compact Grids — NO Long Horizontal Swiping!)
+            switch mainTab {
+            case .frames:
+                frameSubHeader
+            case .icons:
+                iconGroupGrid
+            case .badges:
+                badgeGroupGrid
+            }
+        }
+        .padding(.vertical, 10)
+    }
+
+    // MARK: - Sub-Header for Tab 1: KHUNG
+
+    private var frameSubHeader: some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 radiusChip("Vuông", 0)
                 radiusChip("Bo Nhẹ", 8)
@@ -238,30 +336,96 @@ struct VaultSheet: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
-            // Category Filter Tabs
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(VaultFilter.allCases) { f in
-                        let on = filter == f
-                        Button(action: {
-                            StudioHaptics.selection()
-                            filter = f
-                        }) {
-                            Text(f.title)
-                                .font(.system(size: 10.5, weight: on ? .bold : .medium))
-                                .foregroundColor(on ? store.theme.accent : store.theme.mutedText)
-                                .padding(.horizontal, 11).frame(height: 28)
-                                .background(on ? store.theme.accent.opacity(0.14) : store.theme.card)
-                                .clipShape(Capsule())
-                                .overlay(Capsule().stroke(on ? store.theme.accent.opacity(0.55) : store.theme.border, lineWidth: 0.9))
-                        }
-                        .buttonStyle(.plain)
+            HStack(spacing: 5) {
+                ForEach(VaultFilter.allCases) { f in
+                    let on = frameFilter == f
+                    Button(action: {
+                        StudioHaptics.selection()
+                        frameFilter = f
+                    }) {
+                        Text(f.title)
+                            .font(.system(size: 9.8, weight: on ? .bold : .medium))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .foregroundColor(on ? store.theme.accent : store.theme.mutedText)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 27)
+                            .background(on ? store.theme.accent.opacity(0.14) : store.theme.card)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(on ? store.theme.accent.opacity(0.55) : store.theme.border, lineWidth: 0.9))
                     }
+                    .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 14)
+            }
+            .padding(.horizontal, 14)
+        }
+    }
+
+    // MARK: - Sub-Header for Tab 2: ICON (Compact 4-Column Wrapped Grid — Zero Swiping!)
+
+    private var iconGroupGrid: some View {
+        let cols = [
+            GridItem(.flexible(), spacing: 6),
+            GridItem(.flexible(), spacing: 6),
+            GridItem(.flexible(), spacing: 6),
+            GridItem(.flexible(), spacing: 6)
+        ]
+        return LazyVGrid(columns: cols, spacing: 6) {
+            ForEach(StudioIconGroup.allCases) { grp in
+                let on = iconGroup == grp
+                Button(action: {
+                    StudioHaptics.selection()
+                    iconGroup = grp
+                }) {
+                    Text(grp == .recommended ? "★ \(store.theme.badge)" : grp.shortTitle)
+                        .font(.system(size: 10, weight: on ? .bold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+                        .foregroundColor(on ? store.theme.accentText : store.theme.mutedText)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 28)
+                        .padding(.horizontal, 4)
+                        .background(on ? store.theme.accent : store.theme.card)
+                        .clipShape(RoundedRectangle(cornerRadius: 8.5, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 8.5, style: .continuous).stroke(on ? store.theme.accent : store.theme.border, lineWidth: 0.9))
+                }
+                .buttonStyle(.plain)
             }
         }
-        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+    }
+
+    // MARK: - Sub-Header for Tab 3: NHÃN (Compact 3×2 Wrapped Grid — Zero Swiping!)
+
+    private var badgeGroupGrid: some View {
+        let cols = [
+            GridItem(.flexible(), spacing: 6),
+            GridItem(.flexible(), spacing: 6),
+            GridItem(.flexible(), spacing: 6)
+        ]
+        return LazyVGrid(columns: cols, spacing: 6) {
+            ForEach(StudioBadgeGroup.allCases) { grp in
+                let on = badgeGroup == grp
+                Button(action: {
+                    StudioHaptics.selection()
+                    badgeGroup = grp
+                }) {
+                    Text(grp == .recommended ? "★ Gợi ý \(store.theme.badge)" : grp.shortTitle)
+                        .font(.system(size: 10.2, weight: on ? .bold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+                        .foregroundColor(on ? store.theme.accentText : store.theme.mutedText)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 28)
+                        .padding(.horizontal, 4)
+                        .background(on ? store.theme.accent : store.theme.card)
+                        .clipShape(RoundedRectangle(cornerRadius: 8.5, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 8.5, style: .continuous).stroke(on ? store.theme.accent : store.theme.border, lineWidth: 0.9))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 14)
     }
 
     private func radiusChip(_ title: String, _ val: Double) -> some View {
@@ -281,14 +445,145 @@ struct VaultSheet: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - Individual Frame Tile
+    // MARK: - TAB 1 CONTENT: KHUNG
+
+    private var framesContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if frameFilter == .sets {
+                setsGrid
+            }
+
+            if !visibleKinds.isEmpty {
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                    spacing: 10
+                ) {
+                    ForEach(visibleKinds) { kind in
+                        pieceTile(kind)
+                    }
+                }
+            }
+
+            if frameFilter == .all {
+                Text("CỤM XẾP SẴN (TÁCH TỪNG Ô RỜI · KHÔNG VIỀN BỌC)")
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundColor(store.theme.mutedText)
+                    .padding(.top, 8)
+                setsGrid
+            }
+        }
+    }
+
+    // MARK: - TAB 2 CONTENT: ICON (3-Column Clean Visual Grid)
+
+    private var iconsContent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(iconGroup == .recommended ? "ICON GỢI Ý CHO \(store.theme.name.uppercased())" : "CHẠM ĐỂ THẢ ICON RỜI LÊN MÀN HÌNH")
+                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                .foregroundColor(store.theme.mutedText)
+
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: 9),
+                    GridItem(.flexible(), spacing: 9),
+                    GridItem(.flexible(), spacing: 9)
+                ],
+                spacing: 9
+            ) {
+                ForEach(visibleIcons) { preset in
+                    Button(action: {
+                        store.addIcon(preset)
+                    }) {
+                        VStack(spacing: 7) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    .fill(store.theme.bg.opacity(0.75))
+                                Image(systemName: preset.symbol)
+                                    .font(.system(size: 24, weight: .semibold))
+                                    .foregroundColor(preset.tone.color(theme: store.theme))
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+
+                            Text(preset.title)
+                                .font(.system(size: 10.2, weight: .medium))
+                                .foregroundColor(store.theme.primaryText)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                        .padding(8)
+                        .background(store.theme.card.opacity(0.75))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(store.theme.border.opacity(0.85), lineWidth: 0.9))
+                    }
+                    .buttonStyle(StudioTapScaleStyle(scale: 0.94))
+                }
+            }
+        }
+    }
+
+    // MARK: - TAB 3 CONTENT: NHÃN (2-Column Live Badge Grid)
+
+    private var badgesContent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(badgeGroup == .recommended ? "NHÃN GỢI Ý CHO \(store.theme.name.uppercased()) · CHẠM SỬA CHỮ ĐƯỢC" : "CHẠM THẢ NHÃN RỜI · SỬA ĐƯỢC CHỮ & MÀU")
+                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                .foregroundColor(store.theme.mutedText)
+
+            LazyVGrid(
+                columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                spacing: 10
+            ) {
+                ForEach(visibleBadges) { preset in
+                    Button(action: {
+                        store.addBadge(preset)
+                    }) {
+                        VStack(spacing: 8) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    .fill(store.theme.bg.opacity(0.75))
+                                PureBadgePieceView(
+                                    text: preset.text,
+                                    style: preset.style,
+                                    symbol: preset.symbol,
+                                    tone: preset.tone,
+                                    theme: store.theme,
+                                    width: min(132, max(66, CGFloat(preset.text.count) * 8.2 + 34)),
+                                    height: 28
+                                )
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+
+                            HStack {
+                                Text(preset.style.title)
+                                    .font(.system(size: 9.5, design: .monospaced))
+                                    .foregroundColor(store.theme.mutedText)
+                                Spacer()
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.system(size: 13))
+                                    .foregroundColor(store.theme.accent)
+                            }
+                        }
+                        .padding(9)
+                        .background(store.theme.card.opacity(0.75))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(store.theme.border.opacity(0.85), lineWidth: 0.9))
+                    }
+                    .buttonStyle(StudioTapScaleStyle(scale: 0.95))
+                }
+            }
+        }
+    }
+
+    // MARK: - Individual Frame Tile & 6 Separate Sets
 
     private func pieceTile(_ kind: StudioPieceKind) -> some View {
         let sz = kind.defaultSize
         let scale = min(1.0, min(124.0 / sz.width, 58.0 / sz.height))
         let pw = max(20, sz.width * scale)
         let ph = max(10, sz.height * scale)
-        let count = store.pieces.filter { $0.kind == kind }.count
+        let count = store.pieces.filter { $0.pieceType == .frame && $0.kind == kind }.count
 
         return Button(action: {
             store.addPiece(kind)
@@ -345,8 +640,6 @@ struct VaultSheet: View {
         }
         .buttonStyle(StudioTapScaleStyle(scale: 0.95))
     }
-
-    // MARK: - 6 Separate-Piece Combo Sets (No Outer Box!)
 
     private var setsGrid: some View {
         LazyVGrid(

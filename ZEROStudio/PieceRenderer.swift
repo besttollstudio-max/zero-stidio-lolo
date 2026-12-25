@@ -426,3 +426,168 @@ struct PurePieceView: View {
         .frame(width: width, height: height)
     }
 }
+
+
+// MARK: - Standalone Icon Piece Renderer (Zero Unwanted Outer Box!)
+
+struct PureIconPieceView: View {
+    let symbol: String
+    let theme: StudioThemePack
+    let width: CGFloat
+    let height: CGFloat
+    let tone: StudioSemanticTone
+
+    var body: some View {
+        let iconSize = max(12, min(width, height) * 0.86)
+        Image(systemName: symbol.isEmpty ? "sparkles" : symbol)
+            .font(.system(size: iconSize, weight: .semibold))
+            .foregroundColor(tone.color(theme: theme))
+            .frame(width: width, height: height)
+    }
+}
+
+// MARK: - Standalone Badge / Label Piece Renderer (6 Styles: Soft Pill, Dot, Solid, Icon, Outline, Plain Text!)
+
+struct PureBadgePieceView: View {
+    let text: String
+    let style: StudioBadgeStyle
+    let symbol: String
+    let tone: StudioSemanticTone
+    let theme: StudioThemePack
+    let width: CGFloat
+    let height: CGFloat
+
+    private var tint: Color { tone.color(theme: theme) }
+    private var fontSize: CGFloat { max(9.5, min(16, height * 0.44)) }
+
+    var body: some View {
+        let display = text.isEmpty ? "Nhãn" : text
+
+        Group {
+            switch style {
+            case .softPill:
+                Text(display)
+                    .font(.system(size: fontSize, weight: .bold, design: .monospaced))
+                    .foregroundColor(tint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 10)
+                    .frame(width: width, height: height)
+                    .background(tint.opacity(theme.isLight ? 0.14 : 0.16))
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(tint.opacity(0.45), lineWidth: 0.9))
+
+            case .dotPill:
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(tint)
+                        .frame(width: max(6, height * 0.26), height: max(6, height * 0.26))
+                        .shadow(color: tint.opacity(0.7), radius: 3)
+                    Text(display)
+                        .font(.system(size: fontSize, weight: .bold, design: .monospaced))
+                        .foregroundColor(tint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .padding(.horizontal, 9)
+                .frame(width: width, height: height)
+                .background(tint.opacity(theme.isLight ? 0.12 : 0.14))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(tint.opacity(0.42), lineWidth: 0.9))
+
+            case .solidPill:
+                Text(display)
+                    .font(.system(size: fontSize, weight: .bold))
+                    .foregroundColor(tone.onSolidColor(theme: theme))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 10)
+                    .frame(width: width, height: height)
+                    .background(tint)
+                    .clipShape(Capsule())
+
+            case .iconPill:
+                HStack(spacing: 5) {
+                    Image(systemName: symbol.isEmpty ? "checkmark.circle.fill" : symbol)
+                        .font(.system(size: max(9.5, height * 0.44), weight: .bold))
+                        .foregroundColor(tint)
+                    Text(display)
+                        .font(.system(size: fontSize, weight: .semibold))
+                        .foregroundColor(tint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .padding(.horizontal, 9)
+                .frame(width: width, height: height)
+                .background(tint.opacity(theme.isLight ? 0.13 : 0.15))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(tint.opacity(0.45), lineWidth: 0.9))
+
+            case .outlinePill:
+                Text(display)
+                    .font(.system(size: fontSize, weight: .bold, design: .monospaced))
+                    .foregroundColor(tint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 10)
+                    .frame(width: width, height: height)
+                    .background(theme.card.opacity(0.55))
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(tint.opacity(0.70), lineWidth: 1.0))
+
+            case .plainText:
+                Text(display)
+                    .font(.system(size: max(10, min(18, height * 0.54)), weight: .bold))
+                    .foregroundColor(tone == .neutral ? theme.primaryText : tint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                    .frame(width: width, height: height)
+            }
+        }
+    }
+}
+
+// MARK: - Unified Canvas Piece Dispatcher (Frame / Icon / Badge)
+
+struct CanvasPieceBodyView: View {
+    let piece: CanvasPiece
+    let theme: StudioThemePack
+    let globalRadius: Double
+    let globalBorder: StudioBorderStyle
+    let globalSurface: StudioSurfaceStyle
+
+    var body: some View {
+        switch piece.pieceType {
+        case .frame:
+            PurePieceView(
+                kind: piece.kind,
+                theme: theme,
+                width: CGFloat(piece.width),
+                height: CGFloat(piece.height),
+                radius: piece.effectiveRadius(global: globalRadius),
+                border: piece.effectiveBorder(global: globalBorder),
+                surface: piece.effectiveSurface(global: globalSurface),
+                accentOn: piece.accentOn,
+                isToggledOn: piece.isToggledOn
+            )
+        case .icon:
+            PureIconPieceView(
+                symbol: piece.iconSymbol,
+                theme: theme,
+                width: CGFloat(piece.width),
+                height: CGFloat(piece.height),
+                tone: piece.semanticTone
+            )
+        case .badge:
+            PureBadgePieceView(
+                text: piece.badgeText,
+                style: piece.badgeStyle,
+                symbol: piece.iconSymbol,
+                tone: piece.semanticTone,
+                theme: theme,
+                width: CGFloat(piece.width),
+                height: CGFloat(piece.height)
+            )
+        }
+    }
+}

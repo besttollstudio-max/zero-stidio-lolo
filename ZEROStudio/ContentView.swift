@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Silky 120Hz Zero-Lag Draggable Piece (ZERO Outer Wrapper Box!)
+// MARK: - Silky 120Hz Zero-Lag Draggable Piece (Frames, Icons & Badges — ZERO Outer Wrapper Box!)
 
 struct DraggableCanvasPieceView: View {
     let piece: CanvasPiece
@@ -16,21 +16,17 @@ struct DraggableCanvasPieceView: View {
     @State private var isDragging: Bool = false
 
     var body: some View {
-        PurePieceView(
-            kind: piece.kind,
+        CanvasPieceBodyView(
+            piece: piece,
             theme: theme,
-            width: CGFloat(piece.width),
-            height: CGFloat(piece.height),
-            radius: piece.effectiveRadius(global: globalRadius),
-            border: piece.effectiveBorder(global: globalBorder),
-            surface: piece.effectiveSurface(global: globalSurface),
-            accentOn: piece.accentOn,
-            isToggledOn: piece.isToggledOn
+            globalRadius: globalRadius,
+            globalBorder: globalBorder,
+            globalSurface: globalSurface
         )
-        .scaleEffect(isDragging ? 1.02 : 1.0)
+        .scaleEffect(isDragging ? 1.04 : 1.0)
         .shadow(
-            color: isDragging ? theme.accent.opacity(0.28) : (isSelected ? theme.accent.opacity(0.18) : .clear),
-            radius: isDragging ? 14 : (isSelected ? 8 : 0)
+            color: isDragging ? theme.accent.opacity(0.32) : (isSelected ? theme.accent.opacity(0.22) : .clear),
+            radius: isDragging ? 12 : (isSelected ? 7 : 0)
         )
         .contentShape(Rectangle())
         .position(
@@ -74,7 +70,6 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 topBar
 
-                // Pure Blank Free-Form Canvas
                 GeometryReader { geo in
                     ZStack(alignment: .topLeading) {
                         Color.clear
@@ -119,12 +114,11 @@ struct ContentView: View {
                 }
             }
 
-            // Ultra-Slim Floating Micro-Bar ONLY When a Piece is Selected (Zero Outer Box on the Piece!)
             if let sel = store.selectedPiece {
                 VStack(spacing: 8) {
                     Spacer()
                     if showSizeAdjust {
-                        compactSizePopover(sel)
+                        compactAdjustPopover(sel)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                     selectedMicroBar(sel)
@@ -132,7 +126,6 @@ struct ContentView: View {
                 }
             }
 
-            // Crisp Minimal Toast
             if let toast = store.toastText {
                 VStack {
                     Text(toast)
@@ -153,13 +146,13 @@ struct ContentView: View {
         .sheet(isPresented: $showVault) {
             VaultSheet(store: store)
         }
-        .confirmationDialog("Xóa toàn bộ khung trên màn hình?", isPresented: $showClearAlert, titleVisibility: .visible) {
+        .confirmationDialog("Xóa toàn bộ màn hình?", isPresented: $showClearAlert, titleVisibility: .visible) {
             Button("Xóa sạch", role: .destructive) { store.clearAll() }
             Button("Hủy", role: .cancel) {}
         }
     }
 
-    // MARK: - Minimal Top Bar (ONLY Brand + "Kho" Button)
+    // MARK: - Minimal Top Bar (ONLY Brand + Trash + "Kho")
 
     private var topBar: some View {
         HStack(spacing: 8) {
@@ -212,7 +205,7 @@ struct ContentView: View {
         .padding(.bottom, 8)
     }
 
-    // MARK: - Clean Minimal Empty Hint (1 Tap -> Opens Kho)
+    // MARK: - Clean Minimal Empty Hint
 
     private var emptyHint: some View {
         VStack(spacing: 14) {
@@ -223,28 +216,28 @@ struct ContentView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "plus")
                         .font(.system(size: 14, weight: .bold))
-                    Text("Mở Kho Khung")
+                    Text("Mở Kho")
                         .font(.system(size: 14.5, weight: .bold))
                 }
                 .foregroundColor(store.theme.accentText)
-                .padding(.horizontal, 22).frame(height: 46)
+                .padding(.horizontal, 24).frame(height: 46)
                 .background(store.theme.accent)
                 .clipShape(Capsule())
             }
             .buttonStyle(StudioTapScaleStyle())
 
-            Text("Chạm chọn khung rồi kéo tự do đi bất kỳ đâu")
+            Text("Khung · Icon · Nhãn · 100 phong cách app")
                 .font(.system(size: 12))
                 .foregroundColor(store.theme.mutedText)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    // MARK: - Ultra-Slim Bottom Pill (Only Visible When Tapping a Frame)
+    // MARK: - Ultra-Slim Bottom Pill
 
     private func selectedMicroBar(_ sel: CanvasPiece) -> some View {
         HStack(spacing: 6) {
-            Text(sel.kind.title)
+            Text(sel.displayTitle)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(store.theme.primaryText)
                 .lineLimit(1)
@@ -259,8 +252,9 @@ struct ContentView: View {
                 }
             }) {
                 HStack(spacing: 4) {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 10, weight: .bold))
-                    Text("\(Int(sel.width))×\(Int(sel.height))")
+                    Image(systemName: sel.pieceType == .badge ? "pencil" : "slider.horizontal.3")
+                        .font(.system(size: 10, weight: .bold))
+                    Text(sel.pieceType == .badge ? "Sửa" : "\(Int(sel.width))×\(Int(sel.height))")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                 }
                 .foregroundColor(showSizeAdjust ? store.theme.accentText : store.theme.accent)
@@ -300,84 +294,147 @@ struct ContentView: View {
         .buttonStyle(StudioTapScaleStyle())
     }
 
-    // MARK: - Compact Size & Style Sliders (Zero Full-Screen Modal!)
+    // MARK: - Compact Inline Adjust Popover (Smart per Frame / Icon / Badge!)
 
-    private func compactSizePopover(_ sel: CanvasPiece) -> some View {
+    private func compactAdjustPopover(_ sel: CanvasPiece) -> some View {
         let maxW = Double(max(320, store.canvasSize.width) - 8)
 
         return VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                Text("Rộng").font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(store.theme.mutedText).frame(width: 34, alignment: .leading)
-                Slider(
-                    value: Binding(
-                        get: { sel.width },
-                        set: { store.setSize(id: sel.id, width: $0, height: sel.height) }
-                    ),
-                    in: Double(sel.kind.minSize.width)...maxW, step: 2
-                ).tint(store.theme.accent)
-                Text("\(Int(sel.width))").font(.system(size: 10, design: .monospaced)).foregroundColor(store.theme.accent).frame(width: 30, alignment: .trailing)
-            }
-
-            HStack(spacing: 10) {
-                Text("Cao").font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(store.theme.mutedText).frame(width: 34, alignment: .leading)
-                Slider(
-                    value: Binding(
-                        get: { sel.height },
-                        set: { store.setSize(id: sel.id, width: sel.width, height: $0) }
-                    ),
-                    in: Double(sel.kind.minSize.height)...420, step: 2
-                ).tint(store.theme.second)
-                Text("\(Int(sel.height))").font(.system(size: 10, design: .monospaced)).foregroundColor(store.theme.second).frame(width: 30, alignment: .trailing)
-            }
-
-            HStack(spacing: 10) {
-                Text("Bo").font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(store.theme.mutedText).frame(width: 34, alignment: .leading)
-                Slider(
-                    value: Binding(
-                        get: { Double(sel.effectiveRadius(global: store.globalRadius)) },
-                        set: { v in store.updatePiece(sel.id) { $0.customRadius = v } }
-                    ),
-                    in: 0...32, step: 1
-                ).tint(store.theme.accent)
-                Text("\(Int(sel.effectiveRadius(global: store.globalRadius)))").font(.system(size: 10, design: .monospaced)).foregroundColor(store.theme.primaryText).frame(width: 30, alignment: .trailing)
-            }
-
-            HStack(spacing: 6) {
-                Button(action: {
-                    StudioHaptics.selection()
-                    store.updatePiece(sel.id) { $0.accentOn.toggle() }
-                }) {
-                    Text(sel.accentOn ? "Màu Nhấn: BẬT" : "Màu Nhấn: TẮT")
-                        .font(.system(size: 10.5, weight: .bold))
-                        .foregroundColor(sel.accentOn ? store.theme.accentText : store.theme.primaryText)
-                        .padding(.horizontal, 10).frame(height: 28)
-                        .background(sel.accentOn ? store.theme.accent : store.theme.sunken)
-                        .clipShape(Capsule())
+            if sel.pieceType == .badge {
+                // Inline Badge Text Editor
+                HStack(spacing: 8) {
+                    TextField("Gõ chữ nhãn...", text: Binding(
+                        get: { sel.badgeText },
+                        set: { v in store.updatePiece(sel.id) { $0.badgeText = v } }
+                    ))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(store.theme.primaryText)
+                    .padding(.horizontal, 11).frame(height: 34)
+                    .background(store.theme.sunken)
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(store.theme.accent.opacity(0.5), lineWidth: 0.9))
                 }
-                .buttonStyle(.plain)
 
-                if sel.kind == .switchToggle {
+                // Badge Style Row
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5) {
+                        ForEach(StudioBadgeStyle.allCases) { st in
+                            let on = sel.badgeStyle == st
+                            Button(st.title) {
+                                StudioHaptics.selection()
+                                store.updatePiece(sel.id) { $0.badgeStyle = st }
+                            }
+                            .font(.system(size: 10, weight: on ? .bold : .medium))
+                            .foregroundColor(on ? store.theme.accentText : store.theme.primaryText)
+                            .padding(.horizontal, 9).frame(height: 26)
+                            .background(on ? store.theme.accent : store.theme.sunken)
+                            .clipShape(Capsule())
+                        }
+                    }
+                }
+
+                toneRow(for: sel)
+
+                HStack(spacing: 10) {
+                    Text("Rộng").font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(store.theme.mutedText).frame(width: 34, alignment: .leading)
+                    Slider(
+                        value: Binding(get: { sel.width }, set: { store.setSize(id: sel.id, width: $0, height: sel.height) }),
+                        in: 40...260, step: 2
+                    ).tint(store.theme.accent)
+                    Text("\(Int(sel.width))").font(.system(size: 10, design: .monospaced)).foregroundColor(store.theme.accent).frame(width: 30, alignment: .trailing)
+                }
+
+                HStack(spacing: 10) {
+                    Text("Cao").font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(store.theme.mutedText).frame(width: 34, alignment: .leading)
+                    Slider(
+                        value: Binding(get: { sel.height }, set: { store.setSize(id: sel.id, width: sel.width, height: $0) }),
+                        in: 20...48, step: 1
+                    ).tint(store.theme.second)
+                    Text("\(Int(sel.height))").font(.system(size: 10, design: .monospaced)).foregroundColor(store.theme.second).frame(width: 30, alignment: .trailing)
+                }
+
+            } else if sel.pieceType == .icon {
+                // Icon Size Slider (Uniform Square) + Semantic Status Color Row
+                HStack(spacing: 10) {
+                    Text("Cỡ").font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(store.theme.mutedText).frame(width: 24, alignment: .leading)
+                    Slider(
+                        value: Binding(get: { sel.width }, set: { store.setSize(id: sel.id, width: $0, height: $0) }),
+                        in: 14...96, step: 2
+                    ).tint(store.theme.accent)
+                    Text("\(Int(sel.width))").font(.system(size: 10, design: .monospaced)).foregroundColor(store.theme.accent).frame(width: 28, alignment: .trailing)
+                }
+
+                toneRow(for: sel)
+
+            } else {
+                // Frame Size, Radius, Accent, Switch Controls
+                HStack(spacing: 10) {
+                    Text("Rộng").font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(store.theme.mutedText).frame(width: 34, alignment: .leading)
+                    Slider(
+                        value: Binding(get: { sel.width }, set: { store.setSize(id: sel.id, width: $0, height: sel.height) }),
+                        in: Double(sel.minSize.width)...maxW, step: 2
+                    ).tint(store.theme.accent)
+                    Text("\(Int(sel.width))").font(.system(size: 10, design: .monospaced)).foregroundColor(store.theme.accent).frame(width: 30, alignment: .trailing)
+                }
+
+                HStack(spacing: 10) {
+                    Text("Cao").font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(store.theme.mutedText).frame(width: 34, alignment: .leading)
+                    Slider(
+                        value: Binding(get: { sel.height }, set: { store.setSize(id: sel.id, width: sel.width, height: $0) }),
+                        in: Double(sel.minSize.height)...520, step: 2
+                    ).tint(store.theme.second)
+                    Text("\(Int(sel.height))").font(.system(size: 10, design: .monospaced)).foregroundColor(store.theme.second).frame(width: 30, alignment: .trailing)
+                }
+
+                HStack(spacing: 10) {
+                    Text("Bo").font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(store.theme.mutedText).frame(width: 34, alignment: .leading)
+                    Slider(
+                        value: Binding(
+                            get: { Double(sel.effectiveRadius(global: store.globalRadius)) },
+                            set: { v in store.updatePiece(sel.id) { $0.customRadius = v } }
+                        ),
+                        in: 0...32, step: 1
+                    ).tint(store.theme.accent)
+                    Text("\(Int(sel.effectiveRadius(global: store.globalRadius)))").font(.system(size: 10, design: .monospaced)).foregroundColor(store.theme.primaryText).frame(width: 30, alignment: .trailing)
+                }
+
+                HStack(spacing: 6) {
                     Button(action: {
                         StudioHaptics.selection()
-                        store.updatePiece(sel.id) { $0.isToggledOn.toggle() }
+                        store.updatePiece(sel.id) { $0.accentOn.toggle() }
                     }) {
-                        Text(sel.isToggledOn ? "Gạt: BẬT" : "Gạt: TẮT")
+                        Text(sel.accentOn ? "Màu Nhấn: BẬT" : "Màu Nhấn: TẮT")
                             .font(.system(size: 10.5, weight: .bold))
-                            .foregroundColor(store.theme.secondText)
+                            .foregroundColor(sel.accentOn ? store.theme.accentText : store.theme.primaryText)
                             .padding(.horizontal, 10).frame(height: 28)
-                            .background(store.theme.second)
+                            .background(sel.accentOn ? store.theme.accent : store.theme.sunken)
                             .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                }
 
-                Spacer()
+                    if sel.kind == .switchToggle {
+                        Button(action: {
+                            StudioHaptics.selection()
+                            store.updatePiece(sel.id) { $0.isToggledOn.toggle() }
+                        }) {
+                            Text(sel.isToggledOn ? "Gạt: BẬT" : "Gạt: TẮT")
+                                .font(.system(size: 10.5, weight: .bold))
+                                .foregroundColor(store.theme.secondText)
+                                .padding(.horizontal, 10).frame(height: 28)
+                                .background(store.theme.second)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
 
-                Button("Đóng") {
-                    withAnimation(.easeOut(duration: 0.16)) { showSizeAdjust = false }
+                    Spacer()
+
+                    Button("Đóng") {
+                        withAnimation(.easeOut(duration: 0.16)) { showSizeAdjust = false }
+                    }
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(store.theme.mutedText)
                 }
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(store.theme.mutedText)
             }
         }
         .padding(12)
@@ -385,5 +442,32 @@ struct ContentView: View {
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(store.theme.border, lineWidth: 1))
         .padding(.horizontal, 14)
+    }
+
+    private func toneRow(for sel: CanvasPiece) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(StudioSemanticTone.allCases) { tone in
+                    let on = sel.semanticTone == tone
+                    Button(action: {
+                        StudioHaptics.selection()
+                        store.updatePiece(sel.id) { $0.semanticTone = tone }
+                    }) {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(tone.color(theme: store.theme))
+                                .frame(width: 8.5, height: 8.5)
+                            Text(tone.title)
+                                .font(.system(size: 10, weight: on ? .bold : .medium))
+                                .foregroundColor(on ? store.theme.accentText : store.theme.primaryText)
+                        }
+                        .padding(.horizontal, 9).frame(height: 26)
+                        .background(on ? store.theme.accent : store.theme.sunken)
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
     }
 }

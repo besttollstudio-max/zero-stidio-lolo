@@ -241,11 +241,18 @@ enum StudioSeparateSet: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Canvas Piece Model & Store
+// MARK: - Canvas Piece Model & Store (Supports Standalone Frames, Standalone Icons & Standalone Badges!)
+
+enum CanvasPieceType: String, Codable {
+    case frame = "frame"
+    case icon  = "icon"
+    case badge = "badge"
+}
 
 struct CanvasPiece: Identifiable, Equatable, Codable {
     var id: String = "pc_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
-    var kind: StudioPieceKind
+    var pieceType: CanvasPieceType = .frame
+    var kind: StudioPieceKind = .heroCard
     var x: Double
     var y: Double
     var width: Double
@@ -257,9 +264,96 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var accentOn: Bool = false
     var isToggledOn: Bool = true
 
+    // v2.3: Standalone Icon & Standalone Badge Properties
+    var iconSymbol: String = ""
+    var badgeText: String = ""
+    var badgeStyle: StudioBadgeStyle = .softPill
+    var semanticTone: StudioSemanticTone = .accent
+
+    enum CodingKeys: String, CodingKey {
+        case id, pieceType, kind, x, y, width, height, zIndex
+        case customRadius, customBorder, customSurface, accentOn, isToggledOn
+        case iconSymbol, badgeText, badgeStyle, semanticTone
+    }
+
+    init(
+        id: String = "pc_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))",
+        pieceType: CanvasPieceType = .frame,
+        kind: StudioPieceKind = .heroCard,
+        x: Double,
+        y: Double,
+        width: Double,
+        height: Double,
+        zIndex: Int,
+        customRadius: Double? = nil,
+        customBorder: StudioBorderStyle? = nil,
+        customSurface: StudioSurfaceStyle? = nil,
+        accentOn: Bool = false,
+        isToggledOn: Bool = true,
+        iconSymbol: String = "",
+        badgeText: String = "",
+        badgeStyle: StudioBadgeStyle = .softPill,
+        semanticTone: StudioSemanticTone = .accent
+    ) {
+        self.id = id
+        self.pieceType = pieceType
+        self.kind = kind
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+        self.zIndex = zIndex
+        self.customRadius = customRadius
+        self.customBorder = customBorder
+        self.customSurface = customSurface
+        self.accentOn = accentOn
+        self.isToggledOn = isToggledOn
+        self.iconSymbol = iconSymbol
+        self.badgeText = badgeText
+        self.badgeStyle = badgeStyle
+        self.semanticTone = semanticTone
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? "pc_\(Int.random(in: 1000...9999))"
+        pieceType = try c.decodeIfPresent(CanvasPieceType.self, forKey: .pieceType) ?? .frame
+        kind = try c.decodeIfPresent(StudioPieceKind.self, forKey: .kind) ?? .heroCard
+        x = try c.decodeIfPresent(Double.self, forKey: .x) ?? 180
+        y = try c.decodeIfPresent(Double.self, forKey: .y) ?? 180
+        width = try c.decodeIfPresent(Double.self, forKey: .width) ?? 140
+        height = try c.decodeIfPresent(Double.self, forKey: .height) ?? 80
+        zIndex = try c.decodeIfPresent(Int.self, forKey: .zIndex) ?? 100
+        customRadius = try c.decodeIfPresent(Double.self, forKey: .customRadius)
+        customBorder = try c.decodeIfPresent(StudioBorderStyle.self, forKey: .customBorder)
+        customSurface = try c.decodeIfPresent(StudioSurfaceStyle.self, forKey: .customSurface)
+        accentOn = try c.decodeIfPresent(Bool.self, forKey: .accentOn) ?? false
+        isToggledOn = try c.decodeIfPresent(Bool.self, forKey: .isToggledOn) ?? true
+        iconSymbol = try c.decodeIfPresent(String.self, forKey: .iconSymbol) ?? ""
+        badgeText = try c.decodeIfPresent(String.self, forKey: .badgeText) ?? ""
+        badgeStyle = try c.decodeIfPresent(StudioBadgeStyle.self, forKey: .badgeStyle) ?? .softPill
+        semanticTone = try c.decodeIfPresent(StudioSemanticTone.self, forKey: .semanticTone) ?? .accent
+    }
+
+    var displayTitle: String {
+        switch pieceType {
+        case .frame: return kind.title
+        case .icon:  return "Icon"
+        case .badge: return badgeText.isEmpty ? "Nhãn" : badgeText
+        }
+    }
+
+    var minSize: CGSize {
+        switch pieceType {
+        case .frame: return kind.minSize
+        case .icon:  return CGSize(width: 18, height: 18)
+        case .badge: return CGSize(width: 40, height: 22)
+        }
+    }
+
     func effectiveRadius(global: Double) -> CGFloat {
         if let cr = customRadius { return CGFloat(cr) }
-        if kind.category == .small { return CGFloat(min(global, 14)) }
+        if pieceType == .frame && kind.category == .small { return CGFloat(min(global, 14)) }
         return CGFloat(global)
     }
 
@@ -373,6 +467,75 @@ final class CanvasStore: ObservableObject {
         showToast("+ \(kind.title)")
     }
 
+    func addIcon(_ preset: StudioIconPreset) {
+        StudioHaptics.medium()
+        let cw = max(320, Double(canvasSize.width))
+        let ch = max(560, Double(canvasSize.height))
+        let step = Double(pieces.count % 7) * 14.0
+        let cx = min(cw - 32, max(32, cw / 2 + step - 42))
+        let cy = min(ch - 96, max(44, ch * 0.36 + step - 20))
+        let maxZ = pieces.map(\.zIndex).max() ?? 300
+
+        let p = CanvasPiece(
+            pieceType: .icon,
+            kind: .iconBoxSmall,
+            x: cx,
+            y: cy,
+            width: 34,
+            height: 34,
+            zIndex: max(300, maxZ + 1),
+            iconSymbol: preset.symbol,
+            semanticTone: preset.tone
+        )
+        pieces.append(p)
+        selectedId = p.id
+        save()
+        showToast("+ Icon: \(preset.title)")
+    }
+
+    func addBadge(_ preset: StudioBadgePreset) {
+        StudioHaptics.medium()
+        let cw = max(320, Double(canvasSize.width))
+        let ch = max(560, Double(canvasSize.height))
+        let step = Double(pieces.count % 7) * 14.0
+        let estW = max(56.0, min(190.0, Double(preset.text.count) * 8.4 + (preset.style == .iconPill || preset.style == .dotPill ? 40.0 : 26.0)))
+        let cx = min(cw - estW / 2 - 12, max(estW / 2 + 12, cw / 2 + step - 36))
+        let cy = min(ch - 96, max(44, ch * 0.36 + step - 10))
+        let maxZ = pieces.map(\.zIndex).max() ?? 320
+
+        let p = CanvasPiece(
+            pieceType: .badge,
+            kind: .pillSingle,
+            x: cx,
+            y: cy,
+            width: estW,
+            height: 28,
+            zIndex: max(320, maxZ + 1),
+            iconSymbol: preset.symbol,
+            badgeText: preset.text,
+            badgeStyle: preset.style,
+            semanticTone: preset.tone
+        )
+        pieces.append(p)
+        selectedId = p.id
+        save()
+        showToast("+ Nhãn: \(preset.text)")
+    }
+
+    func applyAppBlueprint(for pack: StudioThemePack) {
+        StudioHaptics.medium()
+        withAnimation(.easeInOut(duration: 0.2)) {
+            themeId = pack.id
+            globalRadius = pack.defaultRadius
+            globalBorder = pack.defaultBorder
+            globalSurface = pack.defaultSurface
+            pieces = AppTemplateBuilder.build(for: pack, canvasSize: canvasSize)
+            selectedId = nil
+        }
+        save()
+        showToast("Đã dựng mẫu: \(pack.name)")
+    }
+
     // Spawns COMPLETELY SEPARATE movable pieces arranged cleanly — NO outer wrapper box!
     func addSeparateSet(_ set: StudioSeparateSet) {
         StudioHaptics.medium()
@@ -456,8 +619,8 @@ final class CanvasStore: ObservableObject {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
         let cw = max(320, Double(canvasSize.width))
         let ch = max(560, Double(canvasSize.height))
-        pieces[idx].width = max(Double(pieces[idx].kind.minSize.width), min(cw - 8, width))
-        pieces[idx].height = max(Double(pieces[idx].kind.minSize.height), min(ch - 24, height))
+        pieces[idx].width = max(Double(pieces[idx].minSize.width), min(cw - 8, width))
+        pieces[idx].height = max(Double(pieces[idx].minSize.height), min(ch - 24, height))
         save()
     }
 
