@@ -742,17 +742,7 @@ struct PurePieceView: View {
 
             case .richRow:
                 PureSurface(theme: theme, radius: radius, border: border, surface: surface) {
-                    HStack {
-                        RoundedRectangle(cornerRadius: max(5, innerR * 0.55), style: .continuous)
-                            .fill(theme.sunken)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: max(5, innerR * 0.55), style: .continuous)
-                                    .stroke(theme.border.opacity(0.6), lineWidth: 0.8)
-                            )
-                            .frame(width: max(24, height - 28), height: max(24, height - 28))
-                        Spacer()
-                    }
-                    .padding(.horizontal, 12)
+                    EmptyView()
                 }
 
             case .inputField:
@@ -768,15 +758,21 @@ struct PurePieceView: View {
                 }
 
             case .textArea:
+                let taHint = placeholderText.isEmpty ? "Gõ ghi chú..." : placeholderText
                 PureSurface(theme: theme, radius: innerR, border: border, surface: surface, isSunken: true) {
                     if isPreviewMode && !isDisabled, let onChange = onChangeInput {
-                        TextField("Gõ ghi chú...", text: Binding(get: { inputText }, set: onChange))
-                            .font(.system(size: 13))
+                        TextField(taHint, text: Binding(get: { inputText }, set: onChange), axis: .vertical)
+                            .font(.system(size: 12.5))
                             .foregroundColor(theme.primaryText)
                             .padding(12)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     } else {
-                        EmptyView()
+                        Text(taHint)
+                            .font(.system(size: 12))
+                            .foregroundColor(theme.mutedText.opacity(0.65))
+                            .lineLimit(3)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     }
                 }
 
@@ -927,9 +923,17 @@ struct PurePieceView: View {
                     EmptyView()
                 }
 
-            case .circleIcon, .avatarSmall, .avatarLarge:
+            case .circleIcon:
                 PureSurface(theme: theme, radius: 999, border: border, surface: surface, isAccent: accentOn, isSunken: !accentOn, isCircle: true) {
                     EmptyView()
+                }
+
+            case .avatarSmall, .avatarLarge:
+                let dAv = min(width, height)
+                PureSurface(theme: theme, radius: 999, border: border, surface: surface, isAccent: accentOn, isSunken: !accentOn, isCircle: true) {
+                    Image(systemName: "person.fill")
+                        .font(.system(size: max(12, dAv * 0.40), weight: .medium))
+                        .foregroundColor(accentOn ? theme.accentText.opacity(0.85) : theme.mutedText.opacity(0.65))
                 }
 
             case .avatarStory:
@@ -973,14 +977,17 @@ struct PurePieceView: View {
 
             case .switchToggle:
                 let knob = max(14, height - 6)
+                let trackIsWhite = (accentOn && (theme.accentHex.uppercased() == "#FFFFFF" || theme.accentHex.uppercased() == "#F1F5F9"))
+                    || (!accentOn && theme.secondHex.uppercased() == "#FFFFFF")
+                let onKnobColor: Color = trackIsWhite ? Color(studioHex: "#111418") : Color.white
                 ZStack(alignment: isToggledOn ? .trailing : .leading) {
                     Capsule()
                         .fill(isToggledOn ? (accentOn ? theme.accent : theme.second) : theme.sunken)
                         .overlay(Capsule().stroke(isToggledOn ? Color.clear : theme.border, lineWidth: 1))
                     Circle()
-                        .fill(isToggledOn ? (accentOn ? theme.accentText : theme.secondText) : theme.mutedText)
+                        .fill(isToggledOn ? onKnobColor : Color.white.opacity(theme.isLight ? 0.96 : 0.78))
                         .frame(width: knob, height: knob)
-                        .shadow(color: Color.black.opacity(0.16), radius: 2, y: 1)
+                        .shadow(color: Color.black.opacity(0.22), radius: 2.5, y: 1)
                         .padding(3)
                 }
                 .animation(.spring(response: 0.24, dampingFraction: 0.76), value: isToggledOn)
@@ -1881,6 +1888,24 @@ struct PureBadgePieceView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
                     .frame(width: width, height: height)
+
+            case .leftText:
+                Text(display)
+                    .font(.system(size: max(10, min(18, height * 0.54)), weight: .bold))
+                    .foregroundColor(tone == .neutral ? theme.primaryText : tint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.68)
+                    .multilineTextAlignment(.leading)
+                    .frame(width: width, height: height, alignment: .leading)
+
+            case .rightText:
+                Text(display)
+                    .font(.system(size: max(10, min(18, height * 0.54)), weight: .bold))
+                    .foregroundColor(tone == .neutral ? theme.primaryText : tint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.68)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: width, height: height, alignment: .trailing)
 
             case .counterDot:
                 Text(display)

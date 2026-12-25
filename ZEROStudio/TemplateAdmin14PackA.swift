@@ -16,7 +16,7 @@ extension AppTemplateBuilder {
         pHome.frame(.richRow, x: midX, y: 94, w: fullW, h: 58, radius: 14, tap: .navigatePage, targetPage: "\(pfx)_connect")
         pHome.icon("link", x: pad + 24, y: 94, size: 19, tone: .cyan)
         pHome.badge("admin-core-4c2v.onrender.com", x: pad + 156, y: 84, w: 204, h: 16, style: .plainText, tone: .neutral)
-        pHome.badge("Đã liên kết · Ping 18ms · TLS 1.3", x: pad + 146, y: 105, w: 184, h: 14, style: .plainText, tone: .green)
+        pHome.badge("Render · Neon DB · GitHub (18ms)", x: pad + 146, y: 105, w: 184, h: 14, style: .plainText, tone: .green)
         pHome.badge("Kết nối", x: cw - pad - 40, y: 94, w: 64, h: 26, style: .softPill, tone: .accent, tap: .navigatePage, targetPage: "\(pfx)_connect")
 
         let b2x2: [(String, String, String, StudioSemanticTone, String)] = [
@@ -102,7 +102,7 @@ extension AppTemplateBuilder {
         pHome.badge("HỆ THỐNG & LIÊN KẾT", x: pad + 78, y: 392, w: 156, h: 15, style: .plainText, tone: .muted)
         pHome.frame(.tallContainer, x: midX, y: 472, w: fullW, h: 122, radius: 20)
         pHome.icon("link", x: pad + 26, y: 440, size: 18, tone: .cyan)
-        pHome.badge("Kết nối Server (Online 18ms)", x: pad + 148, y: 440, w: 204, h: 18, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "\(pfx)_connect")
+        pHome.badge("Render · Neon · GitHub (18ms)", x: pad + 148, y: 440, w: 204, h: 18, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "\(pfx)_connect")
         pHome.icon("chevron.right", x: cw - pad - 18, y: 440, size: 13, tone: .muted)
         pHome.frame(.dividerLine, x: midX + 12, y: 472, w: fullW - 44, h: 4)
         pHome.icon("wrench.and.screwdriver.fill", x: pad + 26, y: 502, size: 18, tone: .amber)

@@ -154,7 +154,7 @@ extension AppTemplateBuilder {
         pHome.badge("Server Administration", x: pad + 82, y: 78, w: 162, h: 19, style: .plainText, tone: .neutral)
         pHome.frame(.tallContainer, x: midX, y: 254, w: fullW, h: 316, radius: 14)
         let ghRows: [(String, String, String, StudioSemanticTone, String)] = [
-            ("link", "Kết nối Server (URL & Key)", "18ms", .green, "\(pfx)_connect"),
+            ("link", "Render · Neon DB · GitHub", "18ms", .green, "\(pfx)_connect"),
             ("person.2.fill", "Tài khoản khách & Nạp tiền", "48.9K", .accent, "\(pfx)_users"),
             ("square.grid.2x2.fill", "Dịch vụ App & Bảo trì DV", "64 DV", .cyan, "\(pfx)_services"),
             ("iphone", "Thiết bị Login & Block UUID", "14 máy", .amber, "\(pfx)_devices"),
@@ -353,7 +353,7 @@ extension AppTemplateBuilder {
 
         pHome.frame(.heroCard, x: midX, y: 344, w: fullW, h: 118, radius: 14)
         pHome.badge("PostgreSQL 16 · ap-southeast-1 (Singapore)", x: pad + 148, y: 306, w: 268, h: 16, style: .plainText, tone: .muted)
-        pHome.badge("Kết Nối Server", x: pad + halfW / 2, y: 344, w: halfW - 12, h: 32, style: .outlinePill, tone: .accent, tap: .navigatePage, targetPage: "\(pfx)_connect")
+        pHome.badge("Render · Neon · GitHub", x: pad + halfW / 2, y: 344, w: halfW - 12, h: 32, style: .outlinePill, tone: .accent, tap: .navigatePage, targetPage: "\(pfx)_connect")
         pHome.badge("Phát Thông Báo", x: cw - pad - halfW / 2, y: 344, w: halfW - 12, h: 32, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "\(pfx)_broadcast")
         pHome.badge("Chế độ Bảo trì Server", x: pad + 92, y: 384, w: 164, h: 16, style: .plainText, tone: .neutral)
         pHome.frame(.switchToggle, x: cw - pad - 36, y: 384, w: 46, h: 24, accent: false, toggled: false, tap: .toggleState)
