@@ -642,13 +642,14 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var altStyle: StudioBadgeStyle? = nil
     var syncText: String = ""
     var isDisabled: Bool = false
+    var isLocked: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case id, pieceType, kind, x, y, width, height, zIndex
         case customRadius, customBorder, customSurface, accentOn, isToggledOn
         case iconSymbol, badgeText, badgeStyle, semanticTone, fxBadge
         case tapAction, targetPageId, targetPieceId, altText, altSymbol, altTone, actionToast, isHiddenByDefault
-        case motionEffect, pinMode, hScrollGroup, radioGroup, isDefaultSelected, altStyle, syncText, isDisabled
+        case motionEffect, pinMode, hScrollGroup, radioGroup, isDefaultSelected, altStyle, syncText, isDisabled, isLocked
     }
 
     init(
@@ -685,7 +686,8 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         isDefaultSelected: Bool = false,
         altStyle: StudioBadgeStyle? = nil,
         syncText: String = "",
-        isDisabled: Bool = false
+        isDisabled: Bool = false,
+        isLocked: Bool = false
     ) {
         self.id = id
         self.pieceType = pieceType
@@ -721,6 +723,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.altStyle = altStyle
         self.syncText = syncText
         self.isDisabled = isDisabled
+        self.isLocked = isLocked
     }
 
     init(from decoder: Decoder) throws {
@@ -759,6 +762,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         altStyle = try c.decodeIfPresent(StudioBadgeStyle.self, forKey: .altStyle)
         syncText = try c.decodeIfPresent(String.self, forKey: .syncText) ?? ""
         isDisabled = try c.decodeIfPresent(Bool.self, forKey: .isDisabled) ?? false
+        isLocked = try c.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
     }
 
     var displayTitle: String {
@@ -847,6 +851,8 @@ final class CanvasStore: ObservableObject {
     @Published var canvasSize: CGSize = CGSize(width: 390, height: 740)
     @Published var toastText: String? = nil
     @Published var customBadges: [ZeroBadgeSpec] = []
+    @Published var customBgHex: String = ""
+    @Published var customBgName: String = ""
 
     // Full-Screen Live Preview Runtime
     @Published var isPreviewMode: Bool = false
@@ -876,6 +882,8 @@ final class CanvasStore: ObservableObject {
     private let storageKey = "zero_studio_v2_4_app_workspace"
     private let legacyKey  = "zero_studio_v2_pure_canvas"
     private let customBadgesKey = "zero_studio_custom_badges_v1"
+    private let customBgHexKey  = "zero_studio_custom_bg_hex_v1"
+    private let customBgNameKey = "zero_studio_custom_bg_name_v1"
     private var toastTask: Task<Void, Never>? = nil
 
     var theme: StudioThemePack { StudioThemeCatalog.pack(id: themeId) }
@@ -964,6 +972,8 @@ final class CanvasStore: ObservableObject {
     init() {
         load()
         loadCustomBadges()
+        customBgHex = UserDefaults.standard.string(forKey: customBgHexKey) ?? ""
+        customBgName = UserDefaults.standard.string(forKey: customBgNameKey) ?? ""
         if pages.isEmpty {
             pages = [StudioPage(id: "pg_main", name: "Trang 1", kind: .screen, pieces: [])]
         }
