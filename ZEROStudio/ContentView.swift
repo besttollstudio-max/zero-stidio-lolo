@@ -1,5 +1,12 @@
 import SwiftUI
 
+private struct StudioScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
 // MARK: - Silky 120Hz Zero-Lag Draggable Piece (Edit Mode — ZERO Outer Wrapper Box!)
 
 struct DraggableCanvasPieceView: View {
@@ -111,7 +118,7 @@ struct InteractivePreviewPieceView: View {
 
         Group {
             if useButton {
-                Button(action: { store.handlePreviewTap(rawPiece) }) {
+                Button(action: { store.handlePreviewTap(rawPiece, onPageId: pageId) }) {
                     pieceBody.contentShape(Rectangle())
                 }
                 .buttonStyle(StudioTapScaleStyle(scale: 0.94))
@@ -139,6 +146,10 @@ struct ContentView: View {
     @State private var activePopover: SelectedPopoverTab = .none
     @State private var showClearAlert: Bool = false
     @State private var exitBtnRatio: CGFloat = 0.78
+    @State private var edgeSwipeX: CGFloat = 0
+    @State private var sheetDragY: CGFloat = 0
+    @State private var pullOffset: CGFloat = 0
+    @State private var isRefreshing: Bool = false
 
     var body: some View {
         ZStack {
@@ -191,6 +202,163 @@ struct ContentView: View {
     // MARK: - FULL-SCREEN LIVE INTERACTIVE PREVIEW MODE ("Xem")
     // =========================================================================
 
+    private var activePreviewTransition: AnyTransition {
+        switch store.previewNavDirection {
+        case .push:
+            return .asymmetric(
+                insertion: .move(edge: .trailing),
+                removal: .opacity.combined(with: .offset(x: -56))
+            )
+        case .pop:
+            return .asymmetric(
+                insertion: .opacity.combined(with: .offset(x: -56)),
+                removal: .move(edge: .trailing)
+            )
+        case .tab:
+            return .opacity
+        }
+    }
+
+    private func triggerPullRefresh() {
+        guard !isRefreshing else { return }
+        StudioHaptics.medium()
+        withAnimation(.easeOut(duration: 0.18)) {
+            isRefreshing = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) {
+            StudioHaptics.soft()
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
+                isRefreshing = false
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func renderedScreenCanvas(page: StudioPage, geo: GeometryProxy, isInteractivePage: Bool) -> some View {
+        let topBleedColor = store.theme.headerTopColor
+        let allSorted = page.pieces.sorted { $0.zIndex < $1.zIndex }
+        let normalPieces = allSorted.filter { $0.pinMode == .none }
+        let pinnedPieces = allSorted.filter { $0.pinMode != .none }
+        let isScrollable = page.contentHeight > Double(geo.size.height) + 12
+        let bottomShift = (page.builtHeight > 100) ? (Double(geo.size.height) - page.builtHeight) : 0.0
+
+        ZStack(alignment: .topLeading) {
+            store.theme.bg
+
+            if isScrollable {
+                ScrollView(.vertical, showsIndicators: false) {
+                    ZStack(alignment: .topLeading) {
+                        if isInteractivePage {
+                            GeometryReader { proxy in
+                                Color.clear.preference(
+                                    key: StudioScrollOffsetKey.self,
+                                    value: proxy.frame(in: .named("studio_preview_scroll")).minY
+                                )
+                            }
+                            .frame(height: 0)
+                        }
+
+                        if page.topOverscrollAccent {
+                            Rectangle()
+                                .fill(topBleedColor)
+                                .frame(width: geo.size.width, height: 520)
+                                .position(x: geo.size.width / 2.0, y: -200)
+                                .allowsHitTesting(false)
+                        }
+
+                        previewBodyLayer(
+                            pieces: normalPieces,
+                            pageId: page.id,
+                            canvasWidth: geo.size.width,
+                            canvasHeight: CGFloat(page.contentHeight)
+                        )
+                    }
+                    .frame(width: geo.size.width, height: CGFloat(page.contentHeight))
+                }
+                .coordinateSpace(name: "studio_preview_scroll")
+                .onPreferenceChange(StudioScrollOffsetKey.self) { val in
+                    guard isInteractivePage else { return }
+                    pullOffset = max(0, val)
+                    if val > 58 && !isRefreshing {
+                        triggerPullRefresh()
+                    }
+                }
+                .frame(
+                    width: geo.size.width,
+                    height: page.bottomSafeAreaSurface ? max(200, geo.size.height - 50) : geo.size.height
+                )
+                .clipped()
+
+                if isInteractivePage && (pullOffset > 14 || isRefreshing) {
+                    let progress = min(1.0, Double(max(0, pullOffset - 14)) / 42.0)
+                    let spinnerColor: Color = page.topOverscrollAccent ? .white : store.theme.accent
+                    let spinnerY: CGFloat = page.topSafeAreaAccent ? 66 : 22
+                    HStack {
+                        Spacer()
+                        Group {
+                            if isRefreshing {
+                                ProgressView()
+                                    .progressViewStyle(CircularProgressViewStyle(tint: spinnerColor))
+                                    .scaleEffect(0.88)
+                            } else {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundColor(spinnerColor)
+                                    .rotationEffect(.degrees(Double(pullOffset) * 3.6))
+                                    .scaleEffect(0.70 + 0.30 * progress)
+                            }
+                        }
+                        .frame(width: 28, height: 28)
+                        .background((page.topOverscrollAccent ? Color.black.opacity(0.18) : store.theme.card.opacity(0.92)))
+                        .clipShape(Circle())
+                        .shadow(color: Color.black.opacity(0.12), radius: 4, y: 2)
+                        .opacity(isRefreshing ? 1.0 : progress)
+                        Spacer()
+                    }
+                    .padding(.top, spinnerY + (isRefreshing ? 4 : min(18, pullOffset * 0.25)))
+                    .allowsHitTesting(false)
+                    .zIndex(1450)
+                }
+            } else {
+                previewBodyLayer(
+                    pieces: normalPieces,
+                    pageId: page.id,
+                    canvasWidth: geo.size.width,
+                    canvasHeight: geo.size.height
+                )
+            }
+
+            if page.bottomSafeAreaSurface {
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    store.theme.card
+                        .frame(width: geo.size.width, height: 48)
+                        .offset(y: 48)
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+                .allowsHitTesting(false)
+                .zIndex(1180)
+            }
+
+            ForEach(pinnedPieces) { rawPiece in
+                if store.isPieceVisibleInPreview(rawPiece) {
+                    let resolved = store.resolvedPieceForPreview(rawPiece, onPageId: page.id)
+                    let yShift = (rawPiece.pinMode == .bottom) ? bottomShift : 0.0
+                    InteractivePreviewPieceView(
+                        pageId: page.id,
+                        resolvedPiece: resolved,
+                        rawPiece: rawPiece,
+                        yOffset: yShift,
+                        store: store
+                    )
+                    .zIndex(Double(rawPiece.zIndex) + 1200)
+                }
+            }
+        }
+        .frame(width: geo.size.width, height: geo.size.height)
+        .clipped()
+    }
+
     private var fullScreenPreviewView: some View {
         let activePage = store.activePreviewPage
         let topBleedColor = store.theme.headerTopColor
@@ -198,7 +366,6 @@ struct ContentView: View {
         return ZStack {
             store.theme.bg.ignoresSafeArea()
 
-            // Seamless Top Safe-Area Bleed (Dynamic Island / Status Bar — ZERO Gap!)
             if activePage.topSafeAreaAccent {
                 VStack(spacing: 0) {
                     topBleedColor
@@ -209,7 +376,6 @@ struct ContentView: View {
                 .allowsHitTesting(false)
             }
 
-            // Seamless Bottom Safe-Area Bleed (Home Indicator — ZERO Gap!)
             if activePage.bottomSafeAreaSurface || store.activePreviewSheet != nil {
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
@@ -221,94 +387,64 @@ struct ContentView: View {
             }
 
             GeometryReader { geo in
-                let allSorted = activePage.pieces.sorted { $0.zIndex < $1.zIndex }
-                let normalPieces = allSorted.filter { $0.pinMode == .none }
-                let pinnedPieces = allSorted.filter { $0.pinMode != .none }
-                let isScrollable = activePage.contentHeight > Double(geo.size.height) + 12
-                let bottomShift = (activePage.builtHeight > 100) ? (Double(geo.size.height) - activePage.builtHeight) : 0.0
-
                 ZStack(alignment: .bottom) {
-                    // Full-Bleed Active Page Canvas (Vertical Scroll + Nested Horizontal Strips + Pinned Top/Bottom!)
-                    ZStack(alignment: .topLeading) {
-                        Color.clear
-
-                        if isScrollable {
-                            ScrollView(.vertical, showsIndicators: false) {
-                                ZStack(alignment: .topLeading) {
-                                    // Seamless Top Overscroll Cap (Prevents White/Gray Gap When Pulling Down!)
-                                    if activePage.topOverscrollAccent {
-                                        Rectangle()
-                                            .fill(topBleedColor)
-                                            .frame(width: geo.size.width, height: 520)
-                                            .position(x: geo.size.width / 2.0, y: -200)
-                                            .allowsHitTesting(false)
-                                    }
-
-                                    previewBodyLayer(
-                                        pieces: normalPieces,
-                                        pageId: activePage.id,
-                                        canvasWidth: geo.size.width,
-                                        canvasHeight: CGFloat(activePage.contentHeight)
-                                    )
-                                }
-                                .frame(width: geo.size.width, height: CGFloat(activePage.contentHeight))
-                            }
-                            .frame(
-                                width: geo.size.width,
-                                height: activePage.bottomSafeAreaSurface ? max(200, geo.size.height - 50) : geo.size.height
-                            )
-                            .clipped()
-                        } else {
-                            previewBodyLayer(
-                                pieces: normalPieces,
-                                pageId: activePage.id,
-                                canvasWidth: geo.size.width,
-                                canvasHeight: geo.size.height
-                            )
+                    if edgeSwipeX > 1, let prevPage = store.previousPreviewPage {
+                        let swipeRatio = min(1.0, Double(edgeSwipeX / max(1, geo.size.width)))
+                        ZStack {
+                            renderedScreenCanvas(page: prevPage, geo: geo, isInteractivePage: false)
+                            Color.black.opacity(0.18 * (1.0 - swipeRatio))
                         }
-
-                        // Opaque Bottom Safe-Area Shield (Guarantees ZERO Scrolled Text Leaks Below Dock!)
-                        if activePage.bottomSafeAreaSurface {
-                            VStack(spacing: 0) {
-                                Spacer(minLength: 0)
-                                store.theme.card
-                                    .frame(width: geo.size.width, height: 48)
-                                    .offset(y: 48)
-                            }
-                            .frame(width: geo.size.width, height: geo.size.height)
-                            .allowsHitTesting(false)
-                            .zIndex(1180)
-                        }
-
-                        // Pinned Top & Bottom Layers (Hard-Locked to Exact Safe-Area Edges!)
-                        ForEach(pinnedPieces) { rawPiece in
-                            if store.isPieceVisibleInPreview(rawPiece) {
-                                let resolved = store.resolvedPieceForPreview(rawPiece)
-                                let yShift = (rawPiece.pinMode == .bottom) ? bottomShift : 0.0
-                                InteractivePreviewPieceView(
-                                    pageId: activePage.id,
-                                    resolvedPiece: resolved,
-                                    rawPiece: rawPiece,
-                                    yOffset: yShift,
-                                    store: store
-                                )
-                                .zIndex(Double(rawPiece.zIndex) + 1200)
-                            }
-                        }
+                        .offset(x: -44 * (1.0 - CGFloat(swipeRatio)))
+                        .allowsHitTesting(false)
+                        .zIndex(900)
                     }
-                    .id(activePage.id)
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .clipped()
 
-                    // Native Flush Bottom Sheet Overlay (Extends Seamlessly Into Bottom Safe Area!)
+                    renderedScreenCanvas(page: activePage, geo: geo, isInteractivePage: true)
+                        .id(activePage.id)
+                        .offset(x: edgeSwipeX)
+                        .shadow(color: edgeSwipeX > 1 ? Color.black.opacity(0.24) : .clear, radius: 14, x: -4, y: 0)
+                        .transition(activePreviewTransition)
+                        .zIndex(1000)
+
+                    if !store.previewNavStack.isEmpty && store.activePreviewSheet == nil && store.previewAlert == nil {
+                        HStack(spacing: 0) {
+                            Color.clear
+                                .frame(width: 22, height: geo.size.height)
+                                .contentShape(Rectangle())
+                                .gesture(
+                                    DragGesture(minimumDistance: 6)
+                                        .onChanged { val in
+                                            edgeSwipeX = max(0, val.translation.width)
+                                        }
+                                        .onEnded { val in
+                                            if val.translation.width > 74 || val.predictedEndTranslation.width > 135 {
+                                                edgeSwipeX = 0
+                                                store.popPreviewPage()
+                                            } else {
+                                                withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                                                    edgeSwipeX = 0
+                                                }
+                                            }
+                                        }
+                                )
+                            Spacer(minLength: 0)
+                        }
+                        .zIndex(1600)
+                    }
+
                     if let sheetPage = store.activePreviewSheet {
-                        Color.black.opacity(0.50)
+                        let shH = min(geo.size.height - 44, CGFloat(sheetPage.sheetHeight))
+                        let dimOpacity = max(0.0, 0.50 * (1.0 - Double(max(0, sheetDragY) / max(180, shH))))
+
+                        Color.black.opacity(dimOpacity)
                             .ignoresSafeArea()
-                            .onTapGesture { store.dismissTopPreviewSheet() }
+                            .onTapGesture {
+                                sheetDragY = 0
+                                store.dismissTopPreviewSheet()
+                            }
                             .transition(.opacity)
                             .zIndex(2000)
 
-                        let shH = min(geo.size.height - 44, CGFloat(sheetPage.sheetHeight))
                         ZStack(alignment: .topLeading) {
                             StudioCornerRoundedShape(radius: 22, corners: [.topLeft, .topRight])
                                 .fill(store.theme.card)
@@ -317,8 +453,8 @@ struct ContentView: View {
                             HStack {
                                 Spacer()
                                 Capsule()
-                                    .fill(store.theme.mutedText.opacity(0.36))
-                                    .frame(width: 38, height: 4.5)
+                                    .fill(store.theme.mutedText.opacity(0.38))
+                                    .frame(width: 40, height: 4.5)
                                     .padding(.top, 9)
                                 Spacer()
                             }
@@ -326,7 +462,7 @@ struct ContentView: View {
 
                             ForEach(sheetPage.pieces.sorted { $0.zIndex < $1.zIndex }) { rawPiece in
                                 if store.isPieceVisibleInPreview(rawPiece) {
-                                    let resolved = store.resolvedPieceForPreview(rawPiece)
+                                    let resolved = store.resolvedPieceForPreview(rawPiece, onPageId: sheetPage.id)
                                     InteractivePreviewPieceView(
                                         pageId: sheetPage.id,
                                         resolvedPiece: resolved,
@@ -339,11 +475,29 @@ struct ContentView: View {
                         .id(sheetPage.id)
                         .frame(width: geo.size.width, height: shH)
                         .clipped()
+                        .offset(y: sheetDragY)
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 12)
+                                .onChanged { val in
+                                    guard abs(val.translation.height) > abs(val.translation.width) else { return }
+                                    let dy = val.translation.height
+                                    sheetDragY = dy >= 0 ? dy : dy * 0.16
+                                }
+                                .onEnded { val in
+                                    if val.translation.height > 82 || val.predictedEndTranslation.height > 150 {
+                                        sheetDragY = 0
+                                        store.dismissTopPreviewSheet()
+                                    } else {
+                                        withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                                            sheetDragY = 0
+                                        }
+                                    }
+                                }
+                        )
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                         .zIndex(2001)
                     }
 
-                    // Centered Native-Feel iOS Alert Popup Overlay
                     if let alert = store.previewAlert {
                         ZStack {
                             Color.black.opacity(0.55)
@@ -401,7 +555,6 @@ struct ContentView: View {
                         .zIndex(2500)
                     }
 
-                    // Ultra-Discrete Translucent Edge Dot (Never Covers Header or Dock! Drag Vertically or Tap to Edit)
                     Button(action: { store.exitPreview() }) {
                         Image(systemName: "pencil")
                             .font(.system(size: 10, weight: .bold))
@@ -428,6 +581,14 @@ struct ContentView: View {
                 }
                 .onAppear { store.canvasSize = geo.size }
                 .onChange(of: geo.size) { newSize in store.canvasSize = newSize }
+                .onChange(of: store.previewPageId) { _ in
+                    edgeSwipeX = 0
+                    pullOffset = 0
+                    isRefreshing = false
+                }
+                .onChange(of: store.previewSheetStack) { _ in
+                    sheetDragY = 0
+                }
             }
         }
     }
@@ -454,10 +615,12 @@ struct ContentView: View {
 
         ZStack(alignment: .topLeading) {
             Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture { store.dismissKeyboard() }
 
             ForEach(staticPieces) { rawPiece in
                 if store.isPieceVisibleInPreview(rawPiece) {
-                    let resolved = store.resolvedPieceForPreview(rawPiece)
+                    let resolved = store.resolvedPieceForPreview(rawPiece, onPageId: pageId)
                     InteractivePreviewPieceView(
                         pageId: pageId,
                         resolvedPiece: resolved,
@@ -468,7 +631,6 @@ struct ContentView: View {
                 }
             }
 
-            // Native Horizontal Swipe Strips Inside Page (Banners · Vouchers · Chips · Contacts!)
             ForEach(groupIds, id: \.self) { gid in
                 let grp = pieces.filter { $0.hScrollGroup == gid }.sorted { $0.zIndex < $1.zIndex }
                 if !grp.isEmpty {
@@ -484,7 +646,7 @@ struct ContentView: View {
                             Color.clear
                             ForEach(grp) { rawPiece in
                                 if store.isPieceVisibleInPreview(rawPiece) {
-                                    let resolved = store.resolvedPieceForPreview(rawPiece)
+                                    let resolved = store.resolvedPieceForPreview(rawPiece, onPageId: pageId)
                                     InteractivePreviewPieceView(
                                         pageId: pageId,
                                         resolvedPiece: resolved,

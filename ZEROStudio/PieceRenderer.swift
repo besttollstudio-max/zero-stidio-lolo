@@ -584,7 +584,9 @@ struct PurePieceView: View {
                                 Circle()
                                     .fill(theme.accent)
                                     .frame(width: min(10, cellH * 0.24), height: min(10, cellH * 0.24))
+                                    .scaleEffect(isFilled ? 1.0 : 0.2)
                                     .opacity(isFilled ? 1.0 : 0.0)
+                                    .animation(.spring(response: 0.22, dampingFraction: 0.58), value: isFilled)
                             )
                             .frame(width: cellW, height: cellH)
                     }
@@ -841,8 +843,10 @@ struct PurePieceView: View {
                     Circle()
                         .fill(isToggledOn ? (accentOn ? theme.accentText : theme.secondText) : theme.mutedText)
                         .frame(width: knob, height: knob)
+                        .shadow(color: Color.black.opacity(0.16), radius: 2, y: 1)
                         .padding(3)
                 }
+                .animation(.spring(response: 0.24, dampingFraction: 0.76), value: isToggledOn)
 
             case .stepperBox:
                 PureSurface(theme: theme, radius: innerR, border: border, surface: surface, isSunken: true) {

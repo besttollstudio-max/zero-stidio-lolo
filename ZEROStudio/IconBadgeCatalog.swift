@@ -153,6 +153,7 @@ enum StudioIconCatalog {
         StudioIconPreset("ellipsis", "Ba Chấm ⋯", .nav, .neutral),
         StudioIconPreset("ellipsis.circle.fill", "Xem Thêm", .nav, .neutral),
         StudioIconPreset("line.3.horizontal", "Menu ≡", .nav, .neutral),
+        StudioIconPreset("square.grid.2x2.fill", "Danh Mục", .nav, .accent),
         StudioIconPreset("line.3.horizontal.decrease", "Lọc ≡", .nav, .neutral),
         StudioIconPreset("line.3.horizontal.decrease.circle", "Bộ Lọc", .nav, .accent),
         StudioIconPreset("slider.horizontal.3", "Tùy Lọc", .nav, .accent),
@@ -607,6 +608,187 @@ enum StudioIconCatalog {
                 StudioIconPreset("tv.fill", "Shopee Live", .social, .red),
                 StudioIconPreset("paperplane.fill", "Gửi Tin", .social, .accent),
                 StudioIconPreset("xmark.circle.fill", "Hủy", .status, .red)
+            ]
+
+        // ===== 5. LAZADA SÀN (100% Synced with Real Lazada Structure) =====
+        case "lazada_blue":
+            return [
+                StudioIconPreset("magnifyingglass", "Tìm Kiếm", .social, .neutral),
+                StudioIconPreset("camera.fill", "Tìm Bằng Ảnh", .social, .neutral),
+                StudioIconPreset("qrcode.viewfinder", "Quét Mã", .service, .accent),
+                StudioIconPreset("bubble.right.fill", "Tin Nhắn", .social, .accent),
+                StudioIconPreset("cart.fill", "Giỏ Hàng", .service, .accent),
+                StudioIconPreset("storefront.fill", "LazMall", .service, .red),
+                StudioIconPreset("bolt.fill", "LazFlash", .status, .amber),
+                StudioIconPreset("ticket.fill", "Voucher Max", .service, .red),
+                StudioIconPreset("sparkles", "LazXu", .service, .amber),
+                StudioIconPreset("video.fill", "LazLive", .social, .red),
+                StudioIconPreset("bag.fill", "LazChoice", .service, .accent),
+                StudioIconPreset("box.truck.fill", "Freeship Max", .service, .green),
+                StudioIconPreset("wallet.pass.fill", "Ví Lazada", .service, .accent),
+                StudioIconPreset("iphone", "Nạp Thẻ", .service, .green),
+                StudioIconPreset("gift.fill", "Quà Tặng", .service, .red),
+                StudioIconPreset("house.fill", "Trang Chủ", .social, .accent),
+                StudioIconPreset("person.fill", "Tài Khoản", .social, .neutral),
+                StudioIconPreset("heart", "Yêu Thích", .outline, .neutral),
+                StudioIconPreset("heart.fill", "Đã Thích", .social, .red),
+                StudioIconPreset("star.fill", "Đánh Giá", .service, .amber),
+                StudioIconPreset("arrowshape.turn.up.right.fill", "Chia Sẻ", .social, .neutral),
+                StudioIconPreset("mappin.and.ellipse", "Địa Chỉ", .service, .red),
+                StudioIconPreset("shippingbox.fill", "Chờ Giao", .service, .amber),
+                StudioIconPreset("doc.text.fill", "Chờ Thanh Toán", .service, .neutral),
+                StudioIconPreset("checkmark.seal.fill", "Chính Hãng", .status, .green),
+                StudioIconPreset("square", "Chưa Chọn", .outline, .neutral),
+                StudioIconPreset("checkmark.square.fill", "Đã Chọn", .outline, .accent),
+                StudioIconPreset("circle", "Chưa Tích", .outline, .neutral),
+                StudioIconPreset("checkmark.circle.fill", "Đã Tích", .status, .accent),
+                StudioIconPreset("banknote.fill", "Tiền Mặt COD", .service, .green),
+                StudioIconPreset("headphones", "Trợ Giúp", .service, .accent),
+                StudioIconPreset("doc.on.doc.fill", "Sao Chép", .admin, .neutral),
+                StudioIconPreset("paperplane.fill", "Gửi Bạn Bè", .social, .cyan),
+                StudioIconPreset("calendar", "Điểm Danh", .life, .amber),
+                StudioIconPreset("chevron.left", "Quay Lại", .nav, .neutral),
+                StudioIconPreset("chevron.right", "Xem Thêm", .nav, .neutral),
+                StudioIconPreset("xmark", "Đóng ×", .nav, .neutral),
+                StudioIconPreset("xmark.circle.fill", "Hủy", .status, .red)
+            ]
+
+        // ===== 6. TIKI XANH (100% Synced with Real Tiki & TikiNOW Structure) =====
+        case "tiki_sky":
+            return [
+                StudioIconPreset("magnifyingglass", "Tìm Kiếm", .social, .neutral),
+                StudioIconPreset("cart.fill", "Giỏ Hàng", .service, .accent),
+                StudioIconPreset("bell.badge.fill", "Thông Báo", .status, .red),
+                StudioIconPreset("house.fill", "Trang Chủ", .social, .accent),
+                StudioIconPreset("square.grid.2x2.fill", "Danh Mục", .nav, .accent),
+                StudioIconPreset("bolt.fill", "TikiNOW 2H", .status, .green),
+                StudioIconPreset("bubble.right.fill", "Trò Chuyện", .social, .accent),
+                StudioIconPreset("person.fill", "Tài Khoản", .social, .neutral),
+                StudioIconPreset("book.fill", "Nhà Sách Tiki", .life, .accent),
+                StudioIconPreset("storefront.fill", "Tiki Trading", .service, .accent),
+                StudioIconPreset("sparkles", "Astra Rewards", .service, .amber),
+                StudioIconPreset("bag.fill", "TikiNGON", .service, .green),
+                StudioIconPreset("ticket.fill", "Mã Giảm Giá", .service, .amber),
+                StudioIconPreset("iphone", "Điện Tử", .service, .accent),
+                StudioIconPreset("box.truck.fill", "Giao 2H", .service, .green),
+                StudioIconPreset("gift.fill", "Ưu Đãi", .service, .red),
+                StudioIconPreset("mappin.and.ellipse", "Địa Chỉ Giao", .service, .red),
+                StudioIconPreset("heart", "Yêu Thích", .outline, .neutral),
+                StudioIconPreset("heart.fill", "Đã Thích", .social, .red),
+                StudioIconPreset("star.fill", "Đánh Giá", .service, .amber),
+                StudioIconPreset("arrowshape.turn.up.right.fill", "Chia Sẻ", .social, .neutral),
+                StudioIconPreset("shippingbox.fill", "Chờ Lấy Hàng", .service, .amber),
+                StudioIconPreset("doc.text.fill", "Chờ Xác Nhận", .service, .neutral),
+                StudioIconPreset("checkmark.seal.fill", "Chính Hãng", .status, .green),
+                StudioIconPreset("square", "Chưa Chọn", .outline, .neutral),
+                StudioIconPreset("checkmark.square.fill", "Đã Chọn", .outline, .accent),
+                StudioIconPreset("circle", "Chưa Tích", .outline, .neutral),
+                StudioIconPreset("checkmark.circle.fill", "Đã Tích", .status, .accent),
+                StudioIconPreset("wallet.pass.fill", "TikiPay", .service, .accent),
+                StudioIconPreset("banknote.fill", "Tiền Mặt COD", .service, .green),
+                StudioIconPreset("headphones", "Hỗ Trợ 24/7", .service, .accent),
+                StudioIconPreset("crown.fill", "TikiNOW VIP", .life, .amber),
+                StudioIconPreset("chevron.left", "Quay Lại", .nav, .neutral),
+                StudioIconPreset("chevron.right", "Xem Thêm", .nav, .neutral),
+                StudioIconPreset("xmark", "Đóng ×", .nav, .neutral)
+            ]
+
+        // ===== 7. ZALOPAY (100% Synced with Real ZaloPay Structure) =====
+        case "zalopay_blue":
+            return [
+                StudioIconPreset("magnifyingglass", "Tìm Kiếm", .social, .neutral),
+                StudioIconPreset("bell.badge.fill", "Thông Báo", .status, .red),
+                StudioIconPreset("headphones", "Hỗ Trợ", .service, .accent),
+                StudioIconPreset("eye.fill", "Hiện Số Dư", .status, .neutral),
+                StudioIconPreset("eye.slash.fill", "Ẩn Số Dư", .status, .neutral),
+                StudioIconPreset("arrow.down.circle.fill", "Nạp Tiền", .service, .accent),
+                StudioIconPreset("arrow.up.circle.fill", "Rút Tiền", .service, .accent),
+                StudioIconPreset("qrcode", "Nhận Tiền QR", .service, .accent),
+                StudioIconPreset("qrcode.viewfinder", "Quét QR Đa Năng", .service, .accent),
+                StudioIconPreset("arrow.left.arrow.right", "Chuyển Tiền", .service, .accent),
+                StudioIconPreset("building.columns.fill", "Chuyển Ngân Hàng", .finance, .accent),
+                StudioIconPreset("bolt.fill", "Hóa Đơn Điện", .status, .amber),
+                StudioIconPreset("drop.fill", "Hóa Đơn Nước", .service, .cyan),
+                StudioIconPreset("iphone", "Nạp ĐT", .service, .accent),
+                StudioIconPreset("wifi", "Data 4G", .status, .green),
+                StudioIconPreset("heart.circle.fill", "Số Dư Sinh Lời", .service, .green),
+                StudioIconPreset("sparkles", "Tài Khoản Tích Lũy", .service, .amber),
+                StudioIconPreset("banknote.fill", "Trả Góp", .service, .green),
+                StudioIconPreset("ticket.fill", "Vé Phim", .service, .amber),
+                StudioIconPreset("airplane", "Du Lịch", .service, .cyan),
+                StudioIconPreset("gift.fill", "Ưu Đãi", .service, .red),
+                StudioIconPreset("ellipsis.circle.fill", "Tất Cả", .nav, .neutral),
+                StudioIconPreset("house.fill", "Trang Chủ", .social, .accent),
+                StudioIconPreset("clock.arrow.circlepath", "Lịch Sử", .admin, .neutral),
+                StudioIconPreset("person.fill", "Cá Nhân", .social, .neutral),
+                StudioIconPreset("creditcard.fill", "Nguồn Tiền", .service, .accent),
+                StudioIconPreset("checkmark.shield.fill", "An Toàn", .status, .green),
+                StudioIconPreset("checkmark.seal.fill", "Thành Công", .status, .green),
+                StudioIconPreset("checkmark.circle.fill", "Đã Chọn", .status, .green),
+                StudioIconPreset("circle", "Ô Chọn", .outline, .neutral),
+                StudioIconPreset("lock.fill", "Mã PIN / OTP", .status, .accent),
+                StudioIconPreset("faceid", "Face ID", .nav, .green),
+                StudioIconPreset("flashlight.off.fill", "Đèn Flash", .nav, .neutral),
+                StudioIconPreset("flashlight.on.fill", "Bật Flash", .nav, .amber),
+                StudioIconPreset("doc.on.doc.fill", "Sao Chép", .admin, .neutral),
+                StudioIconPreset("photo.fill", "Ảnh QR", .nav, .accent),
+                StudioIconPreset("arrowshape.turn.up.right.fill", "Chia Sẻ", .social, .neutral),
+                StudioIconPreset("arrow.up.right", "Tiền Ra", .nav, .red),
+                StudioIconPreset("arrow.down.left", "Tiền Vào", .nav, .green),
+                StudioIconPreset("wallet.pass.fill", "Ví ZaloPay", .service, .accent),
+                StudioIconPreset("chevron.left", "Quay Lại", .nav, .neutral),
+                StudioIconPreset("chevron.right", "Tiếp", .nav, .neutral),
+                StudioIconPreset("xmark", "Đóng ×", .nav, .neutral)
+            ]
+
+        // ===== 8. VNPAY QR (100% Synced with Real Ví VNPAY Structure) =====
+        case "vnpay_qr":
+            return [
+                StudioIconPreset("magnifyingglass", "Tìm Kiếm", .social, .neutral),
+                StudioIconPreset("bell.badge.fill", "Thông Báo", .status, .red),
+                StudioIconPreset("headphones", "Hỗ Trợ 24/7", .service, .accent),
+                StudioIconPreset("eye.fill", "Hiện Số Dư", .status, .neutral),
+                StudioIconPreset("eye.slash.fill", "Ẩn Số Dư", .status, .neutral),
+                StudioIconPreset("qrcode.viewfinder", "VNPAY-QR", .service, .accent),
+                StudioIconPreset("qrcode", "Mã QR Nhận Tiền", .service, .accent),
+                StudioIconPreset("arrow.left.arrow.right", "Chuyển Tiền", .service, .accent),
+                StudioIconPreset("arrow.down.circle.fill", "Nạp Ví", .service, .green),
+                StudioIconPreset("arrow.up.circle.fill", "Rút Tiền", .service, .amber),
+                StudioIconPreset("car.fill", "VNPAY Taxi", .service, .accent),
+                StudioIconPreset("airplane", "Vé Máy Bay", .service, .cyan),
+                StudioIconPreset("building.2.fill", "Khách Sạn", .service, .accent),
+                StudioIconPreset("ticket.fill", "Vé Xem Phim", .service, .red),
+                StudioIconPreset("bag.fill", "VnShop", .service, .red),
+                StudioIconPreset("bolt.fill", "Hóa Đơn", .status, .amber),
+                StudioIconPreset("iphone", "Nạp ĐT", .service, .accent),
+                StudioIconPreset("shippingbox.fill", "Giao Hàng", .service, .green),
+                StudioIconPreset("figure.run", "Thể Thao", .life, .green),
+                StudioIconPreset("ellipsis.circle.fill", "Xem Thêm", .nav, .neutral),
+                StudioIconPreset("house.fill", "Trang Chủ", .social, .accent),
+                StudioIconPreset("gift.fill", "Ưu Đãi", .service, .red),
+                StudioIconPreset("clock.arrow.circlepath", "Lịch Sử", .admin, .neutral),
+                StudioIconPreset("gearshape.fill", "Cài Đặt", .admin, .neutral),
+                StudioIconPreset("creditcard.fill", "Ngân Hàng", .service, .accent),
+                StudioIconPreset("building.columns.fill", "Tài Khoản NH", .finance, .accent),
+                StudioIconPreset("wallet.pass.fill", "Ví VNPAY", .service, .accent),
+                StudioIconPreset("checkmark.shield.fill", "Soft OTP", .status, .green),
+                StudioIconPreset("checkmark.seal.fill", "eKYC / Thành Công", .status, .green),
+                StudioIconPreset("checkmark.circle.fill", "Đã Chọn", .status, .green),
+                StudioIconPreset("circle", "Ô Chọn", .outline, .neutral),
+                StudioIconPreset("lock.fill", "Soft OTP / PIN", .status, .accent),
+                StudioIconPreset("faceid", "Face ID", .nav, .green),
+                StudioIconPreset("flashlight.off.fill", "Đèn Flash", .nav, .neutral),
+                StudioIconPreset("flashlight.on.fill", "Bật Flash", .nav, .amber),
+                StudioIconPreset("photo.fill", "Ảnh QR", .nav, .accent),
+                StudioIconPreset("doc.on.doc.fill", "Sao Chép", .admin, .neutral),
+                StudioIconPreset("arrowshape.turn.up.right.fill", "Chia Sẻ", .social, .neutral),
+                StudioIconPreset("arrow.up.right", "Tiền Ra", .nav, .red),
+                StudioIconPreset("arrow.down.left", "Tiền Vào", .nav, .green),
+                StudioIconPreset("scope", "Định Vị GPS", .nav, .accent),
+                StudioIconPreset("shield.fill", "An Toàn", .status, .cyan),
+                StudioIconPreset("chevron.left", "Quay Lại", .nav, .neutral),
+                StudioIconPreset("chevron.right", "Tiếp", .nav, .neutral),
+                StudioIconPreset("xmark", "Đóng ×", .nav, .neutral)
             ]
 
         case "tiktok_live":
@@ -1118,6 +1300,76 @@ enum StudioBadgeCatalog {
                 StudioBadgePreset("Xác nhận", .solidPill, .accent, "", .service),
                 StudioBadgePreset("•", .counterDot, .red, "", .status),
                 StudioBadgePreset("Đóng", .outlinePill, .neutral, "", .service)
+            ]
+
+        case "lazada_blue":
+            return [
+                StudioBadgePreset("LazMall", .solidPill, .red, "", .service),
+                StudioBadgePreset("Freeship Max", .softPill, .green, "", .service),
+                StudioBadgePreset("LazFlash", .solidPill, .red, "", .service),
+                StudioBadgePreset("00:48:15", .countdown, .red, "", .status),
+                StudioBadgePreset("Voucher Max", .softPill, .amber, "", .service),
+                StudioBadgePreset("LazXu", .softPill, .amber, "", .service),
+                StudioBadgePreset("Chính hãng", .iconPill, .red, "checkmark.seal.fill", .service),
+                StudioBadgePreset("Thêm vào giỏ", .outlinePill, .accent, "", .service),
+                StudioBadgePreset("Mua ngay", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Thanh toán", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Đặt hàng", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Đánh giá", .starRating, .amber, "", .service),
+                StudioBadgePreset("Giá gốc", .strikePrice, .neutral, "", .service),
+                StudioBadgePreset("Đang giao", .dotPill, .green, "", .status, .pulse),
+                StudioBadgePreset("•", .counterDot, .red, "", .status)
+            ]
+
+        case "tiki_sky":
+            return [
+                StudioBadgePreset("TikiNOW 2H", .solidPill, .green, "", .service),
+                StudioBadgePreset("Tiki Trading", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Chính hãng", .iconPill, .green, "checkmark.seal.fill", .service),
+                StudioBadgePreset("Freeship+", .softPill, .green, "", .service),
+                StudioBadgePreset("Astra", .softPill, .amber, "", .service),
+                StudioBadgePreset("01:12:40", .countdown, .red, "", .status),
+                StudioBadgePreset("Thêm vào giỏ", .outlinePill, .accent, "", .service),
+                StudioBadgePreset("Mua ngay", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Thanh toán", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Đặt hàng", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Đánh giá", .starRating, .amber, "", .service),
+                StudioBadgePreset("Giá gốc", .strikePrice, .neutral, "", .service),
+                StudioBadgePreset("Đang giao", .dotPill, .green, "", .status, .pulse),
+                StudioBadgePreset("•", .counterDot, .red, "", .status)
+            ]
+
+        case "zalopay_blue":
+            return [
+                StudioBadgePreset("ZaloPay", .plainText, .accent, "", .service),
+                StudioBadgePreset("QR Đa Năng", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Sinh lời", .softPill, .green, "", .service),
+                StudioBadgePreset("Miễn phí", .softPill, .green, "", .service),
+                StudioBadgePreset("Nạp tiền", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Chuyển tiền", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Smart OTP", .softPill, .accent, "", .service),
+                StudioBadgePreset("01:59", .countdown, .accent, "", .status),
+                StudioBadgePreset("Xác nhận", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Thành công", .iconPill, .green, "checkmark.seal.fill", .status),
+                StudioBadgePreset("Đang bảo vệ", .iconPill, .green, "checkmark.shield.fill", .status),
+                StudioBadgePreset("Thu thập", .solidPill, .accent, "", .service),
+                StudioBadgePreset("•", .counterDot, .red, "", .status)
+            ]
+
+        case "vnpay_qr":
+            return [
+                StudioBadgePreset("VNPAY-QR", .solidPill, .red, "", .service),
+                StudioBadgePreset("VNPAY Taxi", .solidPill, .accent, "", .service),
+                StudioBadgePreset("VnShop", .solidPill, .red, "", .service),
+                StudioBadgePreset("eKYC", .iconPill, .green, "checkmark.seal.fill", .status),
+                StudioBadgePreset("Soft OTP", .softPill, .accent, "", .service),
+                StudioBadgePreset("01:59", .countdown, .accent, "", .status),
+                StudioBadgePreset("Miễn phí", .softPill, .green, "", .service),
+                StudioBadgePreset("Xác nhận", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Thành công", .iconPill, .green, "checkmark.seal.fill", .status),
+                StudioBadgePreset("Đang bảo vệ", .iconPill, .green, "checkmark.shield.fill", .status),
+                StudioBadgePreset("Ưu đãi", .softPill, .amber, "", .service),
+                StudioBadgePreset("•", .counterDot, .red, "", .status)
             ]
 
         case "tiktok_live":

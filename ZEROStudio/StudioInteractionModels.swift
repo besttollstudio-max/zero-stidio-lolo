@@ -159,3 +159,9 @@ struct StudioPage: Identifiable, Equatable, Codable {
         pieces = try c.decodeIfPresent([CanvasPiece].self, forKey: .pieces) ?? []
     }
 }
+
+enum StudioNavDirection {
+    case tab
+    case push
+    case pop
+}

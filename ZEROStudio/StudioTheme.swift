@@ -22,6 +22,7 @@ enum StudioHaptics {
     static func medium() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
     static func soft() { UIImpactFeedbackGenerator(style: .soft).impactOccurred() }
     static func selection() { UISelectionFeedbackGenerator().selectionChanged() }
+    static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
 }
 
 struct StudioTapScaleStyle: ButtonStyle {
@@ -29,8 +30,8 @@ struct StudioTapScaleStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? scale : 1.0)
-            .opacity(configuration.isPressed ? 0.90 : 1.0)
-            .animation(.spring(response: 0.20, dampingFraction: 0.74), value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.86 : 1.0)
+            .animation(.spring(response: 0.16, dampingFraction: 0.78), value: configuration.isPressed)
     }
 }
 
@@ -134,11 +135,15 @@ struct StudioThemePack: Identifiable, Equatable {
 
     var headerTopColor: Color {
         switch id {
-        case "momo_pink":   return Color(studioHex: "#A50064")
-        case "service_pro": return Color(studioHex: "#1D4ED8")
-        case "super_green": return Color(studioHex: "#00A047")
-        case "ecom_orange": return Color(studioHex: "#DF3B1C")
-        default:            return accent
+        case "momo_pink":    return Color(studioHex: "#A50064")
+        case "service_pro":  return Color(studioHex: "#1D4ED8")
+        case "super_green":  return Color(studioHex: "#00A047")
+        case "ecom_orange":  return Color(studioHex: "#DF3B1C")
+        case "lazada_blue":  return Color(studioHex: "#0B0F5C")
+        case "tiki_sky":     return Color(studioHex: "#0B74E5")
+        case "zalopay_blue": return Color(studioHex: "#0052CC")
+        case "vnpay_qr":     return Color(studioHex: "#004488")
+        default:             return accent
         }
     }
 }
@@ -179,35 +184,35 @@ enum StudioThemeCatalog {
         ),
         StudioThemePack(
             id: "lazada_blue", group: .service, name: "Lazada Sàn", badge: "LAZ",
-            subtitle: "Thương mại điện tử · Xanh đậm + Hồng cam", isLight: true,
-            bgHex: "#F4F5FA", cardHex: "#FFFFFF", sunkenHex: "#EAEBF7", elevatedHex: "#FFFFFF",
-            accentHex: "#0F146D", secondHex: "#F57224", borderHex: "#D5D8EE",
-            primaryTextHex: "#0F143A", mutedTextHex: "#686D96", accentTextHex: "#FFFFFF", secondTextHex: "#080A0E",
-            defaultRadius: 14, defaultBorder: .thin, defaultSurface: .shadow
+            subtitle: "Thương mại điện tử · Xanh Navy tràn viền 1-1", isLight: true,
+            bgHex: "#F4F5F9", cardHex: "#FFFFFF", sunkenHex: "#EFEFF6", elevatedHex: "#FFFFFF",
+            accentHex: "#0F146D", secondHex: "#F57224", borderHex: "#E5E7F0",
+            primaryTextHex: "#14162E", mutedTextHex: "#6C708B", accentTextHex: "#FFFFFF", secondTextHex: "#FFFFFF",
+            defaultRadius: 12, defaultBorder: .thin, defaultSurface: .flat
         ),
         StudioThemePack(
             id: "tiki_sky", group: .service, name: "Tiki Xanh", badge: "TIKI",
-            subtitle: "App mua sắm nhanh · Trắng sạch + Xanh dương", isLight: true,
-            bgHex: "#F2F7FD", cardHex: "#FFFFFF", sunkenHex: "#E5F0FC", elevatedHex: "#FFFFFF",
-            accentHex: "#1A94FF", secondHex: "#00AB56", borderHex: "#CCE0F5",
-            primaryTextHex: "#0E1E36", mutedTextHex: "#5E7596", accentTextHex: "#080A0E", secondTextHex: "#080A0E",
-            defaultRadius: 14, defaultBorder: .thin, defaultSurface: .shadow
+            subtitle: "Mua sắm & Giao 2H · Xanh Tiki tràn viền 1-1", isLight: true,
+            bgHex: "#F5F5FA", cardHex: "#FFFFFF", sunkenHex: "#EDF4FD", elevatedHex: "#FFFFFF",
+            accentHex: "#1A94FF", secondHex: "#00AB56", borderHex: "#E3EAF4",
+            primaryTextHex: "#182032", mutedTextHex: "#6B768B", accentTextHex: "#FFFFFF", secondTextHex: "#FFFFFF",
+            defaultRadius: 12, defaultBorder: .thin, defaultSurface: .flat
         ),
         StudioThemePack(
             id: "zalopay_blue", group: .service, name: "ZaloPay", badge: "ZPAY",
-            subtitle: "Ví thanh toán nhanh · Xanh Zalo tin cậy", isLight: true,
-            bgHex: "#F0F6FC", cardHex: "#FFFFFF", sunkenHex: "#E3EFFB", elevatedHex: "#FFFFFF",
-            accentHex: "#0068FF", secondHex: "#00C853", borderHex: "#C8DDF5",
-            primaryTextHex: "#0B1D38", mutedTextHex: "#5A7396", accentTextHex: "#FFFFFF", secondTextHex: "#080A0E",
-            defaultRadius: 16, defaultBorder: .thin, defaultSurface: .shadow
+            subtitle: "Ví thanh toán nhanh · Xanh Zalo tràn viền 1-1", isLight: true,
+            bgHex: "#F2F5FA", cardHex: "#FFFFFF", sunkenHex: "#EDF3FB", elevatedHex: "#FFFFFF",
+            accentHex: "#0068FF", secondHex: "#00C853", borderHex: "#E2EAF4",
+            primaryTextHex: "#111D32", mutedTextHex: "#64748B", accentTextHex: "#FFFFFF", secondTextHex: "#FFFFFF",
+            defaultRadius: 14, defaultBorder: .thin, defaultSurface: .flat
         ),
         StudioThemePack(
             id: "vnpay_qr", group: .service, name: "VNPay QR", badge: "VNPAY",
-            subtitle: "Cổng thanh toán QR · Đỏ + Xanh ngân hàng", isLight: true,
-            bgHex: "#F5F7FA", cardHex: "#FFFFFF", sunkenHex: "#EBF0F7", elevatedHex: "#FFFFFF",
-            accentHex: "#005BAA", secondHex: "#ED1C24", borderHex: "#D0DBE8",
-            primaryTextHex: "#102033", mutedTextHex: "#64748B", accentTextHex: "#FFFFFF", secondTextHex: "#080A0E",
-            defaultRadius: 14, defaultBorder: .thin, defaultSurface: .shadow
+            subtitle: "Cổng thanh toán QR · Xanh VNPAY tràn viền 1-1", isLight: true,
+            bgHex: "#F4F6FA", cardHex: "#FFFFFF", sunkenHex: "#ECF1F8", elevatedHex: "#FFFFFF",
+            accentHex: "#005BAA", secondHex: "#ED1C24", borderHex: "#E2E8F2",
+            primaryTextHex: "#102033", mutedTextHex: "#64748B", accentTextHex: "#FFFFFF", secondTextHex: "#FFFFFF",
+            defaultRadius: 14, defaultBorder: .thin, defaultSurface: .flat
         ),
         StudioThemePack(
             id: "bank_vip", group: .service, name: "Ngân Hàng VIP", badge: "BANK",

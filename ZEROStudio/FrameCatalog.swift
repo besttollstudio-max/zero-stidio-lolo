@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum PieceCategory: String, CaseIterable, Identifiable, Codable {
     case large  = "large"
@@ -303,6 +304,45 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
                 .miniBtnSub, .progressThin, .dividerLine, .floatingDock,
                 .sheetCard
             ]
+        case "lazada_blue":
+            return [
+                .headerBar, .tabBarFlush, .searchBar, .heroCard,
+                .mediumBanner, .tallContainer, .media16x9, .receiptCard,
+                .shortcutTile, .bentoSquare, .productCard, .voucherTicket,
+                .singleRow, .richRow, .inputField, .sunkenPanel,
+                .stepperBox, .avatarSmall, .avatarStory, .iconBoxLarge,
+                .circleIcon, .progressThin, .dividerLine, .sheetCard
+            ]
+        case "tiki_sky":
+            return [
+                .headerBar, .tabBarFlush, .searchBar, .heroCard,
+                .mediumBanner, .tallContainer, .media16x9, .receiptCard,
+                .shortcutTile, .bentoSquare, .productCard, .voucherTicket,
+                .singleRow, .richRow, .inputField, .sunkenPanel,
+                .stepperBox, .switchToggle, .avatarSmall, .avatarStory,
+                .iconBoxLarge, .circleIcon, .progressThin, .sheetCard
+            ]
+        case "zalopay_blue":
+            return [
+                .headerBar, .dockCenterFAB, .searchBar, .heroCard,
+                .mediumBanner, .tallContainer, .bankCard, .shortcutTile,
+                .bentoSquare, .voucherTicket, .singleRow, .richRow,
+                .segmentedBar, .qrMiniBox, .media16x9, .inputField,
+                .pinCodeRow, .numPadGrid, .receiptCard, .sunkenPanel,
+                .progressThin, .switchToggle, .avatarSmall, .avatarStory,
+                .circleIcon, .sheetCard
+            ]
+        case "vnpay_qr":
+            return [
+                .headerBar, .dockCenterFAB, .searchBar, .heroCard,
+                .mediumBanner, .tallContainer, .bankCard, .mapCanvas,
+                .routeTrackCard, .productCard, .shortcutTile, .bentoSquare,
+                .voucherTicket, .singleRow, .richRow, .segmentedBar,
+                .qrMiniBox, .media16x9, .inputField, .pinCodeRow,
+                .numPadGrid, .receiptCard, .sunkenPanel, .progressThin,
+                .switchToggle, .avatarSmall, .avatarStory, .circleIcon,
+                .sheetCard
+            ]
         case "tiktok_live":
             return [
                 .tallContainer, .singleRow, .richRow, .avatarSmall,
@@ -394,6 +434,10 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var motionEffect: StudioMotionEffect = .none
     var pinMode: StudioPinMode = .none
     var hScrollGroup: String = ""
+    var radioGroup: String = ""
+    var isDefaultSelected: Bool = false
+    var altStyle: StudioBadgeStyle? = nil
+    var syncText: String = ""
     var isDisabled: Bool = false
 
     enum CodingKeys: String, CodingKey {
@@ -401,7 +445,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         case customRadius, customBorder, customSurface, accentOn, isToggledOn
         case iconSymbol, badgeText, badgeStyle, semanticTone
         case tapAction, targetPageId, targetPieceId, altText, altSymbol, altTone, actionToast, isHiddenByDefault
-        case motionEffect, pinMode, hScrollGroup, isDisabled
+        case motionEffect, pinMode, hScrollGroup, radioGroup, isDefaultSelected, altStyle, syncText, isDisabled
     }
 
     init(
@@ -433,6 +477,10 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         motionEffect: StudioMotionEffect = .none,
         pinMode: StudioPinMode = .none,
         hScrollGroup: String = "",
+        radioGroup: String = "",
+        isDefaultSelected: Bool = false,
+        altStyle: StudioBadgeStyle? = nil,
+        syncText: String = "",
         isDisabled: Bool = false
     ) {
         self.id = id
@@ -463,6 +511,10 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.motionEffect = motionEffect
         self.pinMode = pinMode
         self.hScrollGroup = hScrollGroup
+        self.radioGroup = radioGroup
+        self.isDefaultSelected = isDefaultSelected
+        self.altStyle = altStyle
+        self.syncText = syncText
         self.isDisabled = isDisabled
     }
 
@@ -496,6 +548,10 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         motionEffect = try c.decodeIfPresent(StudioMotionEffect.self, forKey: .motionEffect) ?? .none
         pinMode = try c.decodeIfPresent(StudioPinMode.self, forKey: .pinMode) ?? .none
         hScrollGroup = try c.decodeIfPresent(String.self, forKey: .hScrollGroup) ?? ""
+        radioGroup = try c.decodeIfPresent(String.self, forKey: .radioGroup) ?? ""
+        isDefaultSelected = try c.decodeIfPresent(Bool.self, forKey: .isDefaultSelected) ?? false
+        altStyle = try c.decodeIfPresent(StudioBadgeStyle.self, forKey: .altStyle)
+        syncText = try c.decodeIfPresent(String.self, forKey: .syncText) ?? ""
         isDisabled = try c.decodeIfPresent(Bool.self, forKey: .isDisabled) ?? false
     }
 
@@ -520,6 +576,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var isInteractive: Bool {
         if isDisabled { return false }
         if tapAction != .none { return true }
+        if !radioGroup.isEmpty || !syncText.isEmpty { return true }
         if pieceType == .frame && kind == .switchToggle { return true }
         return false
     }
@@ -593,6 +650,9 @@ final class CanvasStore: ObservableObject {
     @Published var previewInputText: [String: String] = [:]
     @Published var previewPinCount: [String: Int] = [:]
     @Published var previewPagePinCount: [String: Int] = [:]
+    @Published var previewRadioSelected: [String: String] = [:]
+    @Published var previewDynamicText: [String: String] = [:]
+    @Published var previewNavDirection: StudioNavDirection = .tab
     @Published var previewEnteredAt: Date = Date()
 
     private let storageKey = "zero_studio_v2_4_app_workspace"
@@ -639,6 +699,11 @@ final class CanvasStore: ObservableObject {
         return screenPages.first ?? currentPage
     }
 
+    var previousPreviewPage: StudioPage? {
+        guard let prevId = previewNavStack.last else { return nil }
+        return pages.first(where: { $0.id == prevId })
+    }
+
     var activePreviewSheet: StudioPage? {
         guard let topId = previewSheetStack.last else { return nil }
         return pages.first(where: { $0.id == topId })
@@ -676,6 +741,9 @@ final class CanvasStore: ObservableObject {
         previewInputText = [:]
         previewPinCount = [:]
         previewPagePinCount = [:]
+        previewRadioSelected = [:]
+        previewDynamicText = [:]
+        previewNavDirection = .tab
         previewEnteredAt = Date()
         withAnimation(.easeInOut(duration: 0.22)) {
             isPreviewMode = true
@@ -719,7 +787,8 @@ final class CanvasStore: ObservableObject {
                     previewSheetStack.append(dest.id)
                 }
             } else {
-                withAnimation(.easeInOut(duration: 0.22)) {
+                previewNavDirection = .push
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
                     previewSheetStack = []
                     if previewPageId != dest.id {
                         previewNavStack.append(previewPageId)
@@ -738,23 +807,62 @@ final class CanvasStore: ObservableObject {
         return piece.isHiddenByDefault ? flipped : !flipped
     }
 
-    func resolvedPieceForPreview(_ piece: CanvasPiece) -> CanvasPiece {
-        guard previewAltStateIds.contains(piece.id) else { return piece }
-        var p = piece
-        switch piece.pieceType {
-        case .frame:
-            if p.kind == .switchToggle {
-                p.isToggledOn.toggle()
-            } else {
-                p.accentOn.toggle()
-            }
-        case .icon:
-            if !p.altSymbol.isEmpty { p.iconSymbol = p.altSymbol }
-            if let at = p.altTone { p.semanticTone = at }
-        case .badge:
-            if !p.altText.isEmpty { p.badgeText = p.altText }
-            if let at = p.altTone { p.semanticTone = at }
+    func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
+    func popPreviewPage() {
+        guard let prev = previewNavStack.popLast() else { return }
+        dismissKeyboard()
+        StudioHaptics.light()
+        previewNavDirection = .pop
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) {
+            previewPageId = prev
         }
+    }
+
+    func resolvedPieceForPreview(_ piece: CanvasPiece, onPageId pageId: String = "") -> CanvasPiece {
+        var p = piece
+
+        let isAlt: Bool = {
+            if !piece.radioGroup.isEmpty {
+                let key = "\(pageId)::\(piece.radioGroup)"
+                guard let selId = previewRadioSelected[key] else { return false }
+                return piece.isDefaultSelected ? (selId != piece.id) : (selId == piece.id)
+            }
+            return previewAltStateIds.contains(piece.id)
+        }()
+
+        if isAlt {
+            switch piece.pieceType {
+            case .frame:
+                if p.kind == .switchToggle {
+                    p.isToggledOn.toggle()
+                } else if !p.radioGroup.isEmpty {
+                    if p.customBorder == .bold {
+                        p.customBorder = .thin
+                    } else if !p.accentOn {
+                        p.customBorder = .bold
+                    } else {
+                        p.accentOn.toggle()
+                    }
+                } else {
+                    p.accentOn.toggle()
+                }
+            case .icon:
+                if !p.altSymbol.isEmpty { p.iconSymbol = p.altSymbol }
+                if let at = p.altTone { p.semanticTone = at }
+            case .badge:
+                if !p.altText.isEmpty { p.badgeText = p.altText }
+                if let aStyle = p.altStyle { p.badgeStyle = aStyle }
+                if let at = p.altTone { p.semanticTone = at }
+            }
+        }
+
+        if let dyn = previewDynamicText[piece.id], !dyn.isEmpty {
+            p.badgeText = dyn
+        }
+
         return p
     }
 
@@ -770,28 +878,50 @@ final class CanvasStore: ObservableObject {
             StudioHaptics.soft()
             next = max(0, cur - 1)
         } else if key == "faceid" {
-            StudioHaptics.medium()
+            StudioHaptics.success()
             next = 6
         } else {
             StudioHaptics.light()
             next = min(6, cur + 1)
         }
-        withAnimation(.spring(response: 0.18, dampingFraction: 0.76)) {
+        withAnimation(.spring(response: 0.20, dampingFraction: 0.68)) {
             previewPagePinCount[pageId] = next
         }
         if next >= 6 && sourcePiece.tapAction != .none {
+            if key != "faceid" { StudioHaptics.success() }
             let captured = sourcePiece
             let pid = pageId
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) { [weak self] in
                 guard let self = self, self.isPreviewMode else { return }
                 self.previewPagePinCount[pid] = 0
-                self.handlePreviewTap(captured)
+                self.handlePreviewTap(captured, onPageId: pid)
             }
         }
     }
 
-    func handlePreviewTap(_ piece: CanvasPiece) {
+    func handlePreviewTap(_ piece: CanvasPiece, onPageId pageId: String = "") {
         guard !piece.isDisabled else { return }
+        dismissKeyboard()
+
+        var didRadioOrSync = false
+
+        // 1. Single-Select Radio Group Engine
+        if !piece.radioGroup.isEmpty {
+            let key = "\(pageId)::\(piece.radioGroup)"
+            StudioHaptics.selection()
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.78)) {
+                previewRadioSelected[key] = piece.id
+            }
+            didRadioOrSync = true
+        }
+
+        // 2. Live Dynamic Target Text Sync (Amounts, Prices, Selected Options)
+        if !piece.targetPieceId.isEmpty && !piece.syncText.isEmpty {
+            withAnimation(.easeInOut(duration: 0.16)) {
+                previewDynamicText[piece.targetPieceId] = piece.syncText
+            }
+            didRadioOrSync = true
+        }
 
         let effAction: StudioTapActionType = {
             if piece.tapAction != .none { return piece.tapAction }
@@ -799,7 +929,15 @@ final class CanvasStore: ObservableObject {
             return .none
         }()
 
-        guard effAction != .none else { return }
+        if !piece.radioGroup.isEmpty && effAction == .toggleState {
+            if !piece.actionToast.isEmpty { showToast(piece.actionToast) }
+            return
+        }
+
+        guard effAction != .none else {
+            if didRadioOrSync && !piece.actionToast.isEmpty { showToast(piece.actionToast) }
+            return
+        }
 
         switch effAction {
         case .none:
@@ -807,13 +945,13 @@ final class CanvasStore: ObservableObject {
 
         case .toggleState:
             StudioHaptics.selection()
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.72)) {
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.74)) {
                 if previewAltStateIds.contains(piece.id) {
                     previewAltStateIds.remove(piece.id)
                 } else {
                     previewAltStateIds.insert(piece.id)
                 }
-                if !piece.targetPieceId.isEmpty {
+                if !piece.targetPieceId.isEmpty && piece.syncText.isEmpty {
                     if previewAltStateIds.contains(piece.targetPieceId) {
                         previewAltStateIds.remove(piece.targetPieceId)
                     } else {
@@ -828,19 +966,32 @@ final class CanvasStore: ObservableObject {
                 if !piece.actionToast.isEmpty { showToast(piece.actionToast) }
                 return
             }
-            StudioHaptics.light()
             if dest.kind == .sheet {
+                StudioHaptics.medium()
                 withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
                     if previewSheetStack.last != dest.id {
                         previewSheetStack.append(dest.id)
                     }
                 }
             } else {
-                withAnimation(.easeInOut(duration: 0.22)) {
-                    previewSheetStack = []
-                    if previewPageId != dest.id {
-                        previewNavStack.append(previewPageId)
+                let isDockTab = (piece.pinMode == .bottom && (piece.pieceType == .icon || piece.badgeStyle == .plainText))
+                if isDockTab {
+                    StudioHaptics.selection()
+                    previewNavDirection = .tab
+                    withAnimation(.easeInOut(duration: 0.14)) {
+                        previewSheetStack = []
+                        previewNavStack = []
                         previewPageId = dest.id
+                    }
+                } else {
+                    StudioHaptics.light()
+                    previewNavDirection = .push
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                        previewSheetStack = []
+                        if previewPageId != dest.id {
+                            previewNavStack.append(previewPageId)
+                            previewPageId = dest.id
+                        }
                     }
                 }
             }
@@ -852,7 +1003,7 @@ final class CanvasStore: ObservableObject {
                 return
             }
             StudioHaptics.medium()
-            withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
                 if previewSheetStack.last != dest.id {
                     previewSheetStack.append(dest.id)
                 }
@@ -896,11 +1047,12 @@ final class CanvasStore: ObservableObject {
         case .goBack:
             StudioHaptics.light()
             if !previewSheetStack.isEmpty {
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
                     _ = previewSheetStack.popLast()
                 }
             } else if let prev = previewNavStack.popLast() {
-                withAnimation(.easeInOut(duration: 0.22)) {
+                previewNavDirection = .pop
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) {
                     previewPageId = prev
                 }
             }
