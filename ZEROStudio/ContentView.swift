@@ -737,6 +737,19 @@ struct ContentView: View {
         }
     }
 
+    private func resolvedStaticPreviewPiece(_ rawPiece: CanvasPiece, onPageId pageId: String, canvasHeight: CGFloat) -> CanvasPiece {
+        var resolved = store.resolvedPieceForPreview(rawPiece, onPageId: pageId)
+        if resolved.pieceType == .frame && resolved.kind == .securityVaultPanel {
+            let pageBuilt = store.pages.first(where: { $0.id == pageId })?.builtHeight ?? 0
+            let extraH = (pageBuilt > 100) ? max(0, Double(canvasHeight) - pageBuilt) : 0
+            if extraH > 1 {
+                resolved.height += extraH
+                resolved.y += extraH / 2.0
+            }
+        }
+        return resolved
+    }
+
     @ViewBuilder
     private func previewBodyLayer(
         pieces: [CanvasPiece],
@@ -764,15 +777,7 @@ struct ContentView: View {
 
             ForEach(staticPieces) { rawPiece in
                 if store.isPieceVisibleInPreview(rawPiece) {
-                    var resolved = store.resolvedPieceForPreview(rawPiece, onPageId: pageId)
-                if resolved.pieceType == .frame && resolved.kind == .securityVaultPanel {
-                    let pageBuilt = store.pages.first(where: { $0.id == pageId })?.builtHeight ?? 0
-                    let extraH = (pageBuilt > 100) ? max(0, Double(canvasHeight) - pageBuilt) : 0
-                    if extraH > 1 {
-                        resolved.height += extraH
-                        resolved.y += extraH / 2.0
-                    }
-                }
+                    let resolved = resolvedStaticPreviewPiece(rawPiece, onPageId: pageId, canvasHeight: canvasHeight)
                     InteractivePreviewPieceView(
                         pageId: pageId,
                         resolvedPiece: resolved,
