@@ -145,11 +145,11 @@ enum StudioThemeCatalog {
         ),
         StudioThemePack(
             id: "momo_pink", group: .service, name: "Ví MoMo", badge: "MOMO",
-            subtitle: "Ví điện tử · Hồng cánh sen sạch hiện đại", isLight: true,
-            bgHex: "#FDF2F8", cardHex: "#FFFFFF", sunkenHex: "#FCE7F3", elevatedHex: "#FFFFFF",
-            accentHex: "#D82D8B", secondHex: "#16A34A", borderHex: "#F5C2DE",
-            primaryTextHex: "#1F1221", mutedTextHex: "#7E5B74", accentTextHex: "#FFFFFF", secondTextHex: "#080A0E",
-            defaultRadius: 18, defaultBorder: .thin, defaultSurface: .shadow
+            subtitle: "Ví điện tử · Hồng MoMo tràn viền chuẩn 1-1", isLight: true,
+            bgHex: "#F2F4F8", cardHex: "#FFFFFF", sunkenHex: "#F3F4F8", elevatedHex: "#FFFFFF",
+            accentHex: "#D82D8B", secondHex: "#A50064", borderHex: "#E8EBF0",
+            primaryTextHex: "#18191D", mutedTextHex: "#767B88", accentTextHex: "#FFFFFF", secondTextHex: "#FFFFFF",
+            defaultRadius: 14, defaultBorder: .thin, defaultSurface: .flat
         ),
         StudioThemePack(
             id: "super_green", group: .service, name: "Grab Xanh", badge: "GRAB",

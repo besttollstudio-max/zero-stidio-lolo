@@ -1,4 +1,19 @@
 import SwiftUI
+import UIKit
+
+struct StudioCornerRoundedShape: Shape {
+    var radius: CGFloat
+    var corners: UIRectCorner
+
+    func path(in rect: CGRect) -> Path {
+        let p = UIBezierPath(
+            roundedRect: rect,
+            byRoundingCorners: corners,
+            cornerRadii: CGSize(width: radius, height: radius)
+        )
+        return Path(p.cgPath)
+    }
+}
 
 struct PureSurface<Content: View>: View {
     let theme: StudioThemePack
@@ -274,12 +289,18 @@ struct PurePieceView: View {
                 }
 
             case .headerBar:
-                PureSurface(theme: theme, radius: radius, border: border, surface: surface, isAccent: accentOn) {
+                if accentOn {
+                    let topGrad = theme.id == "momo_pink" ? theme.second : theme.accent
                     LinearGradient(
-                        colors: [Color.white.opacity(theme.isLight ? 0.18 : 0.08), .clear],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
+                        colors: [topGrad, theme.accent],
+                        startPoint: .top,
+                        endPoint: .bottom
                     )
+                    .clipShape(StudioCornerRoundedShape(radius: radius, corners: [.bottomLeft, .bottomRight]))
+                } else {
+                    PureSurface(theme: theme, radius: radius, border: border, surface: surface, isAccent: false) {
+                        EmptyView()
+                    }
                 }
 
             case .floatingDock:
@@ -299,20 +320,43 @@ struct PurePieceView: View {
                 }
 
             case .dockCenterFAB:
-                let barH = max(36, height * 0.78)
-                let fabD = max(34, min(height * 0.86, 52))
+                let isFlush = radius <= 2
+                let barH = isFlush ? max(44, height * 0.82) : max(36, height * 0.78)
+                let fabD = isFlush ? max(44, min(height * 0.86, 54)) : max(34, min(height * 0.86, 52))
+                let fabTop = theme.id == "momo_pink" ? theme.second : theme.accent
                 ZStack(alignment: .bottom) {
-                    PureSurface(theme: theme, radius: min(24, max(radius, 14)), border: border, surface: surface) {
-                        EmptyView()
+                    if isFlush {
+                        Rectangle()
+                            .fill(theme.card)
+                            .overlay(
+                                VStack(spacing: 0) {
+                                    Rectangle()
+                                        .fill(theme.border.opacity(0.95))
+                                        .frame(height: 0.6)
+                                    Spacer(minLength: 0)
+                                }
+                            )
+                            .shadow(color: Color.black.opacity(theme.isLight ? 0.06 : 0.35), radius: 8, y: -2)
+                            .frame(width: width, height: barH)
+                    } else {
+                        PureSurface(theme: theme, radius: min(24, max(radius, 14)), border: border, surface: surface) {
+                            EmptyView()
+                        }
+                        .frame(width: width, height: barH)
                     }
-                    .frame(width: width, height: barH)
 
                     Circle()
-                        .fill(theme.accent)
+                        .fill(
+                            LinearGradient(
+                                colors: [fabTop, theme.accent],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
                         .frame(width: fabD, height: fabD)
-                        .overlay(Circle().stroke(theme.bg, lineWidth: 3))
-                        .shadow(color: theme.accent.opacity(0.35), radius: 7, y: 2)
-                        .offset(y: -(height - barH) * 0.65)
+                        .overlay(Circle().stroke(isFlush ? theme.card : theme.bg, lineWidth: 3.2))
+                        .shadow(color: theme.accent.opacity(0.38), radius: 8, y: 2)
+                        .offset(y: isFlush ? -(height - barH + 5) : -(height - barH) * 0.65)
                 }
 
             case .progressCard:
@@ -626,7 +670,7 @@ struct PurePieceView: View {
                 )
 
             case .searchBar:
-                PureSurface(theme: theme, radius: 999, border: border, surface: surface, isSunken: true, isPill: true) {
+                PureSurface(theme: theme, radius: 999, border: border, surface: surface, isSunken: surface != .shadow, isPill: true) {
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: min(14, height * 0.36), weight: .semibold))

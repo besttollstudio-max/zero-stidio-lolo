@@ -268,7 +268,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
             ]
         case "momo_pink":
             return [
-                .headerBar, .searchBar, .heroCard, .bankCard,
+                .headerBar, .searchBar, .heroCard, .mediumBanner, .tallContainer, .bankCard,
                 .shortcutTile, .bentoSquare, .voucherTicket, .dockCenterFAB,
                 .singleRow, .richRow, .segmentedBar, .qrMiniBox,
                 .media16x9, .inputField, .pinCodeRow, .numPadGrid,
@@ -384,6 +384,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     // Live Motion Effects, Sticky Pinning & Disabled State
     var motionEffect: StudioMotionEffect = .none
     var pinMode: StudioPinMode = .none
+    var hScrollGroup: String = ""
     var isDisabled: Bool = false
 
     enum CodingKeys: String, CodingKey {
@@ -391,7 +392,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         case customRadius, customBorder, customSurface, accentOn, isToggledOn
         case iconSymbol, badgeText, badgeStyle, semanticTone
         case tapAction, targetPageId, targetPieceId, altText, altSymbol, altTone, actionToast, isHiddenByDefault
-        case motionEffect, pinMode, isDisabled
+        case motionEffect, pinMode, hScrollGroup, isDisabled
     }
 
     init(
@@ -422,6 +423,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         isHiddenByDefault: Bool = false,
         motionEffect: StudioMotionEffect = .none,
         pinMode: StudioPinMode = .none,
+        hScrollGroup: String = "",
         isDisabled: Bool = false
     ) {
         self.id = id
@@ -451,6 +453,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.isHiddenByDefault = isHiddenByDefault
         self.motionEffect = motionEffect
         self.pinMode = pinMode
+        self.hScrollGroup = hScrollGroup
         self.isDisabled = isDisabled
     }
 
@@ -483,6 +486,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         isHiddenByDefault = try c.decodeIfPresent(Bool.self, forKey: .isHiddenByDefault) ?? false
         motionEffect = try c.decodeIfPresent(StudioMotionEffect.self, forKey: .motionEffect) ?? .none
         pinMode = try c.decodeIfPresent(StudioPinMode.self, forKey: .pinMode) ?? .none
+        hScrollGroup = try c.decodeIfPresent(String.self, forKey: .hScrollGroup) ?? ""
         isDisabled = try c.decodeIfPresent(Bool.self, forKey: .isDisabled) ?? false
     }
 

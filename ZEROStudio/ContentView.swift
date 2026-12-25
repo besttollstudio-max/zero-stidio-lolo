@@ -63,6 +63,7 @@ struct InteractivePreviewPieceView: View {
     let pageId: String
     let resolvedPiece: CanvasPiece
     let rawPiece: CanvasPiece
+    var yOffset: Double = 0
     @ObservedObject var store: CanvasStore
 
     var body: some View {
@@ -118,7 +119,7 @@ struct InteractivePreviewPieceView: View {
                 pieceBody
             }
         }
-        .position(x: CGFloat(resolvedPiece.x), y: CGFloat(resolvedPiece.y))
+        .position(x: CGFloat(resolvedPiece.x), y: CGFloat(resolvedPiece.y + yOffset))
         .zIndex(Double(resolvedPiece.zIndex))
     }
 }
@@ -137,6 +138,7 @@ struct ContentView: View {
     @State private var showPagesSheet: Bool = false
     @State private var activePopover: SelectedPopoverTab = .none
     @State private var showClearAlert: Bool = false
+    @State private var exitBtnRatio: CGFloat = 0.46
 
     var body: some View {
         ZStack {
@@ -189,204 +191,289 @@ struct ContentView: View {
     // =========================================================================
 
     private var fullScreenPreviewView: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .bottom) {
-                // Full-Bleed Active Page Canvas (Supports Smooth Vertical Scroll + Sticky Header & Bottom Dock!)
-                let activePage = store.activePreviewPage
+        let activePage = store.activePreviewPage
+        let topBleedColor = store.theme.id == "momo_pink" ? store.theme.second : store.theme.accent
+
+        return ZStack {
+            store.theme.bg.ignoresSafeArea()
+
+            // Seamless Top Safe-Area Bleed (Dynamic Island / Status Bar — ZERO Gap!)
+            if activePage.topSafeAreaAccent {
+                VStack(spacing: 0) {
+                    topBleedColor
+                        .frame(height: 110)
+                    Spacer(minLength: 0)
+                }
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+            }
+
+            // Seamless Bottom Safe-Area Bleed (Home Indicator — ZERO Gap!)
+            if activePage.bottomSafeAreaSurface || store.activePreviewSheet != nil {
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    store.theme.card
+                        .frame(height: 64)
+                }
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+            }
+
+            GeometryReader { geo in
                 let allSorted = activePage.pieces.sorted { $0.zIndex < $1.zIndex }
-                let scrollPieces = allSorted.filter { $0.pinMode == .none }
+                let normalPieces = allSorted.filter { $0.pinMode == .none }
                 let pinnedPieces = allSorted.filter { $0.pinMode != .none }
                 let isScrollable = activePage.contentHeight > Double(geo.size.height) + 12
+                let bottomShift = (activePage.builtHeight > 100) ? (Double(geo.size.height) - activePage.builtHeight) : 0.0
 
-                ZStack(alignment: .topLeading) {
-                    store.theme.bg.ignoresSafeArea()
+                ZStack(alignment: .bottom) {
+                    // Full-Bleed Active Page Canvas (Vertical Scroll + Nested Horizontal Strips + Pinned Top/Bottom!)
+                    ZStack(alignment: .topLeading) {
+                        Color.clear
 
-                    if isScrollable {
-                        ScrollView(.vertical, showsIndicators: false) {
-                            ZStack(alignment: .topLeading) {
-                                Color.clear
-                                ForEach(scrollPieces) { rawPiece in
-                                    if store.isPieceVisibleInPreview(rawPiece) {
-                                        let resolved = store.resolvedPieceForPreview(rawPiece)
-                                        InteractivePreviewPieceView(
-                                            pageId: activePage.id,
-                                            resolvedPiece: resolved,
-                                            rawPiece: rawPiece,
-                                            store: store
-                                        )
-                                        .transition(.opacity.combined(with: .scale(scale: 0.94)))
-                                    }
-                                }
+                        if isScrollable {
+                            ScrollView(.vertical, showsIndicators: false) {
+                                previewBodyLayer(
+                                    pieces: normalPieces,
+                                    pageId: activePage.id,
+                                    canvasWidth: geo.size.width,
+                                    canvasHeight: CGFloat(activePage.contentHeight)
+                                )
                             }
-                            .frame(width: geo.size.width, height: CGFloat(activePage.contentHeight))
+                            .frame(width: geo.size.width, height: geo.size.height)
+                        } else {
+                            previewBodyLayer(
+                                pieces: normalPieces,
+                                pageId: activePage.id,
+                                canvasWidth: geo.size.width,
+                                canvasHeight: geo.size.height
+                            )
                         }
-                        .frame(width: geo.size.width, height: geo.size.height)
 
+                        // Pinned Top & Bottom Layers (Hard-Locked to Exact Safe-Area Edges!)
                         ForEach(pinnedPieces) { rawPiece in
                             if store.isPieceVisibleInPreview(rawPiece) {
                                 let resolved = store.resolvedPieceForPreview(rawPiece)
+                                let yShift = (rawPiece.pinMode == .bottom) ? bottomShift : 0.0
                                 InteractivePreviewPieceView(
                                     pageId: activePage.id,
                                     resolvedPiece: resolved,
                                     rawPiece: rawPiece,
+                                    yOffset: yShift,
                                     store: store
                                 )
                                 .zIndex(Double(rawPiece.zIndex) + 1200)
                             }
                         }
-                    } else {
-                        ForEach(allSorted) { rawPiece in
-                            if store.isPieceVisibleInPreview(rawPiece) {
-                                let resolved = store.resolvedPieceForPreview(rawPiece)
-                                InteractivePreviewPieceView(
-                                    pageId: activePage.id,
-                                    resolvedPiece: resolved,
-                                    rawPiece: rawPiece,
-                                    store: store
-                                )
-                                .transition(.opacity.combined(with: .scale(scale: 0.94)))
-                            }
-                        }
                     }
-                }
-                .id(activePage.id)
-                .frame(width: geo.size.width, height: geo.size.height)
-                .clipped()
-
-                // Interactive Chained Bottom Sheet Overlay
-                if let sheetPage = store.activePreviewSheet {
-                    Color.black.opacity(0.55)
-                        .ignoresSafeArea()
-                        .onTapGesture { store.dismissTopPreviewSheet() }
-                        .transition(.opacity)
-                        .zIndex(2000)
-
-                    let shH = min(geo.size.height - 60, CGFloat(sheetPage.sheetHeight))
-                    ZStack(alignment: .topLeading) {
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .fill(store.theme.card)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                    .stroke(store.theme.border, lineWidth: 1)
-                            )
-                            .shadow(color: Color.black.opacity(0.45), radius: 22, y: -6)
-
-                        HStack {
-                            Spacer()
-                            Capsule()
-                                .fill(store.theme.mutedText.opacity(0.45))
-                                .frame(width: 38, height: 4.5)
-                                .padding(.top, 9)
-                            Spacer()
-                        }
-                        .allowsHitTesting(false)
-
-                        ForEach(sheetPage.pieces.sorted { $0.zIndex < $1.zIndex }) { rawPiece in
-                            if store.isPieceVisibleInPreview(rawPiece) {
-                                let resolved = store.resolvedPieceForPreview(rawPiece)
-                                InteractivePreviewPieceView(
-                                    pageId: sheetPage.id,
-                                    resolvedPiece: resolved,
-                                    rawPiece: rawPiece,
-                                    store: store
-                                )
-                            }
-                        }
-                    }
-                    .id(sheetPage.id)
-                    .frame(width: geo.size.width, height: shH)
-                    .clipped()
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .zIndex(2001)
-                }
-
-                // Centered Native-Feel iOS Alert Popup Overlay (New in v2.5!)
-                if let alert = store.previewAlert {
-                    ZStack {
-                        Color.black.opacity(0.58)
-                            .ignoresSafeArea()
-                            .onTapGesture { store.dismissPreviewAlert() }
-
-                        VStack(spacing: 14) {
-                            Image(systemName: "exclamationmark.circle.fill")
-                                .font(.system(size: 30, weight: .semibold))
-                                .foregroundColor(store.theme.accent)
-
-                            VStack(spacing: 5) {
-                                Text(alert.title)
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundColor(store.theme.primaryText)
-                                    .multilineTextAlignment(.center)
-                                Text(alert.message)
-                                    .font(.system(size: 12.5))
-                                    .foregroundColor(store.theme.mutedText)
-                                    .multilineTextAlignment(.center)
-                            }
-
-                            HStack(spacing: 10) {
-                                Button(action: { store.dismissPreviewAlert() }) {
-                                    Text("Hủy")
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundColor(store.theme.primaryText)
-                                        .frame(maxWidth: .infinity).frame(height: 40)
-                                        .background(store.theme.sunken)
-                                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(store.theme.border, lineWidth: 0.9))
-                                }
-                                .buttonStyle(StudioTapScaleStyle())
-
-                                Button(action: { store.confirmPreviewAlert() }) {
-                                    Text(alert.confirmLabel)
-                                        .font(.system(size: 13, weight: .bold))
-                                        .foregroundColor(store.theme.accentText)
-                                        .frame(maxWidth: .infinity).frame(height: 40)
-                                        .background(store.theme.accent)
-                                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                }
-                                .buttonStyle(StudioTapScaleStyle())
-                            }
-                        }
-                        .padding(18)
-                        .frame(maxWidth: 300)
-                        .background(store.theme.card)
-                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(store.theme.border, lineWidth: 1))
-                        .shadow(color: Color.black.opacity(0.45), radius: 24, y: 8)
-                    }
+                    .id(activePage.id)
                     .frame(width: geo.size.width, height: geo.size.height)
-                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
-                    .zIndex(2500)
-                }
+                    .clipped()
 
-                // Ultra-Discrete Translucent Exit Pill tucked in Top-Right Corner
-                VStack {
-                    HStack {
-                        Spacer()
-                        Button(action: { store.exitPreview() }) {
-                            HStack(spacing: 4) {
-                                Image(systemName: "pencil")
-                                    .font(.system(size: 10, weight: .bold))
-                                Text("Sửa")
-                                    .font(.system(size: 10.5, weight: .bold))
+                    // Native Flush Bottom Sheet Overlay (Extends Seamlessly Into Bottom Safe Area!)
+                    if let sheetPage = store.activePreviewSheet {
+                        Color.black.opacity(0.50)
+                            .ignoresSafeArea()
+                            .onTapGesture { store.dismissTopPreviewSheet() }
+                            .transition(.opacity)
+                            .zIndex(2000)
+
+                        let shH = min(geo.size.height - 44, CGFloat(sheetPage.sheetHeight))
+                        ZStack(alignment: .topLeading) {
+                            StudioCornerRoundedShape(radius: 22, corners: [.topLeft, .topRight])
+                                .fill(store.theme.card)
+                                .shadow(color: Color.black.opacity(0.28), radius: 18, y: -4)
+
+                            HStack {
+                                Spacer()
+                                Capsule()
+                                    .fill(store.theme.mutedText.opacity(0.36))
+                                    .frame(width: 38, height: 4.5)
+                                    .padding(.top, 9)
+                                Spacer()
                             }
-                            .foregroundColor(store.theme.primaryText)
-                            .padding(.horizontal, 10)
-                            .frame(height: 26)
-                            .background(store.theme.elevated.opacity(0.74))
-                            .clipShape(Capsule())
-                            .overlay(Capsule().stroke(store.theme.border.opacity(0.8), lineWidth: 0.8))
+                            .allowsHitTesting(false)
+
+                            ForEach(sheetPage.pieces.sorted { $0.zIndex < $1.zIndex }) { rawPiece in
+                                if store.isPieceVisibleInPreview(rawPiece) {
+                                    let resolved = store.resolvedPieceForPreview(rawPiece)
+                                    InteractivePreviewPieceView(
+                                        pageId: sheetPage.id,
+                                        resolvedPiece: resolved,
+                                        rawPiece: rawPiece,
+                                        store: store
+                                    )
+                                }
+                            }
                         }
-                        .buttonStyle(StudioTapScaleStyle())
-                        .padding(.trailing, 12)
-                        .padding(.top, 6)
+                        .id(sheetPage.id)
+                        .frame(width: geo.size.width, height: shH)
+                        .clipped()
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .zIndex(2001)
                     }
-                    Spacer()
+
+                    // Centered Native-Feel iOS Alert Popup Overlay
+                    if let alert = store.previewAlert {
+                        ZStack {
+                            Color.black.opacity(0.55)
+                                .ignoresSafeArea()
+                                .onTapGesture { store.dismissPreviewAlert() }
+
+                            VStack(spacing: 14) {
+                                Image(systemName: "exclamationmark.circle.fill")
+                                    .font(.system(size: 30, weight: .semibold))
+                                    .foregroundColor(store.theme.accent)
+
+                                VStack(spacing: 5) {
+                                    Text(alert.title)
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundColor(store.theme.primaryText)
+                                        .multilineTextAlignment(.center)
+                                    Text(alert.message)
+                                        .font(.system(size: 12.5))
+                                        .foregroundColor(store.theme.mutedText)
+                                        .multilineTextAlignment(.center)
+                                }
+
+                                HStack(spacing: 10) {
+                                    Button(action: { store.dismissPreviewAlert() }) {
+                                        Text("Hủy")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundColor(store.theme.primaryText)
+                                            .frame(maxWidth: .infinity).frame(height: 40)
+                                            .background(store.theme.sunken)
+                                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(store.theme.border, lineWidth: 0.9))
+                                    }
+                                    .buttonStyle(StudioTapScaleStyle())
+
+                                    Button(action: { store.confirmPreviewAlert() }) {
+                                        Text(alert.confirmLabel)
+                                            .font(.system(size: 13, weight: .bold))
+                                            .foregroundColor(store.theme.accentText)
+                                            .frame(maxWidth: .infinity).frame(height: 40)
+                                            .background(store.theme.accent)
+                                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    }
+                                    .buttonStyle(StudioTapScaleStyle())
+                                }
+                            }
+                            .padding(18)
+                            .frame(maxWidth: 300)
+                            .background(store.theme.card)
+                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(store.theme.border, lineWidth: 1))
+                            .shadow(color: Color.black.opacity(0.45), radius: 24, y: 8)
+                        }
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                        .zIndex(2500)
+                    }
+
+                    // Ultra-Discrete Translucent Edge Dot (Never Covers Header or Dock! Drag Vertically or Tap to Edit)
+                    Button(action: { store.exitPreview() }) {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(store.theme.primaryText.opacity(0.75))
+                            .frame(width: 24, height: 34)
+                            .background(store.theme.card.opacity(0.52))
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(store.theme.border.opacity(0.65), lineWidth: 0.7))
+                            .shadow(color: Color.black.opacity(0.14), radius: 4, y: 1)
+                    }
+                    .buttonStyle(StudioTapScaleStyle())
+                    .position(
+                        x: geo.size.width - 15,
+                        y: max(96, min(geo.size.height - 96, geo.size.height * exitBtnRatio))
+                    )
+                    .gesture(
+                        DragGesture(minimumDistance: 8)
+                            .onChanged { val in
+                                let r = val.location.y / max(1, geo.size.height)
+                                exitBtnRatio = max(0.16, min(0.82, r))
+                            }
+                    )
+                    .zIndex(3000)
                 }
-                .zIndex(3000)
+                .onAppear { store.canvasSize = geo.size }
+                .onChange(of: geo.size) { newSize in store.canvasSize = newSize }
             }
-            .onAppear { store.canvasSize = geo.size }
-            .onChange(of: geo.size) { newSize in store.canvasSize = newSize }
         }
+    }
+
+    @ViewBuilder
+    private func previewBodyLayer(
+        pieces: [CanvasPiece],
+        pageId: String,
+        canvasWidth: CGFloat,
+        canvasHeight: CGFloat
+    ) -> some View {
+        let staticPieces = pieces.filter { $0.hScrollGroup.isEmpty }
+        let groupIds: [String] = {
+            var seen = Set<String>()
+            var ordered: [String] = []
+            for p in pieces where !p.hScrollGroup.isEmpty {
+                if !seen.contains(p.hScrollGroup) {
+                    seen.insert(p.hScrollGroup)
+                    ordered.append(p.hScrollGroup)
+                }
+            }
+            return ordered
+        }()
+
+        ZStack(alignment: .topLeading) {
+            Color.clear
+
+            ForEach(staticPieces) { rawPiece in
+                if store.isPieceVisibleInPreview(rawPiece) {
+                    let resolved = store.resolvedPieceForPreview(rawPiece)
+                    InteractivePreviewPieceView(
+                        pageId: pageId,
+                        resolvedPiece: resolved,
+                        rawPiece: rawPiece,
+                        store: store
+                    )
+                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
+                }
+            }
+
+            // Native Horizontal Swipe Strips Inside Page (Banners · Vouchers · Chips · Contacts!)
+            ForEach(groupIds, id: \.self) { gid in
+                let grp = pieces.filter { $0.hScrollGroup == gid }.sorted { $0.zIndex < $1.zIndex }
+                if !grp.isEmpty {
+                    let minY = (grp.map { $0.y - $0.height / 2.0 }.min() ?? 0) - 6.0
+                    let maxY = (grp.map { $0.y + $0.height / 2.0 }.max() ?? 60) + 6.0
+                    let stripH = max(24.0, maxY - minY)
+                    let maxX = (grp.map { $0.x + $0.width / 2.0 }.max() ?? Double(canvasWidth)) + 16.0
+                    let contentW = max(Double(canvasWidth), maxX)
+                    let stripZ = Double(grp.map(\.zIndex).min() ?? 50)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        ZStack(alignment: .topLeading) {
+                            Color.clear
+                            ForEach(grp) { rawPiece in
+                                if store.isPieceVisibleInPreview(rawPiece) {
+                                    let resolved = store.resolvedPieceForPreview(rawPiece)
+                                    InteractivePreviewPieceView(
+                                        pageId: pageId,
+                                        resolvedPiece: resolved,
+                                        rawPiece: rawPiece,
+                                        yOffset: -minY,
+                                        store: store
+                                    )
+                                }
+                            }
+                        }
+                        .frame(width: CGFloat(contentW), height: CGFloat(stripH))
+                    }
+                    .frame(width: canvasWidth, height: CGFloat(stripH))
+                    .position(x: canvasWidth / 2.0, y: CGFloat(minY + stripH / 2.0))
+                    .zIndex(stripZ)
+                }
+            }
+        }
+        .frame(width: canvasWidth, height: canvasHeight)
     }
 
     // =========================================================================

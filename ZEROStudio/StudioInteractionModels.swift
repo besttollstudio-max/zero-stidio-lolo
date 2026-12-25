@@ -111,10 +111,13 @@ struct StudioPage: Identifiable, Equatable, Codable {
     var kind: StudioPageKind = .screen
     var sheetHeight: Double = 360
     var contentHeight: Double = 0
+    var builtHeight: Double = 0
+    var topSafeAreaAccent: Bool = false
+    var bottomSafeAreaSurface: Bool = false
     var pieces: [CanvasPiece] = []
 
     enum CodingKeys: String, CodingKey {
-        case id, name, kind, sheetHeight, contentHeight, pieces
+        case id, name, kind, sheetHeight, contentHeight, builtHeight, topSafeAreaAccent, bottomSafeAreaSurface, pieces
     }
 
     init(
@@ -123,6 +126,9 @@ struct StudioPage: Identifiable, Equatable, Codable {
         kind: StudioPageKind = .screen,
         sheetHeight: Double = 360,
         contentHeight: Double = 0,
+        builtHeight: Double = 0,
+        topSafeAreaAccent: Bool = false,
+        bottomSafeAreaSurface: Bool = false,
         pieces: [CanvasPiece] = []
     ) {
         self.id = id
@@ -130,6 +136,9 @@ struct StudioPage: Identifiable, Equatable, Codable {
         self.kind = kind
         self.sheetHeight = sheetHeight
         self.contentHeight = contentHeight
+        self.builtHeight = builtHeight
+        self.topSafeAreaAccent = topSafeAreaAccent
+        self.bottomSafeAreaSurface = bottomSafeAreaSurface
         self.pieces = pieces
     }
 
@@ -140,6 +149,9 @@ struct StudioPage: Identifiable, Equatable, Codable {
         kind = try c.decodeIfPresent(StudioPageKind.self, forKey: .kind) ?? .screen
         sheetHeight = try c.decodeIfPresent(Double.self, forKey: .sheetHeight) ?? 360
         contentHeight = try c.decodeIfPresent(Double.self, forKey: .contentHeight) ?? 0
+        builtHeight = try c.decodeIfPresent(Double.self, forKey: .builtHeight) ?? 0
+        topSafeAreaAccent = try c.decodeIfPresent(Bool.self, forKey: .topSafeAreaAccent) ?? false
+        bottomSafeAreaSurface = try c.decodeIfPresent(Bool.self, forKey: .bottomSafeAreaSurface) ?? false
         pieces = try c.decodeIfPresent([CanvasPiece].self, forKey: .pieces) ?? []
     }
 }
