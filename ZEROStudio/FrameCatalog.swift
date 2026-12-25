@@ -282,7 +282,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case "service_pro":
             return [
                 .headerBar, .tabBarFlush, .heroCard, .mediumBanner,
-                .tallContainer, .searchBar, .shortcutTile, .bentoSquare,
+                .tallContainer, .searchBar, .kpiThirdTile, .shortcutTile, .bentoSquare,
                 .singleRow, .richRow, .segmentedBar, .inputField,
                 .stepperBox, .sliderThin, .switchToggle, .progressThin,
                 .receiptCard, .qrMiniBox, .sunkenPanel, .avatarStory,
@@ -296,7 +296,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
                 .singleRow, .richRow, .segmentedBar, .qrMiniBox,
                 .media16x9, .inputField, .pinCodeRow, .numPadGrid,
                 .receiptCard, .sunkenPanel, .progressThin, .switchToggle,
-                .avatarSmall, .avatarStory, .avatarLarge, .circleIcon,
+                .avatarSmall, .avatarStory, .avatarLarge, .iconBoxSmall, .circleIcon,
                 .primaryBtnWide, .outlineBtnWide, .miniBtnPrimary, .dividerLine,
                 .alertStrip, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
@@ -320,7 +320,8 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
                 .stepperBox, .avatarSmall, .avatarStory, .iconBoxLarge,
                 .circleIcon, .primaryBtnWide, .outlineBtnWide, .miniBtnPrimary,
                 .miniBtnSub, .progressThin, .dividerLine, .floatingDock,
-                .sheetCard
+                .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard,
+                .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
         case "lazada_blue":
             return [
@@ -1014,6 +1015,26 @@ final class CanvasStore: ObservableObject {
         previewNavDirection = .pop
         withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) {
             previewPageId = prev
+        }
+    }
+
+    func linkedRadioPiece(for piece: CanvasPiece, onPageId pageId: String) -> CanvasPiece? {
+        guard piece.pieceType == .frame,
+              !piece.isDisabled,
+              !piece.isInteractive,
+              !piece.isLiveControlFrame,
+              (piece.kind == .singleRow || piece.kind == .richRow || piece.kind == .voucherTicket || piece.kind == .bankCard),
+              let page = pages.first(where: { $0.id == pageId }) else {
+            return nil
+        }
+        let halfW = piece.width / 2.0 + 4.0
+        let halfH = piece.height / 2.0 + 4.0
+        return page.pieces.first { candidate in
+            candidate.id != piece.id
+                && !candidate.isDisabled
+                && !candidate.radioGroup.isEmpty
+                && abs(candidate.x - piece.x) <= halfW
+                && abs(candidate.y - piece.y) <= halfH
         }
     }
 

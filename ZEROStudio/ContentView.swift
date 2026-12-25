@@ -76,7 +76,9 @@ struct InteractivePreviewPieceView: View {
     var body: some View {
         let isSelfInteractiveControl = (rawPiece.pieceType == .frame && (rawPiece.kind == .numPadGrid || rawPiece.kind == .pinCodeRow)) && !rawPiece.isDisabled
         let isLiveControl = isSelfInteractiveControl || (rawPiece.isLiveControlFrame && rawPiece.tapAction == .none && !rawPiece.isDisabled)
-        let useButton = rawPiece.isInteractive && !isLiveControl
+        let delegatedRadio = (rawPiece.isInteractive || isLiveControl) ? nil : store.linkedRadioPiece(for: rawPiece, onPageId: pageId)
+        let useButton = (rawPiece.isInteractive && !isLiveControl) || (delegatedRadio != nil)
+        let blocksBackgroundTap = isLiveControl || (rawPiece.pieceType == .frame && (rawPiece.pinMode != .none || rawPiece.kind == .headerBar || rawPiece.kind == .tabBarFlush || rawPiece.kind == .dockCenterFAB || rawPiece.kind == .floatingDock))
 
         let pieceBody = CanvasPieceBodyView(
             piece: resolvedPiece,
@@ -122,12 +124,19 @@ struct InteractivePreviewPieceView: View {
 
         Group {
             if useButton {
-                Button(action: { store.handlePreviewTap(rawPiece, onPageId: pageId) }) {
+                Button(action: {
+                    if let radioTarget = delegatedRadio {
+                        store.handlePreviewTap(radioTarget, onPageId: pageId)
+                    } else {
+                        store.handlePreviewTap(rawPiece, onPageId: pageId)
+                    }
+                }) {
                     pieceBody.contentShape(Rectangle())
                 }
-                .buttonStyle(StudioTapScaleStyle(scale: 0.94))
+                .buttonStyle(StudioTapScaleStyle(scale: delegatedRadio != nil ? 0.97 : 0.94))
             } else {
                 pieceBody
+                    .allowsHitTesting(blocksBackgroundTap)
             }
         }
         .overlay(
@@ -193,7 +202,7 @@ struct ContentView: View {
             }
         }
         .environment(\.colorScheme, store.theme.isLight ? .light : .dark)
-        .preferredColorScheme((store.isPreviewMode && store.activePreviewPage.topSafeAreaAccent) ? .dark : (store.theme.isLight ? .light : .dark))
+        .preferredColorScheme(store.isPreviewMode ? (topBleedAppearance(for: store.activePreviewPage).forceDarkStatusBar ? .dark : .light) : (store.theme.isLight ? .light : .dark))
         .sheet(isPresented: $showVault) {
             VaultSheet(store: store)
         }
@@ -244,14 +253,41 @@ struct ContentView: View {
         }
     }
 
+    private func topBleedAppearance(for page: StudioPage) -> (color: Color, forceDarkStatusBar: Bool, useSunkenOverscroll: Bool) {
+        if page.topSafeAreaAccent {
+            return (store.theme.headerTopColor, true, false)
+        }
+        let hasCinemaLiveStage = page.pieces.contains { p in
+            p.pieceType == .frame && p.kind == .tallContainer && p.customRadius == 0 && p.customBorder == .none && p.customSurface == .sunken
+        }
+        if hasCinemaLiveStage {
+            return (Color(studioHex: "#151926"), true, false)
+        }
+        let hasTopFullSunken = page.pieces.contains { p in
+            p.pieceType == .frame && (p.kind == .mapCanvas || p.kind == .media16x9) && (p.y - p.height / 2.0) <= 4.0 && p.width >= 300
+        }
+        if hasTopFullSunken {
+            return (store.theme.sunken, !store.theme.isLight, true)
+        }
+        return (store.theme.bg, !store.theme.isLight, false)
+    }
+
     @ViewBuilder
     private func renderedScreenCanvas(page: StudioPage, geo: GeometryProxy, isInteractivePage: Bool) -> some View {
-        let topBleedColor = store.theme.headerTopColor
+        let topBleedInfo = topBleedAppearance(for: page)
+        let topBleedColor = topBleedInfo.color
         let allSorted = page.pieces.sorted { $0.zIndex < $1.zIndex }
         let normalPieces = allSorted.filter { $0.pinMode == .none }
         let pinnedPieces = allSorted.filter { $0.pinMode != .none }
-        let isScrollable = page.contentHeight > Double(geo.size.height) + 12
+        let dockCut: CGFloat = page.bottomSafeAreaSurface ? 53 : 0
+        let scrollViewportH = max(200, geo.size.height - dockCut)
+        let isScrollable = page.contentHeight > 0
+        let resolvedContentH = max(CGFloat(page.contentHeight), scrollViewportH + 2)
         let bottomShift = (page.builtHeight > 100) ? (Double(geo.size.height) - page.builtHeight) : 0.0
+        let pinnedHeaderBottom = pinnedPieces
+            .filter { $0.pinMode == .top && $0.pieceType == .frame && $0.kind == .headerBar }
+            .map { $0.y + $0.height / 2.0 }
+            .max() ?? (page.topSafeAreaAccent ? 54.0 : 0.0)
 
         ZStack(alignment: .topLeading) {
             store.theme.bg
@@ -269,7 +305,7 @@ struct ContentView: View {
                             .frame(height: 0)
                         }
 
-                        if page.topOverscrollAccent {
+                        if page.topOverscrollAccent || topBleedInfo.useSunkenOverscroll {
                             Rectangle()
                                 .fill(topBleedColor)
                                 .frame(width: geo.size.width, height: 520)
@@ -281,10 +317,10 @@ struct ContentView: View {
                             pieces: normalPieces,
                             pageId: page.id,
                             canvasWidth: geo.size.width,
-                            canvasHeight: CGFloat(page.contentHeight)
+                            canvasHeight: resolvedContentH
                         )
                     }
-                    .frame(width: geo.size.width, height: CGFloat(page.contentHeight))
+                    .frame(width: geo.size.width, height: resolvedContentH)
                 }
                 .coordinateSpace(name: "studio_preview_scroll")
                 .onPreferenceChange(StudioScrollOffsetKey.self) { val in
@@ -294,16 +330,13 @@ struct ContentView: View {
                         triggerPullRefresh()
                     }
                 }
-                .frame(
-                    width: geo.size.width,
-                    height: page.bottomSafeAreaSurface ? max(200, geo.size.height - 50) : geo.size.height
-                )
+                .frame(width: geo.size.width, height: scrollViewportH)
                 .clipped()
 
                 if isInteractivePage && (pullOffset > 14 || isRefreshing) {
                     let progress = min(1.0, Double(max(0, pullOffset - 14)) / 42.0)
                     let spinnerColor: Color = page.topOverscrollAccent ? .white : store.theme.accent
-                    let spinnerY: CGFloat = page.topSafeAreaAccent ? 66 : 22
+                    let spinnerY: CGFloat = page.topOverscrollAccent ? 60 : (pinnedHeaderBottom > 0 ? CGFloat(pinnedHeaderBottom) + 8 : 20)
                     HStack {
                         Spacer()
                         Group {
@@ -372,20 +405,18 @@ struct ContentView: View {
 
     private var fullScreenPreviewView: some View {
         let activePage = store.activePreviewPage
-        let topBleedColor = store.theme.headerTopColor
+        let topBleedInfo = topBleedAppearance(for: activePage)
 
         return ZStack {
             store.theme.bg.ignoresSafeArea()
 
-            if activePage.topSafeAreaAccent {
-                VStack(spacing: 0) {
-                    topBleedColor
-                        .frame(height: 110)
-                    Spacer(minLength: 0)
-                }
-                .ignoresSafeArea(edges: .top)
-                .allowsHitTesting(false)
+            VStack(spacing: 0) {
+                topBleedInfo.color
+                    .frame(height: 110)
+                Spacer(minLength: 0)
             }
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
 
             if activePage.bottomSafeAreaSurface || store.activePreviewSheet != nil {
                 VStack(spacing: 0) {

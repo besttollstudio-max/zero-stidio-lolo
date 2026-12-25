@@ -261,23 +261,43 @@ struct PurePieceView: View {
         Group {
             switch kind {
             // ===== 1. KHUNG LỚN (14) =====
-            case .heroCard, .tallContainer, .largeSquare:
+            case .heroCard, .largeSquare:
                 PureSurface(theme: theme, radius: radius, border: border, surface: surface, isAccent: accentOn) {
                     EmptyView()
                 }
 
+            case .tallContainer:
+                if radius <= 1 && border == .none && surface == .sunken && !accentOn {
+                    ZStack {
+                        LinearGradient(
+                            colors: [Color(studioHex: "#151926"), Color(studioHex: "#0C0F18"), Color(studioHex: "#07090F")],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        RadialGradient(
+                            colors: [theme.accent.opacity(0.18), .clear],
+                            center: .center,
+                            startRadius: 12,
+                            endRadius: max(width, height) * 0.55
+                        )
+                    }
+                } else {
+                    PureSurface(theme: theme, radius: radius, border: border, surface: surface, isAccent: accentOn) {
+                        EmptyView()
+                    }
+                }
+
             case .mediumBanner:
                 if accentOn {
-                    let topGrad = theme.headerTopColor
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
                         .fill(
                             LinearGradient(
-                                colors: [topGrad, theme.accent],
+                                colors: [theme.headerTopColor, theme.headerBottomColor],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
                         )
-                        .shadow(color: theme.accent.opacity(0.22), radius: 8, y: 3)
+                        .shadow(color: theme.headerBottomColor.opacity(0.24), radius: 8, y: 3)
                 } else {
                     PureSurface(theme: theme, radius: radius, border: border, surface: surface, isAccent: false) {
                         EmptyView()
@@ -326,11 +346,12 @@ struct PurePieceView: View {
             case .headerBar:
                 if accentOn {
                     let topGrad = theme.headerTopColor
+                    let botGrad = theme.headerBottomColor
                     if radius <= 2 {
                         Rectangle().fill(topGrad)
                     } else {
                         LinearGradient(
-                            colors: [topGrad, theme.accent],
+                            colors: [topGrad, botGrad],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -387,14 +408,19 @@ struct PurePieceView: View {
                     Circle()
                         .fill(
                             LinearGradient(
-                                colors: [fabTop, theme.accent],
+                                colors: [fabTop, theme.headerBottomColor],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
                         )
                         .frame(width: fabD, height: fabD)
-                        .overlay(Circle().stroke(isFlush ? theme.card : theme.bg, lineWidth: 3.2))
-                        .shadow(color: theme.accent.opacity(0.38), radius: 8, y: 2)
+                        .overlay(
+                            Circle().stroke(
+                                theme.id == "bank_vip" ? theme.accent.opacity(0.75) : (isFlush ? theme.card : theme.bg),
+                                lineWidth: theme.id == "bank_vip" ? 2.2 : 3.2
+                            )
+                        )
+                        .shadow(color: theme.headerBottomColor.opacity(0.38), radius: 8, y: 2)
                         .offset(y: isFlush ? -(height - barH + 5) : -(height - barH) * 0.65)
                 }
 

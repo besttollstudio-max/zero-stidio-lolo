@@ -150,7 +150,7 @@ extension AppTemplateBuilder {
         addBeTopBar(pRoute, title: "Bạn muốn đi đâu?", rightIcon: "map.fill", rightPage: "be_map")
         pRoute.frame(.routeTrackCard, x: midX, y: 128, w: fullW, h: 112, radius: 16)
         pRoute.badge("Vị trí hiện tại · Hoàn Kiếm", x: pad + 138, y: 100, w: 196, h: 20, style: .plainText, tone: .neutral)
-        pRoute.frame(.inputField, x: pad + 168, y: 154, w: fullW - 96, h: 36, radius: 10, placeholder: "Nhập điểm đến của bạn...")
+        let beRouteInId = pRoute.frame(.inputField, id: "be_route_input", x: pad + 168, y: 154, w: fullW - 96, h: 36, radius: 10, placeholder: "Nhập điểm đến của bạn...")
         pRoute.icon("arrow.up.arrow.down", x: cw - pad - 22, y: 128, size: 18, tone: .muted, tap: .showToast, toast: "Đã đảo điểm đón / đến")
 
         let savedChips = ["Nhà riêng", "Công ty", "Sân bay Nội Bài", "Vincom", "Aeon Mall"]
@@ -158,14 +158,29 @@ extension AppTemplateBuilder {
             let sx = pad + 56.0 + Double(i) * 116.0
             pRoute.badge(sc, x: sx, y: 214, w: 106, h: 28, style: i == 0 ? .softPill : .outlinePill, tone: .accent, tap: .navigatePage, targetPage: "be_map", hScroll: "be_saved_chips")
         }
+        pRoute.badge("Ngoài vùng", x: pad + 56.0 + 5.0 * 116.0, y: 214, w: 106, h: 28, style: .outlinePill, tone: .red, tap: .triggerShakeError, targetPiece: beRouteInId, toast: "Điểm đến nằm ngoài vùng hoạt động Be!", hScroll: "be_saved_chips")
+
+        let beRecents = [
+            ("Lotte Center Hà Nội", "54 Liễu Giai, Ba Đình"),
+            ("Vincom Bà Triệu", "191 Bà Triệu, Hai Bà Trưng"),
+            ("Hồ Hoàn Kiếm", "Đinh Tiên Hoàng, Hoàn Kiếm")
+        ]
+        for (i, r) in beRecents.enumerated() {
+            let ry = 278.0 + Double(i) * 68.0
+            pRoute.frame(.singleRow, x: midX, y: ry, w: fullW, h: 58, radius: 14, tap: .navigatePage, targetPage: "be_map")
+            pRoute.icon("mappin.and.ellipse", x: pad + 24, y: ry, size: 19, tone: .accent)
+            pRoute.badge(r.0, x: pad + 132, y: ry - 10, w: 180, h: 20, style: .plainText, tone: .neutral)
+            pRoute.badge(r.1, x: pad + 132, y: ry + 12, w: 180, h: 16, style: .plainText, tone: .muted)
+            pRoute.icon("chevron.right", x: cw - pad - 16, y: ry, size: 14, tone: .muted)
+        }
         pRoute.badge("Chọn trên bản đồ", x: midX, y: ch - 42, w: fullW, h: 46, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "be_map", pin: .bottom)
 
         let pMap = PageCraft(id: "be_map", name: "Đặt Xe Be", builtHeight: ch, topBleed: false, bottomBleed: true)
-        let mapH = max(340.0, ch - 340.0)
-        pMap.frame(.mapCanvas, x: midX, y: mapH / 2.0, w: cw, h: mapH, radius: 0, border: .none)
+        let mapH = max(620.0, ch + 180.0)
+        pMap.frame(.mapCanvas, x: midX, y: mapH / 2.0 - 40.0, w: cw, h: mapH, radius: 0, border: .none)
         pMap.frame(.circleIcon, x: pad + 20, y: 34, w: 38, h: 38, border: .none, surface: .shadow, tap: .goBack, pin: .top)
         pMap.icon("chevron.left", x: pad + 20, y: 34, size: 17, tone: .neutral, tap: .goBack, pin: .top)
-        pMap.badge("An toàn Be", x: cw - pad - 54, y: 34, w: 98, h: 28, style: .iconPill, tone: .cyan, symbol: "shield.fill", pin: .top)
+        pMap.badge("An toàn Be", x: cw - pad - 54, y: 34, w: 98, h: 28, style: .iconPill, tone: .cyan, symbol: "shield.fill", tap: .showToast, toast: "Trung tâm An toàn Be 24/7", pin: .top)
         pMap.frame(.circleIcon, x: cw - pad - 20, y: ch - 404, w: 38, h: 38, border: .none, surface: .shadow, tap: .showToast, toast: "Về vị trí hiện tại", pin: .bottom)
         pMap.icon("scope", x: cw - pad - 20, y: ch - 404, size: 19, tone: .accent, pin: .bottom)
 

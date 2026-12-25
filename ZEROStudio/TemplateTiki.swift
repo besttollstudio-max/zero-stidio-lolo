@@ -296,7 +296,7 @@ extension AppTemplateBuilder {
         pDet.frame(.singleRow, x: midX, y: 640, w: fullW, h: 78, radius: 14)
         pDet.badge("Khách hàng đánh giá (4.1k)", x: pad + 102, y: 622, w: 182, h: 19, style: .plainText, tone: .neutral)
         pDet.badge("5.0", x: pad + 64, y: 654, w: 104, h: 22, style: .starRating, tone: .amber)
-        pDet.badge("Giao 2 tiếng có ngay, sách đẹp!", x: cw - pad - 96, y: 654, w: 172, h: 17, style: .plainText, tone: .muted)
+        pDet.badge("Giao 2H có ngay, sách rất đẹp!", x: cw - pad - 98, y: 654, w: 186, h: 17, style: .plainText, tone: .muted)
 
         pDet.frame(.tabBarFlush, x: midX, y: ch - 30, w: cw, h: 60, radius: 0, border: .none, pin: .bottom)
         pDet.icon("bubble.right.fill", x: pad + 24, y: ch - 30, size: 22, tone: .accent, tap: .navigatePage, targetPage: "tk_chat", pin: .bottom)
@@ -533,7 +533,7 @@ extension AppTemplateBuilder {
         shAddr.badge("Q. Hoàn Kiếm, Hà Nội · Giao 2H", x: pad + 146, y: 96, w: 206, h: 19, style: .plainText, tone: .neutral)
         shAddr.icon("checkmark.circle.fill", x: cw - pad - 20, y: 96, size: 20, tone: .green, altSymbol: "circle", altTone: .muted, radio: "tk_addr_pick", isDefault: true)
 
-        shAddr.frame(.singleRow, x: midX, y: 160, w: fullW, h: 52, radius: 12, tap: .goBack, toast: "Đã chọn Cẩm Giàng, Hải Dương")
+        shAddr.frame(.singleRow, id: "tk_addr_far", x: midX, y: 160, w: fullW, h: 52, radius: 12, tap: .triggerShakeError, targetPiece: "tk_addr_far", toast: "Khu vực này chưa hỗ trợ giao nhanh TikiNOW 2H!")
         shAddr.icon("mappin.and.ellipse", x: pad + 24, y: 160, size: 19, tone: .muted)
         shAddr.badge("Cẩm Giàng, Hải Dương", x: pad + 124, y: 160, w: 162, h: 19, style: .plainText, tone: .neutral)
         shAddr.icon("circle", x: cw - pad - 20, y: 160, size: 20, tone: .muted, altSymbol: "checkmark.circle.fill", altTone: .green, radio: "tk_addr_pick", isDefault: false)

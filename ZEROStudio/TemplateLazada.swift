@@ -217,7 +217,8 @@ extension AppTemplateBuilder {
         // 3. LAZLIVE MUA SẮM TRỰC TIẾP
         // =====================================================================
         let pLive = PageCraft(id: "lz_live", name: "LazLive", builtHeight: ch, topBleed: false, bottomBleed: true)
-        pLive.frame(.tallContainer, x: midX, y: (ch - dockH) / 2.0, w: cw, h: ch - dockH, radius: 0, border: .none, surface: .sunken)
+        let liveStageH = max(720.0, ch + 180.0)
+        pLive.frame(.tallContainer, x: midX, y: liveStageH / 2.0 - 40.0, w: cw, h: liveStageH, radius: 0, border: .none, surface: .sunken)
 
         pLive.frame(.singleRow, x: pad + 92, y: 34, w: 174, h: 38, radius: 19, pin: .top)
         pLive.badge("Sony Official", x: pad + 68, y: 34, w: 94, h: 18, style: .plainText, tone: .neutral, pin: .top)
@@ -231,7 +232,7 @@ extension AppTemplateBuilder {
         pLive.badge("1.290.000đ", x: pad + 112, y: dockY - 156, w: 92, h: 19, style: .plainText, tone: .second, pin: .bottom)
         pLive.badge("Mua ngay", x: cw - pad - 48, y: dockY - 176, w: 78, h: 30, style: .solidPill, tone: .second, tap: .openSheet, targetPage: "lz_sh_variant", pin: .bottom)
 
-        pLive.badge("@minh: Áp Voucher Max giảm thêm 100K!", x: pad + 128, y: dockY - 116, w: 242, h: 24, style: .softPill, tone: .neutral, pin: .bottom)
+        pLive.badge("@minh: Áp Voucher Max giảm thêm 100K!", x: pad + 132, y: dockY - 116, w: 256, h: 26, style: .softPill, tone: .onColor, pin: .bottom)
         pLive.frame(.inputField, x: pad + (fullW - 102) / 2, y: dockY - 64, w: fullW - 102, h: 40, radius: 20, pin: .bottom, placeholder: "Trò chuyện cùng LazLive...")
         pLive.frame(.circleIcon, x: cw - pad - 68, y: dockY - 64, w: 40, h: 40, accent: true, border: .none, tap: .openSheet, targetPage: "lz_sh_variant", pin: .bottom)
         pLive.icon("bag.fill", x: cw - pad - 68, y: dockY - 64, size: 19, tone: .onColor, tap: .openSheet, targetPage: "lz_sh_variant", pin: .bottom)

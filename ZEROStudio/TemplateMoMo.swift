@@ -76,8 +76,8 @@ extension AppTemplateBuilder {
         pHome.icon("bell.badge.fill", x: cw - pad - 16, y: 27, size: 20, tone: .onColor, tap: .navigatePage, targetPage: "mm_noti", pin: .top)
         pHome.badge("3", x: cw - pad - 8, y: 17, w: 17, h: 17, style: .counterDot, tone: .red, pin: .top)
 
-        // (B) VÙNG CUỘN DỌC: Khối Hồng Mở Rộng (Nối Sát Từ y=48 Để 0px Kẽ Hở Với Header!)
-        pHome.frame(.headerBar, x: midX, y: 97, w: cw, h: 98, accent: true, radius: 22, border: .none)
+        // (B) VÙNG CUỘN DỌC: Khối Hồng Mở Rộng + 4 Hộp Trắng Đặc Trưng MoMo!
+        pHome.frame(.headerBar, x: midX, y: 101, w: cw, h: 106, accent: true, radius: 24, border: .none)
         let qStep = fullW / 4.0
         let quickTop: [(String, String, String)] = [
             ("arrow.down.circle.fill", "Nạp/Rút", "mm_topup"),
@@ -88,8 +88,10 @@ extension AppTemplateBuilder {
         for (i, q) in quickTop.enumerated() {
             let qx = pad + qStep * (Double(i) + 0.5)
             let isSheet = q.2.hasPrefix("mm_sh")
-            pHome.icon(q.0, x: qx, y: 78, size: 24, tone: .onColor, tap: isSheet ? .openSheet : .navigatePage, targetPage: q.2)
-            pHome.badge(q.1, x: qx, y: 103, w: qStep - 4, h: 16, style: .plainText, tone: .onColor, tap: isSheet ? .openSheet : .navigatePage, targetPage: q.2)
+            let qTap: StudioTapActionType = isSheet ? .openSheet : .navigatePage
+            pHome.frame(.iconBoxSmall, x: qx, y: 76, w: 40, h: 40, radius: 12, border: .none, surface: .flat, tap: qTap, targetPage: q.2)
+            pHome.icon(q.0, x: qx, y: 76, size: 21, tone: .accent)
+            pHome.badge(q.1, x: qx, y: 108, w: qStep - 4, h: 16, style: .plainText, tone: .onColor, tap: qTap, targetPage: q.2)
         }
 
         // Thẻ Số Dư Ví Nổi Lên Mép Cong Hồng
@@ -276,31 +278,32 @@ extension AppTemplateBuilder {
         addMoMoDock(pTop, active: 0)
 
         // =====================================================================
-        // 4. QUÉT MÃ QR (KHÓA CỨNG TOÀN MÀN · ĐÈN FLASH + TIA QUÉT ĐỘNG!)
+        // 4. QUÉT MÃ QR MOMO (CAMERA TỐI TRÀN VIỀN 100% NHƯ APP THẬT!)
         // =====================================================================
-        let pScan = PageCraft(id: "mm_scan_qr", name: "Quét Mã QR", builtHeight: ch, topBleed: true, bottomBleed: true)
-        pScan.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
-        pScan.icon("chevron.left", x: pad + 10, y: 27, size: 19, tone: .onColor, tap: .goBack, pin: .top)
-        pScan.badge("Quét mã QR", x: midX, y: 27, w: 120, h: 24, style: .plainText, tone: .onColor, pin: .top)
-        pScan.icon("flashlight.off.fill", x: cw - pad - 16, y: 27, size: 20, tone: .onColor, tap: .toggleState, altSymbol: "flashlight.on.fill", altTone: .amber, toast: "Đã bật/tắt Đèn Flash", pin: .top)
+        let pScan = PageCraft(id: "mm_scan_qr", name: "Quét Mã QR", builtHeight: ch, topBleed: false, bottomBleed: true)
+        let mmCamH = max(720.0, ch + 180.0)
+        pScan.frame(.tallContainer, x: midX, y: mmCamH / 2.0 - 40.0, w: cw, h: mmCamH, radius: 0, border: .none, surface: .sunken)
 
-        pScan.frame(.media16x9, x: midX, y: 214, w: fullW, h: 272, radius: 22)
-        pScan.frame(.qrMiniBox, x: midX, y: 198, w: 154, h: 154)
-        pScan.frame(.progressThin, x: midX, y: 198, w: 150, h: 8, motion: .progressRun)
-        pScan.badge("Đưa mã VietQR / MoMo vào khung", x: midX, y: 314, w: 230, h: 24, style: .softPill, tone: .accent)
+        pScan.icon("chevron.left", x: pad + 12, y: 28, size: 20, tone: .onColor, tap: .goBack, pin: .top)
+        pScan.badge("Quét mã QR", x: midX, y: 28, w: 132, h: 24, style: .plainText, tone: .onColor, pin: .top)
+        pScan.icon("flashlight.off.fill", x: cw - pad - 16, y: 28, size: 20, tone: .onColor, tap: .toggleState, altSymbol: "flashlight.on.fill", altTone: .amber, toast: "Đã bật/tắt đèn Flash", pin: .top)
+
+        pScan.frame(.qrMiniBox, x: midX, y: 196, w: 184, h: 184, radius: 22)
+        pScan.frame(.progressThin, x: midX, y: 196, w: 176, h: 6, motion: .progressRun)
+        pScan.badge("Đưa mã VietQR / MoMo vào khung", x: midX, y: 318, w: 236, h: 26, style: .softPill, tone: .onColor)
 
         let s3 = fullW / 3.0
-        pScan.frame(.circleIcon, x: pad + s3 * 0.5, y: 392, w: 48, h: 48, border: .none, surface: .flat, tap: .showToast, toast: "Chọn ảnh QR từ Thư viện")
-        pScan.icon("photo.fill", x: pad + s3 * 0.5, y: 392, size: 20, tone: .accent, tap: .showToast, toast: "Chọn ảnh QR từ Thư viện")
-        pScan.badge("Ảnh QR", x: pad + s3 * 0.5, y: 428, w: 72, h: 16, style: .plainText, tone: .neutral)
+        pScan.frame(.circleIcon, x: pad + s3 * 0.5, y: 396, w: 48, h: 48, border: .none, surface: .flat, tap: .showToast, toast: "Chọn ảnh QR từ Thư viện")
+        pScan.icon("photo.fill", x: pad + s3 * 0.5, y: 396, size: 20, tone: .accent)
+        pScan.badge("Ảnh QR", x: pad + s3 * 0.5, y: 432, w: 72, h: 16, style: .plainText, tone: .onColor)
 
-        pScan.frame(.circleIcon, x: midX, y: 392, w: 48, h: 48, accent: true, border: .none, tap: .navigatePage, targetPage: "mm_receive_qr")
-        pScan.icon("qrcode", x: midX, y: 392, size: 22, tone: .onColor, tap: .navigatePage, targetPage: "mm_receive_qr")
-        pScan.badge("Mã của tôi", x: midX, y: 428, w: 84, h: 16, style: .plainText, tone: .accent)
+        pScan.frame(.circleIcon, x: midX, y: 396, w: 48, h: 48, accent: true, border: .none, tap: .navigatePage, targetPage: "mm_receive_qr")
+        pScan.icon("qrcode", x: midX, y: 396, size: 22, tone: .onColor)
+        pScan.badge("Mã của tôi", x: midX, y: 432, w: 84, h: 16, style: .plainText, tone: .onColor)
 
-        pScan.frame(.circleIcon, x: cw - pad - s3 * 0.5, y: 392, w: 48, h: 48, border: .none, surface: .flat, tap: .openSheet, targetPage: "mm_sh_source")
-        pScan.icon("creditcard.fill", x: cw - pad - s3 * 0.5, y: 392, size: 20, tone: .green, tap: .openSheet, targetPage: "mm_sh_source")
-        pScan.badge("Nguồn tiền", x: cw - pad - s3 * 0.5, y: 428, w: 84, h: 16, style: .plainText, tone: .neutral)
+        pScan.frame(.circleIcon, x: cw - pad - s3 * 0.5, y: 396, w: 48, h: 48, border: .none, surface: .flat, tap: .openSheet, targetPage: "mm_sh_source")
+        pScan.icon("creditcard.fill", x: cw - pad - s3 * 0.5, y: 396, size: 20, tone: .green)
+        pScan.badge("Nguồn tiền", x: cw - pad - s3 * 0.5, y: 432, w: 84, h: 16, style: .plainText, tone: .onColor)
 
         pScan.badge("Mô phỏng Quét QR Thanh Toán", x: midX, y: dockY - 62, w: fullW, h: 46, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "mm_sh_confirm", pin: .bottom)
         addMoMoDock(pScan, active: 2)
@@ -435,6 +438,7 @@ extension AppTemplateBuilder {
         pPost.frame(.singleRow, x: midX, y: 278, w: fullW, h: 54, radius: 14)
         pPost.badge("Dư nợ kỳ này: 1.250.000đ", x: pad + 106, y: 278, w: 186, h: 22, style: .plainText, tone: .neutral)
         pPost.badge("Thanh toán", x: cw - pad - 54, y: 278, w: 88, h: 30, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "mm_sh_confirm")
+        pPost.badge("Nâng hạn mức 20TR", x: midX, y: 422, w: fullW, h: 42, style: .outlinePill, tone: .red, tap: .showErrorAlert, altText: "Chưa đủ điều kiện nâng hạn mức", toast: "Tài khoản cần thêm giao dịch định kỳ và xác thực khuôn mặt để mở gói 20.000.000đ.", syncText: "Xác thực ngay")
 
         pPost.frame(.richRow, x: midX, y: 356, w: fullW, h: 68, radius: 14, tap: .navigatePage, targetPage: "mm_receipt")
         pPost.icon("wallet.pass.fill", x: pad + 28, y: 356, size: 20, tone: .purple)

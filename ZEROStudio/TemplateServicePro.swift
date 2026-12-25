@@ -50,15 +50,15 @@ extension AppTemplateBuilder {
         }
 
         // =====================================================================
-        // 1. TRANG CHỦ DỊCH VỤ PRO (CUỘN DỌC 1060pt · 2 DẢI VUỐT NGANG!)
+        // 1. TRANG CHỦ DỊCH VỤ PRO (DASHBOARD SMM · KPI 3 CỘT · TÌM NHANH · ĐƠN LIVE!)
         // =====================================================================
         let pHome = PageCraft(
             id: "sv_home", name: "Dịch Vụ Pro",
-            contentHeight: 1064, builtHeight: ch,
+            contentHeight: 1120, builtHeight: ch,
             topBleed: true, topOverscroll: true, bottomBleed: true
         )
 
-        // (A) Header Xanh Ghim Cứng Trên Cùng
+        // (A) Header Xanh Điện Tử Ghim Cứng
         pHome.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
         pHome.icon("circle.fill", x: pad + 12, y: 27, size: 9, tone: .green, motion: .pulse, pin: .top)
         pHome.badge("Dịch Vụ Pro", x: pad + 72, y: 27, w: 106, h: 22, style: .plainText, tone: .onColor, pin: .top)
@@ -67,32 +67,38 @@ extension AppTemplateBuilder {
         pHome.icon("bell.badge.fill", x: cw - pad - 16, y: 27, size: 20, tone: .onColor, tap: .navigatePage, targetPage: "sv_noti", pin: .top)
         pHome.badge("2", x: cw - pad - 8, y: 17, w: 17, h: 17, style: .counterDot, tone: .red, pin: .top)
 
-        // (B) Vùng Xanh Mở Rộng Cuộn Liền Khối (0px Kẽ Hở!)
-        pHome.frame(.headerBar, x: midX, y: 97, w: cw, h: 98, accent: true, radius: 22, border: .none)
-        let statStep = fullW / 3.0
-        let quickStats: [(String, String, String)] = [
-            ("Đang chạy: 4", "bolt.fill", "sv_history"),
-            ("Hoàn thành: 128", "checkmark.seal.fill", "sv_history"),
-            ("Log trực tiếp", "terminal.fill", "sv_logs")
+        // (B) Nền Xanh Nối + Thẻ Số Dư CTV VIP Gọn Sắc Nét
+        pHome.frame(.headerBar, x: midX, y: 84, w: cw, h: 72, accent: true, radius: 22, border: .none)
+
+        pHome.frame(.heroCard, x: midX, y: 120, w: fullW, h: 104, radius: 16, border: .thin, surface: .shadow)
+        pHome.badge("Số dư khả dụng", x: pad + 62, y: 88, w: 112, h: 18, style: .plainText, tone: .muted)
+        pHome.badge("CTV VIP", x: cw - pad - 48, y: 88, w: 72, h: 22, style: .solidPill, tone: .amber, tap: .navigatePage, targetPage: "sv_pricing")
+        let svBalId = pHome.badge("4.850.000đ", id: "sv_home_bal", x: pad + 76, y: 118, w: 132, h: 28, style: .plainText, tone: .cyan, tap: .toggleState, altText: "••••••••••", altTone: .muted)
+        pHome.icon("eye.fill", x: pad + 154, y: 118, size: 19, tone: .muted, tap: .toggleState, targetPiece: svBalId, altSymbol: "eye.slash.fill", altTone: .muted)
+        pHome.badge("+ Nạp VietQR", x: cw - pad - 60, y: 118, w: 96, h: 28, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sv_topup")
+        pHome.badge("Auto 10s · +10% nạp", x: pad + 88, y: 152, w: 150, h: 22, style: .dotPill, tone: .green, tap: .navigatePage, targetPage: "sv_topup", motion: .pulse)
+        pHome.badge("Tạo đơn nhanh", x: cw - pad - 68, y: 152, w: 112, h: 22, style: .softPill, tone: .cyan, tap: .navigatePage, targetPage: "sv_order")
+
+        // (C) 3 Ô Chỉ Số KPI Rời Đặc Trưng Dashboard SMM
+        let kpiGap = 8.0
+        let kpiW = (fullW - kpiGap * 2) / 3.0
+        let kpiItems: [(String, String, StudioSemanticTone, String)] = [
+            ("4", "Đang chạy", .cyan, "sv_history"),
+            ("128", "Hoàn thành", .green, "sv_history"),
+            ("24.5M", "Tổng nạp", .amber, "sv_topup")
         ]
-        for (i, st) in quickStats.enumerated() {
-            let sx = pad + statStep * (Double(i) + 0.5)
-            pHome.icon(st.1, x: sx, y: 76, size: 18, tone: .onColor, tap: .navigatePage, targetPage: st.2)
-            pHome.badge(st.0, x: sx, y: 99, w: statStep - 4, h: 16, style: .plainText, tone: .onColor, tap: .navigatePage, targetPage: st.2)
+        for (i, k) in kpiItems.enumerated() {
+            let kx = pad + Double(i) * (kpiW + kpiGap) + kpiW / 2.0
+            pHome.frame(.kpiThirdTile, x: kx, y: 218, w: kpiW, h: 66, radius: 14, tap: .navigatePage, targetPage: k.3)
+            pHome.badge(k.0, x: kx, y: 206, w: kpiW - 10, h: 24, style: .plainText, tone: k.2)
+            pHome.badge(k.1, x: kx, y: 230, w: kpiW - 10, h: 16, style: .plainText, tone: .muted)
         }
 
-        // Thẻ Số Dư & Hạng CTV VIP (Bấm Mắt Ẩn/Hiện Đồng Bộ!)
-        pHome.frame(.heroCard, x: midX, y: 178, w: fullW, h: 106, radius: 16, border: .thin, surface: .shadow)
-        pHome.badge("Số dư tài khoản", x: pad + 62, y: 146, w: 112, h: 18, style: .plainText, tone: .muted)
-        pHome.badge("CTV VIP", x: cw - pad - 48, y: 146, w: 72, h: 22, style: .solidPill, tone: .amber, tap: .navigatePage, targetPage: "sv_pricing")
-        let svBalId = pHome.badge("4.850.000đ", id: "sv_home_bal", x: pad + 76, y: 176, w: 132, h: 28, style: .plainText, tone: .cyan, tap: .toggleState, altText: "••••••••••", altTone: .muted)
-        pHome.icon("eye.fill", x: pad + 154, y: 176, size: 19, tone: .muted, tap: .toggleState, targetPiece: svBalId, altSymbol: "eye.slash.fill", altTone: .muted)
-        pHome.badge("+ Nạp tiền", x: cw - pad - 56, y: 176, w: 88, h: 28, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sv_topup")
-        pHome.badge("Auto VietQR 10s", x: pad + 78, y: 212, w: 128, h: 22, style: .dotPill, tone: .green, tap: .navigatePage, targetPage: "sv_topup", motion: .pulse)
-        pHome.badge("Tạo đơn nhanh", x: cw - pad - 68, y: 212, w: 112, h: 22, style: .softPill, tone: .cyan, tap: .navigatePage, targetPage: "sv_order")
+        // (D) Thanh Tìm Nhanh Dịch Vụ
+        pHome.frame(.searchBar, x: midX, y: 278, w: fullW, h: 38, tap: .navigatePage, targetPage: "sv_order", placeholder: "Tìm buff like, follow, mắt live, view...")
 
-        // Lưới 4×2 Nền Tảng MXH (Phẳng Trong 1 Khung Sạch, Icon Tròn)
-        pHome.frame(.tallContainer, x: midX, y: 332, w: fullW, h: 176, radius: 16, border: .thin, surface: .flat)
+        // (E) Lưới 4×2 Nền Tảng MXH
+        pHome.frame(.tallContainer, x: midX, y: 396, w: fullW, h: 174, radius: 16, border: .thin, surface: .flat)
         let svcW = (fullW - 12) / 4.0
         let platRows: [[(String, String, StudioSemanticTone, String)]] = [
             [
@@ -109,39 +115,34 @@ extension AppTemplateBuilder {
             ]
         ]
         for r in 0..<2 {
-            let ry = 288.0 + Double(r) * 78.0
+            let ry = 352.0 + Double(r) * 78.0
             for c in 0..<4 {
                 let it = platRows[r][c]
                 let tx = pad + 6 + svcW * (Double(c) + 0.5)
                 pHome.frame(.circleIcon, x: tx, y: ry - 8, w: 42, h: 42, border: .none, surface: .sunken, tap: .navigatePage, targetPage: it.3)
-                pHome.icon(it.0, x: tx, y: ry - 8, size: 20, tone: it.2, tap: .navigatePage, targetPage: it.3)
-                pHome.badge(it.1, x: tx, y: ry + 22, w: svcW - 2, h: 16, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: it.3)
+                pHome.icon(it.0, x: tx, y: ry - 8, size: 20, tone: it.2)
+                pHome.badge(it.1, x: tx, y: ry + 22, w: svcW - 2, h: 16, style: .plainText, tone: .neutral)
             }
         }
 
-        // (C) DẢI BANNER KHUYẾN MÃI VUỐT NGANG (hScroll: "sv_home_banners")
-        pHome.badge("Ưu đãi hệ thống", x: pad + 64, y: 446, w: 128, h: 20, style: .plainText, tone: .neutral)
-        let banW = 286.0
-        let banY = 516.0
-        let svBanners: [(String, String, String, StudioSemanticTone, String)] = [
-            ("Thưởng Nạp VietQR +10%", "Tự động cộng tiền sau 10 giây", "AUTO", .accent, "sv_topup"),
-            ("Server VIP Tốc Độ Cao", "Bảo hành 30 ngày · Không tụt", "VIP", .amber, "sv_pricing"),
-            ("Chiết Khấu Đại Lý 25%", "Hỗ trợ API & Webhook riêng", "PRO", .cyan, "sv_account")
-        ]
-        for (i, b) in svBanners.enumerated() {
-            let bx = pad + banW / 2.0 + Double(i) * (banW + 12.0)
-            pHome.frame(.mediumBanner, x: bx, y: banY, w: banW, h: 106, accent: i == 0, radius: 16, border: i == 0 ? .none : .thin, tap: .navigatePage, targetPage: b.4, hScroll: "sv_home_banners")
-            pHome.badge(b.2, x: bx - banW / 2.0 + 44, y: banY - 26, w: 62, h: 22, style: .solidPill, tone: i == 0 ? .onColor : b.3, hScroll: "sv_home_banners")
-            pHome.badge(b.0, x: bx, y: banY + 4, w: banW - 24, h: 22, style: .plainText, tone: i == 0 ? .onColor : .neutral, tap: .navigatePage, targetPage: b.4, hScroll: "sv_home_banners")
-            pHome.badge(b.1, x: bx, y: banY + 28, w: banW - 24, h: 18, style: .plainText, tone: i == 0 ? .onColor : .muted, hScroll: "sv_home_banners")
-        }
+        // (F) ĐƠN HÀNG ĐANG CHẠY TRỰC TIẾP (Đẩy Lên Ngay Giữa Màn Hình Chuẩn App SMM!)
+        pHome.badge("Đơn đang chạy", x: pad + 56, y: 510, w: 112, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Tất cả", x: cw - pad - 28, y: 510, w: 54, h: 18, style: .plainText, tone: .cyan, tap: .navigatePage, targetPage: "sv_history")
 
-        // (D) DẢI DỊCH VỤ HOT VUỐT NGANG (hScroll: "sv_home_hot")
-        pHome.badge("Gói chạy nhiều nhất", x: pad + 92, y: 596, w: 182, h: 20, style: .plainText, tone: .neutral)
-        pHome.badge("Bảng giá", x: cw - pad - 38, y: 596, w: 72, h: 18, style: .plainText, tone: .cyan, tap: .navigatePage, targetPage: "sv_pricing")
+        pHome.frame(.heroCard, x: midX, y: 590, w: fullW, h: 122, radius: 16, tap: .openSheet, targetPage: "sv_sh_detail")
+        pHome.icon("arrow.triangle.2.circlepath", x: pad + 24, y: 550, size: 17, tone: .cyan, motion: .spin)
+        pHome.badge("#ORD-9824 · Follow TikTok", x: pad + 132, y: 550, w: 182, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("68%", x: cw - pad - 30, y: 550, w: 42, h: 20, style: .plainText, tone: .cyan)
+        pHome.frame(.progressThin, x: midX, y: 584, w: fullW - 28, h: 12, motion: .progressRun)
+        pHome.badge("680 / 1.000 · Delay 5s", x: pad + 88, y: 620, w: 156, h: 18, style: .plainText, tone: .muted)
+        pHome.badge("Xem Log", x: cw - pad - 48, y: 620, w: 76, h: 26, style: .softPill, tone: .cyan, tap: .navigatePage, targetPage: "sv_logs")
+
+        // (G) DẢI GÓI CHẠY NHIỀU NHẤT VUỐT NGANG
+        pHome.badge("Gói chạy nhiều nhất", x: pad + 82, y: 682, w: 162, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Bảng giá", x: cw - pad - 38, y: 682, w: 72, h: 18, style: .plainText, tone: .cyan, tap: .navigatePage, targetPage: "sv_pricing")
 
         let hotW = 166.0
-        let hotY = 664.0
+        let hotY = 750.0
         let hotSvcs: [(String, String, String, StudioSemanticTone)] = [
             ("Buff Like FB", "15đ / lượt", "Nhanh", .accent),
             ("View TikTok", "8đ / lượt", "Auto", .cyan),
@@ -152,27 +153,33 @@ extension AppTemplateBuilder {
             let hx = pad + hotW / 2.0 + Double(i) * (hotW + 10.0)
             pHome.frame(.bentoSquare, x: hx, y: hotY, w: hotW, h: 98, radius: 14, tap: .navigatePage, targetPage: "sv_order", hScroll: "sv_home_hot")
             pHome.badge(h.2, x: hx - hotW / 2.0 + 42, y: hotY - 26, w: 68, h: 20, style: .softPill, tone: h.3, hScroll: "sv_home_hot")
-            pHome.badge(h.0, x: hx, y: hotY + 4, w: hotW - 14, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "sv_order", hScroll: "sv_home_hot")
+            pHome.badge(h.0, x: hx, y: hotY + 4, w: hotW - 14, h: 20, style: .plainText, tone: .neutral, hScroll: "sv_home_hot")
             pHome.badge(h.1, x: hx, y: hotY + 28, w: hotW - 14, h: 18, style: .plainText, tone: .cyan, hScroll: "sv_home_hot")
         }
 
-        // (E) ĐƠN HÀNG ĐANG CHẠY TRỰC TIẾP
-        pHome.badge("Đơn đang chạy", x: pad + 56, y: 742, w: 112, h: 20, style: .plainText, tone: .neutral)
-        pHome.badge("Tất cả", x: cw - pad - 28, y: 742, w: 54, h: 18, style: .plainText, tone: .cyan, tap: .navigatePage, targetPage: "sv_history")
+        // (H) DẢI BANNER ƯU ĐÃI HỆ THỐNG VUỐT NGANG
+        pHome.badge("Ưu đãi hệ thống", x: pad + 64, y: 828, w: 128, h: 20, style: .plainText, tone: .neutral)
+        let banW = 286.0
+        let banY = 898.0
+        let svBanners: [(String, String, String, StudioSemanticTone, String)] = [
+            ("Thưởng Nạp VietQR +10%", "Tự động cộng tiền sau 10 giây", "AUTO", .accent, "sv_topup"),
+            ("Server VIP Tốc Độ Cao", "Bảo hành 30 ngày · Không tụt", "VIP", .amber, "sv_pricing"),
+            ("Chiết Khấu Đại Lý 25%", "Hỗ trợ API & Webhook riêng", "PRO", .cyan, "sv_account")
+        ]
+        for (i, b) in svBanners.enumerated() {
+            let bx = pad + banW / 2.0 + Double(i) * (banW + 12.0)
+            pHome.frame(.mediumBanner, x: bx, y: banY, w: banW, h: 104, accent: i == 0, radius: 16, border: i == 0 ? .none : .thin, tap: .navigatePage, targetPage: b.4, hScroll: "sv_home_banners")
+            pHome.badge(b.2, x: bx - banW / 2.0 + 44, y: banY - 26, w: 62, h: 22, style: .solidPill, tone: i == 0 ? .onColor : b.3, hScroll: "sv_home_banners")
+            pHome.badge(b.0, x: bx, y: banY + 4, w: banW - 24, h: 22, style: .plainText, tone: i == 0 ? .onColor : .neutral, hScroll: "sv_home_banners")
+            pHome.badge(b.1, x: bx, y: banY + 28, w: banW - 24, h: 18, style: .plainText, tone: i == 0 ? .onColor : .muted, hScroll: "sv_home_banners")
+        }
 
-        pHome.frame(.heroCard, x: midX, y: 822, w: fullW, h: 124, radius: 16, tap: .openSheet, targetPage: "sv_sh_detail")
-        pHome.icon("arrow.triangle.2.circlepath", x: pad + 24, y: 782, size: 17, tone: .cyan, motion: .spin)
-        pHome.badge("#ORD-9824 · Follow TikTok", x: pad + 132, y: 782, w: 182, h: 20, style: .plainText, tone: .neutral, tap: .openSheet, targetPage: "sv_sh_detail")
-        pHome.badge("68%", x: cw - pad - 30, y: 782, w: 42, h: 20, style: .plainText, tone: .cyan)
-        pHome.frame(.progressThin, x: midX, y: 816, w: fullW - 28, h: 12, motion: .progressRun)
-        pHome.badge("680 / 1.000 · Delay 5s", x: pad + 88, y: 852, w: 156, h: 18, style: .plainText, tone: .muted)
-        pHome.badge("Xem Log", x: cw - pad - 48, y: 852, w: 76, h: 26, style: .softPill, tone: .cyan, tap: .navigatePage, targetPage: "sv_logs")
-
-        pHome.frame(.richRow, x: midX, y: 942, w: fullW, h: 70, radius: 14, tap: .openSheet, targetPage: "sv_sh_detail")
-        pHome.icon("checkmark.seal.fill", x: pad + 33, y: 942, size: 22, tone: .green)
-        pHome.badge("#ORD-9821 · Like FB", x: pad + 144, y: 930, w: 160, h: 20, style: .plainText, tone: .neutral, tap: .openSheet, targetPage: "sv_sh_detail")
-        pHome.badge("500 / 500 · Bảo hành", x: pad + 144, y: 954, w: 160, h: 16, style: .plainText, tone: .muted)
-        pHome.badge("Hoàn thành", x: cw - pad - 54, y: 942, w: 88, h: 22, style: .dotPill, tone: .green)
+        // (I) ĐƠN VỪA HOÀN THÀNH
+        pHome.frame(.richRow, x: midX, y: 1018, w: fullW, h: 70, radius: 14, tap: .openSheet, targetPage: "sv_sh_detail")
+        pHome.icon("checkmark.seal.fill", x: pad + 33, y: 1018, size: 22, tone: .green)
+        pHome.badge("#ORD-9821 · Like FB", x: pad + 144, y: 1006, w: 160, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("500 / 500 · Bảo hành", x: pad + 144, y: 1030, w: 160, h: 16, style: .plainText, tone: .muted)
+        pHome.badge("Hoàn thành", x: cw - pad - 54, y: 1018, w: 88, h: 22, style: .dotPill, tone: .green)
 
         addServiceDock(pHome, active: 0)
 

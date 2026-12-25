@@ -222,7 +222,8 @@ extension AppTemplateBuilder {
         // 3. SHOPEE LIVE (PHÒNG LIVE BÁN HÀNG TƯƠNG TÁC!)
         // =====================================================================
         let pLive = PageCraft(id: "sh_live", name: "Shopee Live", builtHeight: ch, topBleed: false, bottomBleed: true)
-        pLive.frame(.tallContainer, x: midX, y: (ch - dockH) / 2.0, w: cw, h: ch - dockH, radius: 0, border: .none, surface: .sunken)
+        let liveStageH = max(720.0, ch + 180.0)
+        pLive.frame(.tallContainer, x: midX, y: liveStageH / 2.0 - 40.0, w: cw, h: liveStageH, radius: 0, border: .none, surface: .sunken)
 
         pLive.frame(.singleRow, x: pad + 92, y: 34, w: 174, h: 38, radius: 19, pin: .top)
         pLive.badge("Anker Official", x: pad + 68, y: 34, w: 94, h: 18, style: .plainText, tone: .neutral, pin: .top)
@@ -237,7 +238,7 @@ extension AppTemplateBuilder {
         pLive.badge("299.000đ", x: pad + 106, y: dockY - 156, w: 80, h: 19, style: .plainText, tone: .accent, pin: .bottom)
         pLive.badge("Mua ngay", x: cw - pad - 48, y: dockY - 176, w: 78, h: 30, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "sh_sh_variant", pin: .bottom)
 
-        pLive.badge("@linh: Săn được mã Freeship rùi!", x: pad + 114, y: dockY - 116, w: 214, h: 24, style: .softPill, tone: .neutral, pin: .bottom)
+        pLive.badge("@linh: Săn được mã Freeship rùi!", x: pad + 120, y: dockY - 116, w: 230, h: 26, style: .softPill, tone: .onColor, pin: .bottom)
 
         pLive.frame(.inputField, x: pad + (fullW - 102) / 2, y: dockY - 64, w: fullW - 102, h: 40, radius: 20, pin: .bottom, placeholder: "Bình luận cùng Shop...")
         pLive.frame(.circleIcon, x: cw - pad - 68, y: dockY - 64, w: 40, h: 40, accent: true, border: .none, tap: .openSheet, targetPage: "sh_sh_variant", pin: .bottom)
@@ -299,7 +300,7 @@ extension AppTemplateBuilder {
         pDet.frame(.singleRow, x: midX, y: 702, w: fullW, h: 78, radius: 14)
         pDet.badge("Đánh giá sản phẩm (3.2k)", x: pad + 98, y: 684, w: 176, h: 19, style: .plainText, tone: .neutral)
         pDet.badge("4.9", x: pad + 64, y: 716, w: 104, h: 22, style: .starRating, tone: .amber)
-        pDet.badge("Giao hàng siêu nhanh, sạc mát!", x: cw - pad - 96, y: 716, w: 172, h: 17, style: .plainText, tone: .muted)
+        pDet.badge("Giao siêu nhanh, sạc rất mát!", x: cw - pad - 98, y: 716, w: 184, h: 17, style: .plainText, tone: .muted)
 
         // Thanh Mua Hàng Ghim Đáy Shopee (Chat · Thêm Giỏ · Mua Ngay)
         pDet.frame(.tabBarFlush, x: midX, y: ch - 30, w: cw, h: 60, radius: 0, border: .none, pin: .bottom)

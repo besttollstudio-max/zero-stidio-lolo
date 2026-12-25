@@ -61,60 +61,79 @@ extension AppTemplateBuilder {
         }
 
         // =====================================================================
-        // 1. TRANG CHỦ VÍ VNPAY (CUỘN DỌC 1068pt · 2 DẢI VUỐT NGANG!)
+        // 1. TRANG CHỦ VÍ VNPAY 1-1 (THẺ VÍ ĐỎ-XANH · 4 Ô LỐI TẮT · CỤM TAXI & DU LỊCH ĐẦU TRANG!)
         // =====================================================================
         let pHome = PageCraft(
             id: "vn_home", name: "VNPAY · Trang Chủ",
-            contentHeight: 1068, builtHeight: ch,
+            contentHeight: 1120, builtHeight: ch,
             topBleed: true, topOverscroll: true, bottomBleed: true
         )
 
+        // (A) Thanh Đầu Trang VNPAY: Avatar + Lời Chào + eKYC + Tìm Kiếm + Chuông
         pHome.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
-        pHome.frame(.searchBar, x: pad + (fullW - 76) / 2, y: 27, w: fullW - 76, h: 36, border: .none, surface: .shadow, pin: .top, placeholder: "Tìm VNPAY-QR, Taxi, Vé bay...")
-        pHome.icon("headphones", x: cw - pad - 50, y: 27, size: 20, tone: .onColor, tap: .showToast, toast: "CSKH VNPAY 1900 5555 77", pin: .top)
+        pHome.frame(.avatarSmall, x: pad + 16, y: 27, w: 32, h: 32, border: .none, tap: .navigatePage, targetPage: "vn_account", pin: .top)
+        pHome.badge("Huỳnh Nguyên", x: pad + 88, y: 20, w: 112, h: 18, style: .plainText, tone: .onColor, tap: .navigatePage, targetPage: "vn_account", pin: .top)
+        pHome.badge("eKYC · Đã định danh", x: pad + 98, y: 38, w: 132, h: 15, style: .plainText, tone: .green, pin: .top)
+        pHome.icon("magnifyingglass", x: cw - pad - 50, y: 27, size: 19, tone: .onColor, tap: .navigatePage, targetPage: "vn_vnshop", pin: .top)
         pHome.icon("bell.badge.fill", x: cw - pad - 16, y: 27, size: 20, tone: .onColor, tap: .navigatePage, targetPage: "vn_hist", pin: .top)
         pHome.badge("2", x: cw - pad - 8, y: 17, w: 17, h: 17, style: .counterDot, tone: .red, pin: .top)
 
-        // Khối Xanh Ngân Hàng Liền Khối Với 4 Nút Nhanh
-        pHome.frame(.headerBar, x: midX, y: 97, w: cw, h: 98, accent: true, radius: 22, border: .none)
-        let qStep = fullW / 4.0
-        let quickTop: [(String, String, String)] = [
-            ("qrcode.viewfinder", "VNPAY-QR", "vn_scan"),
-            ("arrow.left.arrow.right", "Chuyển tiền", "vn_transfer"),
-            ("arrow.down.circle.fill", "Nạp ví", "vn_sh_confirm"),
-            ("qrcode", "Nhận tiền", "vn_myqr")
+        // (B) Nền Xanh Navy Nối + Thẻ Ví VNPAY Ngang Có Nút Đỏ VNPAY-QR Đặc Trưng
+        pHome.frame(.headerBar, x: midX, y: 84, w: cw, h: 72, accent: true, radius: 22, border: .none)
+
+        pHome.frame(.heroCard, x: midX, y: 118, w: fullW, h: 98, radius: 16, border: .thin, surface: .shadow)
+        pHome.badge("Số dư Ví VNPAY", x: pad + 60, y: 88, w: 108, h: 17, style: .plainText, tone: .muted)
+        pHome.badge("Soft OTP", x: cw - pad - 48, y: 88, w: 78, h: 20, style: .iconPill, tone: .green, symbol: "checkmark.shield.fill", tap: .navigatePage, targetPage: "vn_otp")
+        let vnBalId = pHome.badge("6.340.000đ", id: "vn_home_bal", x: pad + 72, y: 118, w: 132, h: 28, style: .plainText, tone: .accent, tap: .toggleState, altText: "••••••••••", altTone: .muted)
+        pHome.icon("eye.fill", x: pad + 148, y: 118, size: 19, tone: .muted, tap: .toggleState, targetPiece: vnBalId, altSymbol: "eye.slash.fill", altTone: .muted)
+        pHome.badge("Nạp ví", x: cw - pad - 118, y: 146, w: 72, h: 26, style: .outlinePill, tone: .accent, tap: .openSheet, targetPage: "vn_sh_confirm")
+        pHome.badge("VNPAY-QR", x: cw - pad - 48, y: 146, w: 86, h: 26, style: .solidPill, tone: .red, tap: .navigatePage, targetPage: "vn_scan")
+        pHome.badge("Ví Gia Đình · 3 TV", x: pad + 78, y: 146, w: 132, h: 22, style: .softPill, tone: .accent, tap: .navigatePage, targetPage: "vn_account")
+
+        // (C) Hàng 4 Ô Vuông Lối Tắt Nhanh Kiểu VNPAY (Khác Hẳn MoMo & ZaloPay!)
+        let scGap = 8.0
+        let scW = (fullW - scGap * 3) / 4.0
+        let vnShortcuts: [(String, String, StudioSemanticTone, String)] = [
+            ("arrow.left.arrow.right", "Chuyển tiền", .accent, "vn_transfer"),
+            ("iphone", "Nạp ĐT", .accent, "vn_sh_confirm"),
+            ("bolt.fill", "Hóa đơn", .amber, "vn_sh_confirm"),
+            ("qrcode", "QR Nhận", .red, "vn_myqr")
         ]
-        for (i, q) in quickTop.enumerated() {
-            let qx = pad + qStep * (Double(i) + 0.5)
-            let isSheet = q.2.hasPrefix("vn_sh")
-            pHome.icon(q.0, x: qx, y: 78, size: 24, tone: .onColor, tap: isSheet ? .openSheet : .navigatePage, targetPage: q.2)
-            pHome.badge(q.1, x: qx, y: 103, w: qStep - 4, h: 16, style: .plainText, tone: .onColor, tap: isSheet ? .openSheet : .navigatePage, targetPage: q.2)
+        for (i, s) in vnShortcuts.enumerated() {
+            let sx = pad + Double(i) * (scW + scGap) + scW / 2.0
+            let isSheet = s.3.hasPrefix("vn_sh")
+            let act: StudioTapActionType = isSheet ? .openSheet : .navigatePage
+            pHome.frame(.shortcutTile, x: sx, y: 214, w: scW, h: 68, radius: 14, tap: act, targetPage: s.3)
+            pHome.icon(s.0, x: sx, y: 202, size: 21, tone: s.2)
+            pHome.badge(s.1, x: sx, y: 232, w: scW - 4, h: 15, style: .plainText, tone: .neutral)
         }
 
-        // Thẻ Số Dư Ví VNPAY
-        pHome.frame(.heroCard, x: midX, y: 178, w: fullW, h: 104, radius: 16, border: .thin, surface: .shadow)
-        pHome.badge("Ví VNPAY", x: pad + 48, y: 146, w: 80, h: 18, style: .plainText, tone: .muted)
-        pHome.badge("eKYC", x: cw - pad - 44, y: 146, w: 68, h: 22, style: .iconPill, tone: .green, symbol: "checkmark.seal.fill", tap: .navigatePage, targetPage: "vn_account")
-        let vnBalId = pHome.badge("6.340.000đ", id: "vn_home_bal", x: pad + 76, y: 176, w: 132, h: 28, style: .plainText, tone: .accent, tap: .toggleState, altText: "••••••••••", altTone: .muted)
-        pHome.icon("eye.fill", x: pad + 152, y: 176, size: 19, tone: .muted, tap: .toggleState, targetPiece: vnBalId, altSymbol: "eye.slash.fill", altTone: .muted)
-        pHome.badge("VNPAY-QR", x: cw - pad - 56, y: 176, w: 88, h: 28, style: .solidPill, tone: .red, tap: .navigatePage, targetPage: "vn_scan")
-        pHome.badge("Ví Gia Đình · 3 TV", x: pad + 82, y: 210, w: 140, h: 22, style: .softPill, tone: .accent, tap: .navigatePage, targetPage: "vn_account")
-        pHome.badge("Soft OTP đang bật", x: cw - pad - 76, y: 210, w: 128, h: 22, style: .iconPill, tone: .green, symbol: "checkmark.shield.fill", tap: .navigatePage, targetPage: "vn_otp")
+        // (D) ĐẶC SẢN VNPAY ĐẶT NGAY TRÊN ĐẦU: ĐI LẠI & DU LỊCH (2 CỘT NỔI BẬT!)
+        let gap = 10.0
+        let halfW = (fullW - gap) / 2.0
+        pHome.badge("Đi lại & Du lịch", x: pad + 62, y: 278, w: 124, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Ưu đãi 40%", x: cw - pad - 44, y: 278, w: 82, h: 20, style: .softPill, tone: .red, tap: .navigatePage, targetPage: "vn_deals")
 
-        // Lưới 4×3 = 12 Dịch Vụ Hệ Sinh Thái VNPAY
-        pHome.frame(.tallContainer, x: midX, y: 360, w: fullW, h: 236, radius: 16, border: .thin, surface: .flat)
+        pHome.frame(.bentoSquare, x: pad + halfW / 2, y: 344, w: halfW, h: 98, radius: 16, tap: .navigatePage, targetPage: "vn_taxi")
+        pHome.icon("car.fill", x: pad + 26, y: 316, size: 22, tone: .accent)
+        pHome.badge("-40%", x: pad + halfW - 34, y: 316, w: 50, h: 20, style: .solidPill, tone: .red)
+        pHome.badge("VNPAY Taxi", x: pad + halfW / 2, y: 348, w: halfW - 14, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Xanh SM · Mai Linh", x: pad + halfW / 2, y: 372, w: halfW - 14, h: 16, style: .plainText, tone: .muted)
+
+        pHome.frame(.bentoSquare, x: cw - pad - halfW / 2, y: 344, w: halfW, h: 98, radius: 16, tap: .navigatePage, targetPage: "vn_travel")
+        pHome.icon("airplane", x: cw - pad - halfW + 26, y: 316, size: 22, tone: .cyan)
+        pHome.badge("-100K", x: cw - pad - 36, y: 316, w: 54, h: 20, style: .softPill, tone: .cyan)
+        pHome.badge("Vé Bay & KS", x: cw - pad - halfW / 2, y: 348, w: halfW - 14, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Đặt vé 24/7 giá tốt", x: cw - pad - halfW / 2, y: 372, w: halfW - 14, h: 16, style: .plainText, tone: .muted)
+
+        // (E) Lưới 4×2 Hệ Sinh Thái VNPAY (VnShop · Vé Phim · Giao Hàng · NH...)
+        pHome.frame(.tallContainer, x: midX, y: 498, w: fullW, h: 174, radius: 16, border: .thin, surface: .flat)
         let svcW = (fullW - 12) / 4.0
         let vnRows: [[(String, String, StudioSemanticTone, String)]] = [
             [
-                ("car.fill", "VNPAY Taxi", .accent, "vn_taxi"),
-                ("airplane", "Vé máy bay", .cyan, "vn_travel"),
-                ("building.2.fill", "Khách sạn", .accent, "vn_travel"),
-                ("ticket.fill", "Vé phim", .red, "vn_travel")
-            ],
-            [
                 ("bag.fill", "VnShop", .red, "vn_vnshop"),
-                ("bolt.fill", "Hóa đơn", .amber, "vn_sh_confirm"),
-                ("iphone", "Nạp ĐT", .accent, "vn_sh_confirm"),
+                ("ticket.fill", "Vé phim", .red, "vn_travel"),
+                ("building.2.fill", "Khách sạn", .accent, "vn_travel"),
                 ("shippingbox.fill", "Giao hàng", .green, "vn_taxi")
             ],
             [
@@ -124,23 +143,23 @@ extension AppTemplateBuilder {
                 ("ellipsis.circle.fill", "Xem thêm", .muted, "vn_sh_all")
             ]
         ]
-        for r in 0..<3 {
-            let ry = 286.0 + Double(r) * 74.0
+        for r in 0..<2 {
+            let ry = 454.0 + Double(r) * 78.0
             for c in 0..<4 {
                 let it = vnRows[r][c]
                 let tx = pad + 6 + svcW * (Double(c) + 0.5)
                 let isSheet = it.3.hasPrefix("vn_sh")
                 let act: StudioTapActionType = isSheet ? .openSheet : .navigatePage
                 pHome.frame(.circleIcon, x: tx, y: ry - 8, w: 42, h: 42, border: .none, surface: .sunken, tap: act, targetPage: it.3)
-                pHome.icon(it.0, x: tx, y: ry - 8, size: 20, tone: it.2, tap: act, targetPage: it.3)
-                pHome.badge(it.1, x: tx, y: ry + 22, w: svcW - 2, h: 16, style: .plainText, tone: .neutral, tap: act, targetPage: it.3)
+                pHome.icon(it.0, x: tx, y: ry - 8, size: 20, tone: it.2)
+                pHome.badge(it.1, x: tx, y: ry + 22, w: svcW - 2, h: 16, style: .plainText, tone: .neutral)
             }
         }
 
-        // Dải Banner Vuốt Ngang
-        pHome.badge("Hệ sinh thái VNPAY", x: pad + 72, y: 502, w: 142, h: 20, style: .plainText, tone: .neutral)
+        // (F) Dải Banner Hệ Sinh Thái VNPAY Vuốt Ngang
+        pHome.badge("Hệ sinh thái VNPAY", x: pad + 72, y: 612, w: 142, h: 20, style: .plainText, tone: .neutral)
         let banW = 288.0
-        let banY = 574.0
+        let banY = 682.0
         let vnBanners: [(String, String, String, StudioSemanticTone, String)] = [
             ("Quét VNPAY-QR · Giảm 50K", "Áp dụng tại 350.000+ điểm bán", "QR", .red, "vn_scan"),
             ("VNPAY Taxi · Giảm Đến 40%", "Xanh SM · Mai Linh · G7 · Be", "TAXI", .accent, "vn_taxi"),
@@ -148,18 +167,18 @@ extension AppTemplateBuilder {
         ]
         for (i, b) in vnBanners.enumerated() {
             let bx = pad + banW / 2.0 + Double(i) * (banW + 12.0)
-            pHome.frame(.mediumBanner, x: bx, y: banY, w: banW, h: 108, accent: i == 0, radius: 16, border: i == 0 ? .none : .thin, tap: .navigatePage, targetPage: b.4, hScroll: "vn_home_banners")
-            pHome.badge(b.2, x: bx - banW / 2.0 + 44, y: banY - 28, w: 64, h: 22, style: .solidPill, tone: i == 0 ? .onColor : b.3, hScroll: "vn_home_banners")
-            pHome.badge(b.0, x: bx, y: banY + 4, w: banW - 24, h: 22, style: .plainText, tone: i == 0 ? .onColor : .neutral, tap: .navigatePage, targetPage: b.4, hScroll: "vn_home_banners")
+            pHome.frame(.mediumBanner, x: bx, y: banY, w: banW, h: 106, accent: i == 0, radius: 16, border: i == 0 ? .none : .thin, tap: .navigatePage, targetPage: b.4, hScroll: "vn_home_banners")
+            pHome.badge(b.2, x: bx - banW / 2.0 + 44, y: banY - 26, w: 64, h: 22, style: .solidPill, tone: i == 0 ? .onColor : b.3, hScroll: "vn_home_banners")
+            pHome.badge(b.0, x: bx, y: banY + 4, w: banW - 24, h: 22, style: .plainText, tone: i == 0 ? .onColor : .neutral, hScroll: "vn_home_banners")
             pHome.badge(b.1, x: bx, y: banY + 28, w: banW - 24, h: 18, style: .plainText, tone: i == 0 ? .onColor : .muted, hScroll: "vn_home_banners")
         }
 
-        // Dải Voucher Vuốt Ngang
-        pHome.badge("Mã giảm VNPAY-QR", x: pad + 72, y: 654, w: 142, h: 20, style: .plainText, tone: .neutral)
-        pHome.badge("Xem tất cả", x: cw - pad - 42, y: 654, w: 80, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "vn_deals")
+        // (G) Dải Mã Giảm VNPAY-QR Vuốt Ngang
+        pHome.badge("Mã giảm VNPAY-QR", x: pad + 72, y: 762, w: 142, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Xem tất cả", x: cw - pad - 42, y: 762, w: 80, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "vn_deals")
 
         let vouW = 296.0
-        let vouY = 714.0
+        let vouY = 822.0
         let vnVouchers: [(String, String, StudioSemanticTone)] = [
             ("Nhập VNPAY50 · Giảm 50K", "VNPAY-QR", .red),
             ("Giảm 40K đặt VNPAY Taxi", "Taxi", .accent),
@@ -173,59 +192,44 @@ extension AppTemplateBuilder {
             pHome.badge("Lưu mã", x: vx + vouW / 2.0 - 42, y: vouY + 14, w: 68, h: 24, style: .solidPill, tone: .red, tap: .toggleState, altText: "Dùng ngay", altTone: .green, hScroll: "vn_home_vouchers")
         }
 
-        // 2 Khối Tiện Ích Lớn (VNPAY Taxi + VnShop)
-        let gap = 10.0
-        let halfW = (fullW - gap) / 2.0
-        pHome.badge("Đặt nhanh hôm nay", x: pad + 72, y: 784, w: 142, h: 20, style: .plainText, tone: .neutral)
-        pHome.frame(.bentoSquare, x: pad + halfW / 2, y: 854, w: halfW, h: 104, radius: 16, tap: .navigatePage, targetPage: "vn_taxi")
-        pHome.icon("car.fill", x: pad + 26, y: 824, size: 22, tone: .accent)
-        pHome.badge("-40%", x: pad + halfW - 36, y: 824, w: 54, h: 20, style: .solidPill, tone: .red)
-        pHome.badge("VNPAY Taxi", x: pad + halfW / 2, y: 858, w: halfW - 14, h: 20, style: .plainText, tone: .neutral)
-        pHome.badge("Xanh SM · Mai Linh", x: pad + halfW / 2, y: 882, w: halfW - 14, h: 17, style: .plainText, tone: .muted)
-
-        pHome.frame(.bentoSquare, x: cw - pad - halfW / 2, y: 854, w: halfW, h: 104, radius: 16, tap: .navigatePage, targetPage: "vn_vnshop")
-        pHome.icon("bag.fill", x: cw - pad - halfW + 26, y: 824, size: 22, tone: .red)
-        pHome.badge("Chính hãng", x: cw - pad - 48, y: 824, w: 78, h: 20, style: .softPill, tone: .red)
-        pHome.badge("VnShop Mall", x: cw - pad - halfW / 2, y: 858, w: halfW - 14, h: 20, style: .plainText, tone: .neutral)
-        pHome.badge("Freeship · Hoàn tiền", x: cw - pad - halfW / 2, y: 882, w: halfW - 14, h: 17, style: .plainText, tone: .muted)
-
-        // Giao Dịch VNPAY-QR Gần Đây
-        pHome.badge("Giao dịch gần đây", x: pad + 72, y: 934, w: 140, h: 20, style: .plainText, tone: .neutral)
-        pHome.badge("Lịch sử", x: cw - pad - 34, y: 934, w: 62, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "vn_hist")
-        pHome.frame(.richRow, x: midX, y: 990, w: fullW, h: 68, radius: 14, tap: .navigatePage, targetPage: "vn_receipt")
-        pHome.icon("qrcode.viewfinder", x: pad + 28, y: 990, size: 20, tone: .red)
-        pHome.badge("VNPAY-QR · WinMart+", x: pad + 136, y: 978, w: 162, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "vn_receipt")
-        pHome.badge("25/12/2026 · Giảm 20K", x: pad + 136, y: 1002, w: 162, h: 16, style: .plainText, tone: .green)
-        pHome.badge("-185.000đ", x: cw - pad - 48, y: 990, w: 82, h: 22, style: .plainText, tone: .red)
+        // (H) Giao Dịch VNPAY-QR Gần Đây
+        pHome.badge("Giao dịch gần đây", x: pad + 72, y: 904, w: 140, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Lịch sử", x: cw - pad - 34, y: 904, w: 62, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "vn_hist")
+        pHome.frame(.richRow, x: midX, y: 962, w: fullW, h: 68, radius: 14, tap: .navigatePage, targetPage: "vn_receipt")
+        pHome.icon("qrcode.viewfinder", x: pad + 28, y: 962, size: 20, tone: .red)
+        pHome.badge("VNPAY-QR · WinMart+", x: pad + 136, y: 950, w: 162, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("25/12/2026 · Giảm 20K", x: pad + 136, y: 974, w: 162, h: 16, style: .plainText, tone: .green)
+        pHome.badge("-185.000đ", x: cw - pad - 48, y: 962, w: 82, h: 22, style: .plainText, tone: .red)
 
         addVNPayDock(pHome, active: 0)
 
         // =====================================================================
-        // 2. QUÉT VNPAY-QR (KHÓA CỨNG TOÀN MÀN)
+        // 2. QUÉT VNPAY-QR (CAMERA TỐI TRÀN VIỀN 100%!)
         // =====================================================================
-        let pScan = PageCraft(id: "vn_scan", name: "Quét VNPAY-QR", builtHeight: ch, topBleed: true, bottomBleed: true)
-        pScan.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
-        pScan.icon("chevron.left", x: pad + 10, y: 27, size: 19, tone: .onColor, tap: .goBack, pin: .top)
-        pScan.badge("Quét mã VNPAY-QR", x: midX, y: 27, w: 168, h: 24, style: .plainText, tone: .onColor, pin: .top)
-        pScan.icon("flashlight.off.fill", x: cw - pad - 16, y: 27, size: 20, tone: .onColor, tap: .toggleState, altSymbol: "flashlight.on.fill", altTone: .amber, pin: .top)
+        let pScan = PageCraft(id: "vn_scan", name: "Quét VNPAY-QR", builtHeight: ch, topBleed: false, bottomBleed: true)
+        let vnCamH = max(720.0, ch + 180.0)
+        pScan.frame(.tallContainer, x: midX, y: vnCamH / 2.0 - 40.0, w: cw, h: vnCamH, radius: 0, border: .none, surface: .sunken)
 
-        pScan.frame(.media16x9, x: midX, y: 214, w: fullW, h: 272, radius: 22)
-        pScan.frame(.qrMiniBox, x: midX, y: 198, w: 154, h: 154)
-        pScan.frame(.progressThin, x: midX, y: 198, w: 150, h: 8, motion: .progressRun)
-        pScan.badge("Quét VNPAY-QR / VietQR tại quầy", x: midX, y: 314, w: 236, h: 24, style: .softPill, tone: .red)
+        pScan.icon("chevron.left", x: pad + 12, y: 28, size: 20, tone: .onColor, tap: .goBack, pin: .top)
+        pScan.badge("Quét mã VNPAY-QR", x: midX, y: 28, w: 168, h: 24, style: .plainText, tone: .onColor, pin: .top)
+        pScan.icon("flashlight.off.fill", x: cw - pad - 16, y: 28, size: 20, tone: .onColor, tap: .toggleState, altSymbol: "flashlight.on.fill", altTone: .amber, toast: "Đã bật/tắt đèn Flash", pin: .top)
+
+        pScan.frame(.qrMiniBox, x: midX, y: 196, w: 184, h: 184, radius: 22)
+        pScan.frame(.progressThin, x: midX, y: 196, w: 176, h: 6, motion: .progressRun)
+        pScan.badge("Nhập VNPAY50 giảm ngay 50K tại quầy", x: midX, y: 318, w: 256, h: 26, style: .solidPill, tone: .red)
 
         let s3 = fullW / 3.0
-        pScan.frame(.circleIcon, x: pad + s3 * 0.5, y: 392, w: 48, h: 48, border: .none, surface: .flat, tap: .showToast, toast: "Chọn ảnh VNPAY-QR từ máy")
-        pScan.icon("photo.fill", x: pad + s3 * 0.5, y: 392, size: 20, tone: .accent)
-        pScan.badge("Ảnh QR", x: pad + s3 * 0.5, y: 428, w: 72, h: 16, style: .plainText, tone: .neutral)
+        pScan.frame(.circleIcon, x: pad + s3 * 0.5, y: 396, w: 48, h: 48, border: .none, surface: .flat, tap: .showToast, toast: "Chọn ảnh VNPAY-QR từ máy")
+        pScan.icon("photo.fill", x: pad + s3 * 0.5, y: 396, size: 20, tone: .accent, tap: .showToast, toast: "Chọn ảnh VNPAY-QR từ máy")
+        pScan.badge("Ảnh QR", x: pad + s3 * 0.5, y: 432, w: 72, h: 16, style: .plainText, tone: .onColor)
 
-        pScan.frame(.circleIcon, x: midX, y: 392, w: 48, h: 48, accent: true, border: .none, tap: .navigatePage, targetPage: "vn_myqr")
-        pScan.icon("qrcode", x: midX, y: 392, size: 22, tone: .onColor, tap: .navigatePage, targetPage: "vn_myqr")
-        pScan.badge("QR Nhận tiền", x: midX, y: 428, w: 94, h: 16, style: .plainText, tone: .accent)
+        pScan.frame(.circleIcon, x: midX, y: 396, w: 48, h: 48, accent: true, border: .none, tap: .navigatePage, targetPage: "vn_myqr")
+        pScan.icon("qrcode", x: midX, y: 396, size: 22, tone: .onColor, tap: .navigatePage, targetPage: "vn_myqr")
+        pScan.badge("QR Nhận tiền", x: midX, y: 432, w: 94, h: 16, style: .plainText, tone: .onColor)
 
-        pScan.frame(.circleIcon, x: cw - pad - s3 * 0.5, y: 392, w: 48, h: 48, border: .none, surface: .flat, tap: .openSheet, targetPage: "vn_sh_source")
-        pScan.icon("creditcard.fill", x: cw - pad - s3 * 0.5, y: 392, size: 20, tone: .green)
-        pScan.badge("Ngân hàng", x: cw - pad - s3 * 0.5, y: 428, w: 84, h: 16, style: .plainText, tone: .neutral)
+        pScan.frame(.circleIcon, x: cw - pad - s3 * 0.5, y: 396, w: 48, h: 48, border: .none, surface: .flat, tap: .openSheet, targetPage: "vn_sh_source")
+        pScan.icon("creditcard.fill", x: cw - pad - s3 * 0.5, y: 396, size: 20, tone: .green, tap: .openSheet, targetPage: "vn_sh_source")
+        pScan.badge("Ngân hàng", x: cw - pad - s3 * 0.5, y: 432, w: 84, h: 16, style: .plainText, tone: .onColor)
 
         pScan.badge("Mô phỏng Quét VNPAY-QR", x: midX, y: dockY - 62, w: fullW, h: 46, style: .solidPill, tone: .red, tap: .openSheet, targetPage: "vn_sh_confirm", pin: .bottom)
         addVNPayDock(pScan, active: 2)
@@ -286,8 +290,8 @@ extension AppTemplateBuilder {
         // 5. VNPAY TAXI (FULL-BLEED MAP + CHỌN HÃNG XANH SM / MAI LINH!)
         // =====================================================================
         let pTaxi = PageCraft(id: "vn_taxi", name: "VNPAY Taxi", builtHeight: ch, topBleed: false, bottomBleed: true)
-        let mapH = max(340.0, ch - 340.0)
-        pTaxi.frame(.mapCanvas, x: midX, y: mapH / 2.0, w: cw, h: mapH, radius: 0, border: .none)
+        let mapH = max(620.0, ch + 180.0)
+        pTaxi.frame(.mapCanvas, x: midX, y: mapH / 2.0 - 40.0, w: cw, h: mapH, radius: 0, border: .none)
         pTaxi.frame(.circleIcon, x: pad + 20, y: 34, w: 38, h: 38, border: .none, surface: .shadow, tap: .goBack, pin: .top)
         pTaxi.icon("chevron.left", x: pad + 20, y: 34, size: 17, tone: .neutral, tap: .goBack, pin: .top)
         pTaxi.badge("VNPAY Taxi", x: midX, y: 34, w: 112, h: 28, style: .solidPill, tone: .accent, pin: .top)

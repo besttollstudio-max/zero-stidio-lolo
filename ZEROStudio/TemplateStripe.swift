@@ -298,8 +298,9 @@ extension AppTemplateBuilder {
             let px = pad + 42.0 + Double(i) * 86.0
             shLink.badge(pr.0, x: px, y: 94, w: 74, h: 32, style: i == 2 ? .solidPill : .outlinePill, tone: .accent, targetPiece: stLinkCtaId, radio: "st_link_price", isDefault: i == 2, altStyle: i == 2 ? .outlinePill : .solidPill, syncText: pr.1)
         }
-        shLink.frame(.inputField, x: midX, y: 158, w: fullW, h: 44, radius: 10, placeholder: "Product or subscription name...")
-        shLink.badge("Create $99.00 Link", id: stLinkCtaId, x: midX, y: 254, w: fullW - 6, h: 46, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "st_links", toast: "Payment Link created & copied ✓")
+        let stLinkInId = shLink.frame(.inputField, id: "st_link_input", x: midX, y: 158, w: fullW, h: 44, radius: 10, placeholder: "Product or subscription name...")
+        shLink.badge("Test Invalid", x: pad + 62, y: 210, w: 112, h: 26, style: .outlinePill, tone: .red, tap: .triggerShakeError, targetPiece: stLinkInId, toast: "Invalid product name or currency mismatch!")
+        shLink.badge("Create $99.00 Link", id: stLinkCtaId, x: midX, y: 264, w: fullW - 6, h: 46, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "st_links", toast: "Payment Link created & copied ✓")
 
         let shPayout = PageCraft(id: "st_sh_payout", name: "Instant Payout", kind: .sheet, sheetHeight: 310)
         shPayout.badge("Confirm Instant Payout", x: pad + 94, y: 34, w: 178, h: 22, style: .plainText, tone: .neutral)

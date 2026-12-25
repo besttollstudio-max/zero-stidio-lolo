@@ -174,7 +174,7 @@ extension AppTemplateBuilder {
 
         pRoute.frame(.routeTrackCard, x: midX, y: 128, w: fullW, h: 112, radius: 16)
         pRoute.badge("Vị trí hiện tại · Hoàn Kiếm", x: pad + 138, y: 100, w: 196, h: 20, style: .plainText, tone: .neutral)
-        pRoute.frame(.inputField, x: pad + 168, y: 154, w: fullW - 96, h: 36, radius: 10, placeholder: "Nhập địa chỉ điểm đến...")
+        let grRouteInId = pRoute.frame(.inputField, id: "gr_route_input", x: pad + 168, y: 154, w: fullW - 96, h: 36, radius: 10, placeholder: "Nhập địa chỉ điểm đến...")
         pRoute.icon("arrow.up.arrow.down", x: cw - pad - 22, y: 128, size: 18, tone: .muted, tap: .showToast, toast: "Đã đảo điểm đón / đến")
 
         // Dải Địa Điểm Lưu Vuốt Ngang
@@ -183,6 +183,7 @@ extension AppTemplateBuilder {
             let sx = pad + 56.0 + Double(i) * 116.0
             pRoute.badge(sc, x: sx, y: 214, w: 106, h: 28, style: i == 0 ? .softPill : .outlinePill, tone: .accent, tap: .navigatePage, targetPage: "gr_map", hScroll: "gr_saved_chips")
         }
+        pRoute.badge("Ngoài vùng", x: pad + 56.0 + 5.0 * 116.0, y: 214, w: 106, h: 28, style: .outlinePill, tone: .red, tap: .triggerShakeError, targetPiece: grRouteInId, toast: "Địa chỉ nằm ngoài vùng phục vụ Grab!", hScroll: "gr_saved_chips")
 
         let recents = [
             ("Keangnam Landmark 72", "Phạm Hùng, Nam Từ Liêm"),
@@ -206,8 +207,8 @@ extension AppTemplateBuilder {
         let pMap = PageCraft(id: "gr_map", name: "Đặt Xe Bản Đồ", builtHeight: ch, topBleed: false, bottomBleed: true)
 
         // Bản Đồ Tràn Kín Từ Đỉnh Tới Sau Bảng Chọn Xe (0 Kẽ Hở Mọi Cỡ iPhone!)
-        let mapH = max(340.0, ch - 340.0)
-        pMap.frame(.mapCanvas, x: midX, y: mapH / 2.0, w: cw, h: mapH, radius: 0, border: .none)
+        let mapH = max(620.0, ch + 180.0)
+        pMap.frame(.mapCanvas, x: midX, y: mapH / 2.0 - 40.0, w: cw, h: mapH, radius: 0, border: .none)
         pMap.frame(.circleIcon, x: pad + 20, y: 34, w: 38, h: 38, border: .none, surface: .shadow, tap: .goBack, pin: .top)
         pMap.icon("chevron.left", x: pad + 20, y: 34, size: 17, tone: .neutral, tap: .goBack, pin: .top)
         pMap.badge("An toàn", x: cw - pad - 48, y: 34, w: 86, h: 28, style: .iconPill, tone: .cyan, symbol: "shield.fill", tap: .showToast, toast: "Trung tâm An toàn Grab", pin: .top)

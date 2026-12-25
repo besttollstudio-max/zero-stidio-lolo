@@ -81,7 +81,7 @@ extension AppTemplateBuilder {
         let tcbBalId = pHome.badge("185.640.000đ", id: "tcb_home_bal", x: pad + 82, y: 178, w: 148, h: 28, style: .plainText, tone: .neutral, tap: .toggleState, altText: "••••••••••", altTone: .muted)
         pHome.icon("eye.fill", x: pad + 168, y: 178, size: 19, tone: .muted, tap: .toggleState, targetPiece: tcbBalId, altSymbol: "eye.slash.fill", altTone: .muted)
         pHome.badge("Mã QR", x: cw - pad - 44, y: 178, w: 68, h: 28, style: .outlinePill, tone: .accent, tap: .navigatePage, targetPage: "tcb_myqr")
-        pHome.badge("Sinh lời tự động · Đang bật (+4.0%)", x: pad + 124, y: 214, w: 222, h: 22, style: .softPill, tone: .green, tap: .navigatePage, targetPage: "tcb_autoearn")
+        pHome.badge("Sinh lời tự động · +4.0%/năm", x: pad + 126, y: 214, w: 232, h: 22, style: .softPill, tone: .green, tap: .navigatePage, targetPage: "tcb_autoearn")
 
         // Lưới 4×2 Tiện Ích TCB Phẳng
         pHome.frame(.tallContainer, x: midX, y: 338, w: fullW, h: 174, radius: 16, border: .thin, surface: .flat)
@@ -220,13 +220,13 @@ extension AppTemplateBuilder {
         pScan.badge("Quét VietQR · Tích điểm U-Point", x: midX, y: 314, w: 226, h: 24, style: .softPill, tone: .accent)
         let s3 = fullW / 3.0
         pScan.frame(.circleIcon, x: pad + s3 * 0.5, y: 392, w: 48, h: 48, border: .none, surface: .flat, tap: .showToast, toast: "Chọn ảnh QR")
-        pScan.icon("photo.fill", x: pad + s3 * 0.5, y: 392, size: 20, tone: .accent)
+        pScan.icon("photo.fill", x: pad + s3 * 0.5, y: 392, size: 20, tone: .accent, tap: .showToast, toast: "Chọn ảnh QR từ Thư viện")
         pScan.badge("Ảnh QR", x: pad + s3 * 0.5, y: 428, w: 72, h: 16, style: .plainText, tone: .neutral)
         pScan.frame(.circleIcon, x: midX, y: 392, w: 48, h: 48, accent: true, border: .none, tap: .navigatePage, targetPage: "tcb_myqr")
         pScan.icon("qrcode", x: midX, y: 392, size: 22, tone: .onColor, tap: .navigatePage, targetPage: "tcb_myqr")
         pScan.badge("QR của tôi", x: midX, y: 428, w: 84, h: 16, style: .plainText, tone: .accent)
         pScan.frame(.circleIcon, x: cw - pad - s3 * 0.5, y: 392, w: 48, h: 48, border: .none, surface: .flat, tap: .openSheet, targetPage: "tcb_sh_source")
-        pScan.icon("creditcard.fill", x: cw - pad - s3 * 0.5, y: 392, size: 20, tone: .neutral)
+        pScan.icon("creditcard.fill", x: cw - pad - s3 * 0.5, y: 392, size: 20, tone: .neutral, tap: .openSheet, targetPage: "tcb_sh_source")
         pScan.badge("Nguồn tiền", x: cw - pad - s3 * 0.5, y: 428, w: 84, h: 16, style: .plainText, tone: .neutral)
         pScan.badge("Mô phỏng Quét QR Thanh Toán", x: midX, y: dockY - 62, w: fullW, h: 46, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "tcb_sh_confirm", pin: .bottom)
         addTCBDock(pScan, active: 2)

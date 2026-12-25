@@ -8,6 +8,7 @@ extension AppTemplateBuilder {
         let pad = 14.0
         let fullW = cw - pad * 2
         let midX = cw / 2.0
+        let halfW = (fullW - 10.0) / 2.0
         let dockH = 62.0
         let dockY = ch - dockH / 2.0
 
@@ -61,85 +62,97 @@ extension AppTemplateBuilder {
         }
 
         // =====================================================================
-        // 1. TRANG CHỦ ZALOPAY (CUỘN DỌC 1068pt · 2 DẢI VUỐT NGANG!)
+        // 1. TRANG CHỦ ZALOPAY 1-1 (SỐ DƯ TRỰC TIẾP TRÊN NỀN XANH · THANH SINH LỜI · BẠN ZALO!)
         // =====================================================================
         let pHome = PageCraft(
             id: "zp_home", name: "ZaloPay · Trang Chủ",
-            contentHeight: 1068, builtHeight: ch,
+            contentHeight: 1120, builtHeight: ch,
             topBleed: true, topOverscroll: true, bottomBleed: true
         )
 
+        // (A) Thanh Đầu Trang ZaloPay: Avatar + Tìm Kiếm + QR Nhanh + Chuông
         pHome.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
-        pHome.frame(.searchBar, x: pad + (fullW - 76) / 2, y: 27, w: fullW - 76, h: 36, border: .none, surface: .shadow, pin: .top, placeholder: "Tìm dịch vụ ZaloPay...")
-        pHome.icon("headphones", x: cw - pad - 50, y: 27, size: 20, tone: .onColor, tap: .showToast, toast: "Hỗ trợ ZaloPay 24/7", pin: .top)
+        pHome.frame(.avatarSmall, x: pad + 16, y: 27, w: 32, h: 32, border: .none, tap: .navigatePage, targetPage: "zp_profile", pin: .top)
+        pHome.frame(.searchBar, x: pad + 42 + (fullW - 116) / 2.0, y: 27, w: fullW - 116, h: 34, border: .none, surface: .shadow, pin: .top, placeholder: "Tìm tiện ích ZaloPay...")
+        pHome.icon("qrcode.viewfinder", x: cw - pad - 50, y: 27, size: 20, tone: .onColor, tap: .navigatePage, targetPage: "zp_scan", pin: .top)
         pHome.icon("bell.badge.fill", x: cw - pad - 16, y: 27, size: 20, tone: .onColor, tap: .navigatePage, targetPage: "zp_hist", pin: .top)
         pHome.badge("2", x: cw - pad - 8, y: 17, w: 17, h: 17, style: .counterDot, tone: .red, pin: .top)
 
-        // Khối Xanh Zalo Liền Khối Với 4 Tác Vụ Nhanh
-        pHome.frame(.headerBar, x: midX, y: 97, w: cw, h: 98, accent: true, radius: 22, border: .none)
+        // (B) SỐ DƯ HIỂN THỊ TRỰC TIẾP TRÊN KHỐI XANH ZALO (Nét Nhận Diện Riêng Của ZaloPay!)
+        pHome.frame(.headerBar, x: midX, y: 112, w: cw, h: 128, accent: true, radius: 24, border: .none)
+        pHome.badge("Số dư ZaloPay", x: pad + 56, y: 74, w: 104, h: 17, style: .plainText, tone: .onColor)
+        let zpBalId = pHome.badge("8.420.000đ", id: "zp_home_bal", x: pad + 78, y: 104, w: 146, h: 30, style: .plainText, tone: .onColor, tap: .toggleState, altText: "••••••••••", altTone: .onColor)
+        pHome.icon("eye.fill", x: pad + 162, y: 104, size: 19, tone: .onColor, tap: .toggleState, targetPiece: zpBalId, altSymbol: "eye.slash.fill", altTone: .onColor)
+        pHome.badge("+ Nạp tiền", x: cw - pad - 54, y: 102, w: 90, h: 28, style: .solidPill, tone: .onColor, tap: .navigatePage, targetPage: "zp_topup")
+
+        // (C) Thẻ Trắng Nổi 4 Nút Hành Động Chính ZaloPay (Đè Lên Mép Cong Xanh)
+        pHome.frame(.heroCard, x: midX, y: 184, w: fullW, h: 86, radius: 16, border: .thin, surface: .shadow)
         let qStep = fullW / 4.0
-        let quickTop: [(String, String, String)] = [
-            ("arrow.down.circle.fill", "Nạp / Rút", "zp_topup"),
-            ("qrcode", "Nhận tiền", "zp_myqr"),
-            ("qrcode.viewfinder", "QR Đa Năng", "zp_scan"),
-            ("arrow.left.arrow.right", "Chuyển tiền", "zp_transfer")
+        let quickTop: [(String, String, StudioSemanticTone, String)] = [
+            ("arrow.down.circle.fill", "Nạp / Rút", .accent, "zp_topup"),
+            ("arrow.left.arrow.right", "Chuyển tiền", .accent, "zp_transfer"),
+            ("qrcode.viewfinder", "QR Đa Năng", .green, "zp_scan"),
+            ("qrcode", "Nhận tiền", .cyan, "zp_myqr")
         ]
         for (i, q) in quickTop.enumerated() {
             let qx = pad + qStep * (Double(i) + 0.5)
-            pHome.icon(q.0, x: qx, y: 78, size: 24, tone: .onColor, tap: .navigatePage, targetPage: q.2)
-            pHome.badge(q.1, x: qx, y: 103, w: qStep - 4, h: 16, style: .plainText, tone: .onColor, tap: .navigatePage, targetPage: q.2)
+            pHome.frame(.circleIcon, x: qx, y: 172, w: 40, h: 40, border: .none, surface: .sunken, tap: .navigatePage, targetPage: q.3)
+            pHome.icon(q.0, x: qx, y: 172, size: 20, tone: q.2)
+            pHome.badge(q.1, x: qx, y: 206, w: qStep - 4, h: 16, style: .plainText, tone: .neutral)
         }
 
-        // Thẻ Số Dư ZaloPay Nổi Lên Mép Xanh
-        pHome.frame(.heroCard, x: midX, y: 178, w: fullW, h: 104, radius: 16, border: .thin, surface: .shadow)
-        pHome.badge("Số dư ZaloPay", x: pad + 58, y: 146, w: 102, h: 18, style: .plainText, tone: .muted)
-        pHome.badge("Đã định danh", x: cw - pad - 66, y: 146, w: 108, h: 22, style: .iconPill, tone: .green, symbol: "checkmark.seal.fill", tap: .navigatePage, targetPage: "zp_profile")
-        let zpBalId = pHome.badge("8.420.000đ", id: "zp_home_bal", x: pad + 76, y: 176, w: 132, h: 28, style: .plainText, tone: .accent, tap: .toggleState, altText: "••••••••••", altTone: .muted)
-        pHome.icon("eye.fill", x: pad + 152, y: 176, size: 19, tone: .muted, tap: .toggleState, targetPiece: zpBalId, altSymbol: "eye.slash.fill", altTone: .muted)
-        pHome.badge("+ Nạp tiền", x: cw - pad - 56, y: 176, w: 88, h: 28, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "zp_topup")
-        pHome.badge("Sinh lời · 15.6M (+4.2%)", x: pad + 98, y: 210, w: 170, h: 22, style: .softPill, tone: .green, tap: .navigatePage, targetPage: "zp_saving")
-        pHome.badge("Tài khoản trả sau", x: cw - pad - 72, y: 210, w: 122, h: 22, style: .softPill, tone: .accent, tap: .openSheet, targetPage: "zp_sh_confirm")
+        // (D) THANH SỐ DƯ SINH LỜI FULL-WIDTH (Đặc Sản Số 1 Của App ZaloPay!)
+        pHome.frame(.richRow, x: midX, y: 268, w: fullW, h: 62, radius: 16, border: .thin, surface: .flat, tap: .navigatePage, targetPage: "zp_saving")
+        pHome.icon("heart.circle.fill", x: pad + 26, y: 268, size: 24, tone: .green)
+        pHome.badge("Số dư sinh lời · 15.600.000đ", x: pad + 148, y: 256, w: 196, h: 19, style: .plainText, tone: .neutral)
+        pHome.badge("+4.2%/năm · Lời cộng mỗi ngày", x: pad + 152, y: 279, w: 212, h: 16, style: .plainText, tone: .green)
+        pHome.badge("Chi tiết", x: cw - pad - 42, y: 268, w: 66, h: 26, style: .softPill, tone: .green)
 
-        // Lưới 4×3 = 12 Dịch Vụ ZaloPay Phẳng
-        pHome.frame(.tallContainer, x: midX, y: 360, w: fullW, h: 236, radius: 16, border: .thin, surface: .flat)
+        // (E) Lưới 4×2 Tiện Ích ZaloPay Gọn Đẹp
+        pHome.frame(.tallContainer, x: midX, y: 398, w: fullW, h: 174, radius: 16, border: .thin, surface: .flat)
         let svcW = (fullW - 12) / 4.0
         let zpRows: [[(String, String, StudioSemanticTone, String)]] = [
             [
-                ("arrow.left.arrow.right", "Chuyển tiền", .accent, "zp_transfer"),
                 ("building.columns.fill", "Chuyển NH", .accent, "zp_transfer"),
                 ("bolt.fill", "Hóa đơn", .amber, "zp_bills"),
-                ("iphone", "Nạp ĐT", .accent, "zp_sh_confirm")
+                ("iphone", "Nạp ĐT", .accent, "zp_sh_confirm"),
+                ("wifi", "Data 4G/5G", .green, "zp_sh_confirm")
             ],
             [
-                ("wifi", "Data 4G/5G", .green, "zp_sh_confirm"),
-                ("heart.circle.fill", "Sinh lời", .green, "zp_saving"),
-                ("sparkles", "Tích lũy", .amber, "zp_saving"),
-                ("banknote.fill", "Trả góp", .cyan, "zp_bills")
-            ],
-            [
+                ("banknote.fill", "Trả góp", .cyan, "zp_bills"),
                 ("ticket.fill", "Vé phim", .amber, "zp_deals"),
-                ("airplane", "Du lịch", .cyan, "zp_deals"),
                 ("gift.fill", "Ưu đãi", .red, "zp_deals"),
                 ("ellipsis.circle.fill", "Tất cả", .muted, "zp_sh_all")
             ]
         ]
-        for r in 0..<3 {
-            let ry = 286.0 + Double(r) * 74.0
+        for r in 0..<2 {
+            let ry = 354.0 + Double(r) * 78.0
             for c in 0..<4 {
                 let it = zpRows[r][c]
                 let tx = pad + 6 + svcW * (Double(c) + 0.5)
                 let isSheet = it.3.hasPrefix("zp_sh")
                 let act: StudioTapActionType = isSheet ? .openSheet : .navigatePage
                 pHome.frame(.circleIcon, x: tx, y: ry - 8, w: 42, h: 42, border: .none, surface: .sunken, tap: act, targetPage: it.3)
-                pHome.icon(it.0, x: tx, y: ry - 8, size: 20, tone: it.2, tap: act, targetPage: it.3)
-                pHome.badge(it.1, x: tx, y: ry + 22, w: svcW - 2, h: 16, style: .plainText, tone: .neutral, tap: act, targetPage: it.3)
+                pHome.icon(it.0, x: tx, y: ry - 8, size: 20, tone: it.2)
+                pHome.badge(it.1, x: tx, y: ry + 22, w: svcW - 2, h: 16, style: .plainText, tone: .neutral)
             }
         }
 
-        // Dải Banner Vuốt Ngang
-        pHome.badge("Khám phá ZaloPay", x: pad + 68, y: 502, w: 134, h: 20, style: .plainText, tone: .neutral)
+        // (F) DẢI BẠN ZALO HAY CHUYỂN VUỐT NGANG (Cực Chuẩn Hệ Sinh Thái Zalo!)
+        pHome.badge("Chuyển nhanh bạn Zalo", x: pad + 82, y: 512, w: 164, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Danh bạ", x: cw - pad - 36, y: 512, w: 66, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "zp_transfer")
+
+        let zaloFriends = ["Hoàng Nam", "Thảo Vy", "Đức Anh", "Thu Hà", "Quốc Bảo", "Lan Anh"]
+        for (i, fn) in zaloFriends.enumerated() {
+            let ax = pad + 32.0 + Double(i) * 72.0
+            pHome.frame(i == 0 ? .avatarStory : .avatarSmall, x: ax, y: 562, w: 46, h: 46, tap: .navigatePage, targetPage: "zp_transfer", toast: "Chuyển nhanh tới \(fn)", hScroll: "zp_home_friends")
+            pHome.badge(fn, x: ax, y: 596, w: 66, h: 16, style: .plainText, tone: i == 0 ? .accent : .neutral, hScroll: "zp_home_friends")
+        }
+
+        // (G) DẢI BANNER KHÁM PHÁ ZALOPAY VUỐT NGANG
+        pHome.badge("Khám phá ZaloPay", x: pad + 68, y: 634, w: 134, h: 20, style: .plainText, tone: .neutral)
         let banW = 288.0
-        let banY = 574.0
+        let banY = 704.0
         let zpBanners: [(String, String, String, StudioSemanticTone, String)] = [
             ("Quét QR Đa Năng · Hoàn 20%", "Quét mọi mã ngân hàng & ZaloPay", "QR", .accent, "zp_scan"),
             ("Số Dư Sinh Lời +4.2%/năm", "Tiền lời cộng mỗi ngày · Rút 24/7", "Sinh lời", .green, "zp_saving"),
@@ -147,18 +160,18 @@ extension AppTemplateBuilder {
         ]
         for (i, b) in zpBanners.enumerated() {
             let bx = pad + banW / 2.0 + Double(i) * (banW + 12.0)
-            pHome.frame(.mediumBanner, x: bx, y: banY, w: banW, h: 108, accent: i == 0, radius: 16, border: i == 0 ? .none : .thin, tap: .navigatePage, targetPage: b.4, hScroll: "zp_home_banners")
-            pHome.badge(b.2, x: bx - banW / 2.0 + 48, y: banY - 28, w: 72, h: 22, style: .solidPill, tone: i == 0 ? .onColor : b.3, hScroll: "zp_home_banners")
-            pHome.badge(b.0, x: bx, y: banY + 4, w: banW - 24, h: 22, style: .plainText, tone: i == 0 ? .onColor : .neutral, tap: .navigatePage, targetPage: b.4, hScroll: "zp_home_banners")
+            pHome.frame(.mediumBanner, x: bx, y: banY, w: banW, h: 106, accent: i == 0, radius: 16, border: i == 0 ? .none : .thin, tap: .navigatePage, targetPage: b.4, hScroll: "zp_home_banners")
+            pHome.badge(b.2, x: bx - banW / 2.0 + 48, y: banY - 26, w: 72, h: 22, style: .solidPill, tone: i == 0 ? .onColor : b.3, hScroll: "zp_home_banners")
+            pHome.badge(b.0, x: bx, y: banY + 4, w: banW - 24, h: 22, style: .plainText, tone: i == 0 ? .onColor : .neutral, hScroll: "zp_home_banners")
             pHome.badge(b.1, x: bx, y: banY + 28, w: banW - 24, h: 18, style: .plainText, tone: i == 0 ? .onColor : .muted, hScroll: "zp_home_banners")
         }
 
-        // Dải Thẻ Quà Vuốt Ngang
-        pHome.badge("Ưu đãi ZaloPay", x: pad + 60, y: 654, w: 118, h: 20, style: .plainText, tone: .neutral)
-        pHome.badge("Xem tất cả", x: cw - pad - 42, y: 654, w: 80, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "zp_deals")
+        // (H) DẢI VOUCHER ZALOPAY VUỐT NGANG
+        pHome.badge("Ưu đãi nổi bật", x: pad + 60, y: 784, w: 118, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Xem tất cả", x: cw - pad - 42, y: 784, w: 80, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "zp_deals")
 
         let vouW = 296.0
-        let vouY = 714.0
+        let vouY = 844.0
         let zpVouchers: [(String, String, StudioSemanticTone)] = [
             ("Giảm 40K Quét QR Đa Năng", "Hot", .red),
             ("Hoàn 15K Hóa đơn Điện EVN", "Hoàn tiền", .green),
@@ -172,30 +185,14 @@ extension AppTemplateBuilder {
             pHome.badge("Thu thập", x: vx + vouW / 2.0 - 44, y: vouY + 14, w: 72, h: 24, style: .solidPill, tone: .accent, tap: .toggleState, altText: "Dùng ngay", altTone: .green, hScroll: "zp_home_vouchers")
         }
 
-        // Tài Chính 2 Cột
-        let gap = 10.0
-        let halfW = (fullW - gap) / 2.0
-        pHome.badge("Sinh lời & Tích lũy", x: pad + 72, y: 784, w: 142, h: 20, style: .plainText, tone: .neutral)
-        pHome.frame(.bentoSquare, x: pad + halfW / 2, y: 854, w: halfW, h: 104, radius: 16, tap: .navigatePage, targetPage: "zp_saving")
-        pHome.icon("heart.circle.fill", x: pad + 26, y: 824, size: 22, tone: .green)
-        pHome.badge("+4.2%", x: pad + halfW - 38, y: 824, w: 58, h: 20, style: .softPill, tone: .green)
-        pHome.badge("Số dư sinh lời", x: pad + halfW / 2, y: 858, w: halfW - 14, h: 20, style: .plainText, tone: .neutral)
-        pHome.badge("15.600.000đ", x: pad + halfW / 2, y: 882, w: halfW - 14, h: 18, style: .plainText, tone: .accent)
-
-        pHome.frame(.bentoSquare, x: cw - pad - halfW / 2, y: 854, w: halfW, h: 104, radius: 16, tap: .navigatePage, targetPage: "zp_bills")
-        pHome.icon("bolt.fill", x: cw - pad - halfW + 26, y: 824, size: 22, tone: .amber)
-        pHome.badge("Tự động", x: cw - pad - 42, y: 824, w: 66, h: 20, style: .softPill, tone: .accent)
-        pHome.badge("Hóa đơn định kỳ", x: cw - pad - halfW / 2, y: 858, w: halfW - 14, h: 20, style: .plainText, tone: .neutral)
-        pHome.badge("2 hóa đơn sắp đến", x: cw - pad - halfW / 2, y: 882, w: halfW - 14, h: 17, style: .plainText, tone: .muted)
-
-        // Giao Dịch Gần Đây
-        pHome.badge("Giao dịch gần đây", x: pad + 72, y: 934, w: 140, h: 20, style: .plainText, tone: .neutral)
-        pHome.badge("Lịch sử", x: cw - pad - 34, y: 934, w: 62, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "zp_hist")
-        pHome.frame(.richRow, x: midX, y: 990, w: fullW, h: 68, radius: 14, tap: .navigatePage, targetPage: "zp_receipt")
-        pHome.icon("arrow.up.right", x: pad + 28, y: 990, size: 20, tone: .red)
-        pHome.badge("Chuyển tiền · Bạn Zalo", x: pad + 136, y: 978, w: 162, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "zp_receipt")
-        pHome.badge("25/12/2026 · Thành công", x: pad + 136, y: 1002, w: 162, h: 16, style: .plainText, tone: .muted)
-        pHome.badge("-350.000đ", x: cw - pad - 48, y: 990, w: 82, h: 22, style: .plainText, tone: .red)
+        // (I) Giao Dịch Gần Đây + Hóa Đơn Định Kỳ
+        pHome.badge("Giao dịch gần đây", x: pad + 72, y: 922, w: 140, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Lịch sử", x: cw - pad - 34, y: 922, w: 62, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "zp_hist")
+        pHome.frame(.richRow, x: midX, y: 980, w: fullW, h: 68, radius: 14, tap: .navigatePage, targetPage: "zp_receipt")
+        pHome.icon("arrow.up.right", x: pad + 28, y: 980, size: 20, tone: .red)
+        pHome.badge("Chuyển tiền · Bạn Zalo", x: pad + 136, y: 968, w: 162, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("25/12/2026 · Thành công", x: pad + 136, y: 992, w: 162, h: 16, style: .plainText, tone: .muted)
+        pHome.badge("-350.000đ", x: cw - pad - 48, y: 980, w: 82, h: 22, style: .plainText, tone: .red)
 
         addZaloPayDock(pHome, active: 0)
 
@@ -266,31 +263,32 @@ extension AppTemplateBuilder {
         addZaloPayDock(pTop, active: 0)
 
         // =====================================================================
-        // 4. QUÉT QR ĐA NĂNG (KHÓA CỨNG TOÀN MÀN)
+        // 4. QUÉT QR ĐA NĂNG ZALOPAY (CAMERA TỐI TRÀN VIỀN 100%!)
         // =====================================================================
-        let pScan = PageCraft(id: "zp_scan", name: "Quét QR Đa Năng", builtHeight: ch, topBleed: true, bottomBleed: true)
-        pScan.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
-        pScan.icon("chevron.left", x: pad + 10, y: 27, size: 19, tone: .onColor, tap: .goBack, pin: .top)
-        pScan.badge("Quét QR Đa Năng", x: midX, y: 27, w: 156, h: 24, style: .plainText, tone: .onColor, pin: .top)
-        pScan.icon("flashlight.off.fill", x: cw - pad - 16, y: 27, size: 20, tone: .onColor, tap: .toggleState, altSymbol: "flashlight.on.fill", altTone: .amber, pin: .top)
+        let pScan = PageCraft(id: "zp_scan", name: "Quét QR Đa Năng", builtHeight: ch, topBleed: false, bottomBleed: true)
+        let zpCamH = max(720.0, ch + 180.0)
+        pScan.frame(.tallContainer, x: midX, y: zpCamH / 2.0 - 40.0, w: cw, h: zpCamH, radius: 0, border: .none, surface: .sunken)
 
-        pScan.frame(.media16x9, x: midX, y: 214, w: fullW, h: 272, radius: 22)
-        pScan.frame(.qrMiniBox, x: midX, y: 198, w: 154, h: 154)
-        pScan.frame(.progressThin, x: midX, y: 198, w: 150, h: 8, motion: .progressRun)
-        pScan.badge("Quét VietQR · ZaloPay · Ngân hàng", x: midX, y: 314, w: 238, h: 24, style: .softPill, tone: .accent)
+        pScan.icon("chevron.left", x: pad + 12, y: 28, size: 20, tone: .onColor, tap: .goBack, pin: .top)
+        pScan.badge("Quét QR Đa Năng", x: midX, y: 28, w: 156, h: 24, style: .plainText, tone: .onColor, pin: .top)
+        pScan.icon("flashlight.off.fill", x: cw - pad - 16, y: 28, size: 20, tone: .onColor, tap: .toggleState, altSymbol: "flashlight.on.fill", altTone: .amber, toast: "Đã bật/tắt đèn Flash", pin: .top)
+
+        pScan.frame(.qrMiniBox, x: midX, y: 196, w: 184, h: 184, radius: 22)
+        pScan.frame(.progressThin, x: midX, y: 196, w: 176, h: 6, motion: .progressRun)
+        pScan.badge("Quét VietQR · ZaloPay · Ngân hàng", x: midX, y: 318, w: 244, h: 26, style: .softPill, tone: .onColor)
 
         let s3 = fullW / 3.0
-        pScan.frame(.circleIcon, x: pad + s3 * 0.5, y: 392, w: 48, h: 48, border: .none, surface: .flat, tap: .showToast, toast: "Chọn ảnh QR từ Thư viện")
-        pScan.icon("photo.fill", x: pad + s3 * 0.5, y: 392, size: 20, tone: .accent)
-        pScan.badge("Ảnh QR", x: pad + s3 * 0.5, y: 428, w: 72, h: 16, style: .plainText, tone: .neutral)
+        pScan.frame(.circleIcon, x: pad + s3 * 0.5, y: 396, w: 48, h: 48, border: .none, surface: .flat, tap: .showToast, toast: "Chọn ảnh QR từ Thư viện")
+        pScan.icon("photo.fill", x: pad + s3 * 0.5, y: 396, size: 20, tone: .accent, tap: .showToast, toast: "Chọn ảnh QR từ Thư viện")
+        pScan.badge("Ảnh QR", x: pad + s3 * 0.5, y: 432, w: 72, h: 16, style: .plainText, tone: .onColor)
 
-        pScan.frame(.circleIcon, x: midX, y: 392, w: 48, h: 48, accent: true, border: .none, tap: .navigatePage, targetPage: "zp_myqr")
-        pScan.icon("qrcode", x: midX, y: 392, size: 22, tone: .onColor, tap: .navigatePage, targetPage: "zp_myqr")
-        pScan.badge("QR của tôi", x: midX, y: 428, w: 84, h: 16, style: .plainText, tone: .accent)
+        pScan.frame(.circleIcon, x: midX, y: 396, w: 48, h: 48, accent: true, border: .none, tap: .navigatePage, targetPage: "zp_myqr")
+        pScan.icon("qrcode", x: midX, y: 396, size: 22, tone: .onColor, tap: .navigatePage, targetPage: "zp_myqr")
+        pScan.badge("QR của tôi", x: midX, y: 432, w: 84, h: 16, style: .plainText, tone: .onColor)
 
-        pScan.frame(.circleIcon, x: cw - pad - s3 * 0.5, y: 392, w: 48, h: 48, border: .none, surface: .flat, tap: .openSheet, targetPage: "zp_sh_source")
-        pScan.icon("creditcard.fill", x: cw - pad - s3 * 0.5, y: 392, size: 20, tone: .green)
-        pScan.badge("Nguồn tiền", x: cw - pad - s3 * 0.5, y: 428, w: 84, h: 16, style: .plainText, tone: .neutral)
+        pScan.frame(.circleIcon, x: cw - pad - s3 * 0.5, y: 396, w: 48, h: 48, border: .none, surface: .flat, tap: .openSheet, targetPage: "zp_sh_source")
+        pScan.icon("creditcard.fill", x: cw - pad - s3 * 0.5, y: 396, size: 20, tone: .green, tap: .openSheet, targetPage: "zp_sh_source")
+        pScan.badge("Nguồn tiền", x: cw - pad - s3 * 0.5, y: 432, w: 84, h: 16, style: .plainText, tone: .onColor)
 
         pScan.badge("Mô phỏng Quét QR Thanh Toán", x: midX, y: dockY - 62, w: fullW, h: 46, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "zp_sh_confirm", pin: .bottom)
         addZaloPayDock(pScan, active: 2)

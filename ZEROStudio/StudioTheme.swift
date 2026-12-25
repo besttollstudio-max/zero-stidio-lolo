@@ -155,6 +155,17 @@ struct StudioThemePack: Identifiable, Equatable {
         default:              return accent
         }
     }
+
+    var headerBottomColor: Color {
+        switch id {
+        case "bank_vip":      return Color(studioHex: "#1B365D")
+        case "be_yellow":     return Color(studioHex: "#26262E")
+        case "vcb_emerald":   return Color(studioHex: "#0D8A5E")
+        case "mb_royal":      return Color(studioHex: "#2563EB")
+        case "tpbank_purple": return Color(studioHex: "#7C3AED")
+        default:              return accent
+        }
+    }
 }
 
 enum StudioThemeCatalog {
