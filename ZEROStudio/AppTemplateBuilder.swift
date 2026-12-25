@@ -312,7 +312,7 @@ enum AppTemplateBuilder {
         let svBalId = pHome.badge("4.850.000đ", id: "sv_home_bal", x: pad + 76, y: 176, w: 132, h: 28, style: .plainText, tone: .cyan, tap: .toggleState, altText: "••••••••••", altTone: .muted)
         pHome.icon("eye.fill", x: pad + 154, y: 176, size: 19, tone: .muted, tap: .toggleState, targetPiece: svBalId, altSymbol: "eye.slash.fill", altTone: .muted)
         pHome.badge("+ Nạp tiền", x: cw - pad - 56, y: 176, w: 88, h: 28, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sv_topup")
-        pHome.badge("Auto VietQR 10s", x: pad + 78, y: 212, w: 128, h: 22, style: .dotPill, tone: .green, motion: .pulse, tap: .navigatePage, targetPage: "sv_topup")
+        pHome.badge("Auto VietQR 10s", x: pad + 78, y: 212, w: 128, h: 22, style: .dotPill, tone: .green, tap: .navigatePage, targetPage: "sv_topup", motion: .pulse)
         pHome.badge("Tạo đơn nhanh", x: cw - pad - 68, y: 212, w: 112, h: 22, style: .softPill, tone: .cyan, tap: .navigatePage, targetPage: "sv_order")
 
         // Lưới 4×2 Nền Tảng MXH (Phẳng Trong 1 Khung Sạch, Icon Tròn)
