@@ -54,7 +54,12 @@ enum StudioSemanticTone: String, CaseIterable, Identifiable, Codable {
         case .red, .purple:         return Color.white
         case .neutral: return theme.bg
         case .muted:   return Color.white
-        case .onColor: return theme.accent
+        case .onColor:
+            let a = theme.accentHex.uppercased()
+            if a == "#FFFFFF" || a == "#F1F5F9" || a == "#FAFAFA" || a == "#E4E4E7" || a == "#D4D4D8" {
+                return Color(studioHex: "#0B0D11")
+            }
+            return theme.accent
         }
     }
 }

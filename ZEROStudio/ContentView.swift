@@ -16,6 +16,7 @@ struct DraggableCanvasPieceView: View {
     let globalBorder: StudioBorderStyle
     let globalSurface: StudioSurfaceStyle
     let isSelected: Bool
+    let isLocked: Bool
     let onSelect: () -> Void
     let onCommitDrag: (CGSize) -> Void
 
@@ -46,6 +47,13 @@ struct DraggableCanvasPieceView: View {
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { val in
+                    if isLocked {
+                        if !isDragging {
+                            isDragging = true
+                            onSelect()
+                        }
+                        return
+                    }
                     if !isDragging {
                         isDragging = true
                         onSelect()
@@ -56,7 +64,7 @@ struct DraggableCanvasPieceView: View {
                     let finalDelta = val.translation
                     dragDelta = .zero
                     isDragging = false
-                    if abs(finalDelta.width) > 0.5 || abs(finalDelta.height) > 0.5 {
+                    if !isLocked && (abs(finalDelta.width) > 0.5 || abs(finalDelta.height) > 0.5) {
                         onCommitDrag(finalDelta)
                     }
                 }
@@ -165,7 +173,11 @@ struct ContentView: View {
     @State private var showPagesSheet: Bool = false
     @State private var activePopover: SelectedPopoverTab = .none
     @State private var showClearAlert: Bool = false
-    @State private var exitBtnRatio: CGFloat = 0.78
+    @State private var isCanvasLocked: Bool = false
+    @State private var isFullScreenEdit: Bool = false
+    @State private var showEditAssistiveMenu: Bool = false
+    @State private var assistivePos: CGPoint? = nil
+    @State private var isDraggingAssistive: Bool = false
     @State private var edgeSwipeX: CGFloat = 0
     @State private var sheetDragY: CGFloat = 0
     @State private var pullOffset: CGFloat = 0
@@ -202,7 +214,7 @@ struct ContentView: View {
             }
         }
         .environment(\.colorScheme, store.theme.isLight ? .light : .dark)
-        .preferredColorScheme(store.isPreviewMode ? (topBleedAppearance(for: store.activePreviewPage).forceDarkStatusBar ? .dark : .light) : (store.theme.isLight ? .light : .dark))
+        .preferredColorScheme((store.isPreviewMode || isFullScreenEdit) ? (topBleedAppearance(for: store.isPreviewMode ? store.activePreviewPage : store.currentPage).forceDarkStatusBar ? .dark : .light) : (store.theme.isLight ? .light : .dark))
         .sheet(isPresented: $showVault) {
             VaultSheet(store: store)
         }
@@ -699,26 +711,52 @@ struct ContentView: View {
                         .zIndex(2800)
                     }
 
-                    Button(action: { store.exitPreview() }) {
+                    let curPos = assistivePos ?? CGPoint(x: geo.size.width - 31, y: max(110, min(geo.size.height - 110, geo.size.height * 0.74)))
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .fill(Color.black.opacity(isDraggingAssistive ? 0.78 : 0.56))
+                            .frame(width: 48, height: 48)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .stroke(Color.white.opacity(isDraggingAssistive ? 0.45 : 0.24), lineWidth: 1.0)
+                            )
+                            .shadow(color: Color.black.opacity(0.32), radius: 10, y: 3)
+
+                        Circle()
+                            .fill(Color.white.opacity(0.16))
+                            .frame(width: 32, height: 32)
+                            .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1.0))
+
                         Image(systemName: "pencil")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(store.theme.primaryText.opacity(0.75))
-                            .frame(width: 24, height: 34)
-                            .background(store.theme.card.opacity(0.52))
-                            .clipShape(Capsule())
-                            .overlay(Capsule().stroke(store.theme.border.opacity(0.65), lineWidth: 0.7))
-                            .shadow(color: Color.black.opacity(0.14), radius: 4, y: 1)
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundColor(.white)
                     }
-                    .buttonStyle(StudioTapScaleStyle())
-                    .position(
-                        x: geo.size.width - 15,
-                        y: max(96, min(geo.size.height - 96, geo.size.height * exitBtnRatio))
-                    )
+                    .scaleEffect(isDraggingAssistive ? 1.08 : 1.0)
+                    .opacity(isDraggingAssistive ? 1.0 : 0.80)
+                    .contentShape(Rectangle())
+                    .position(curPos)
+                    .onTapGesture {
+                        StudioHaptics.medium()
+                        store.exitPreview()
+                    }
                     .gesture(
-                        DragGesture(minimumDistance: 8)
+                        DragGesture(minimumDistance: 6)
                             .onChanged { val in
-                                let r = val.location.y / max(1, geo.size.height)
-                                exitBtnRatio = max(0.16, min(0.82, r))
+                                if !isDraggingAssistive {
+                                    StudioHaptics.light()
+                                    isDraggingAssistive = true
+                                }
+                                let nx = max(28, min(geo.size.width - 28, val.location.x))
+                                let ny = max(84, min(geo.size.height - 84, val.location.y))
+                                assistivePos = CGPoint(x: nx, y: ny)
+                            }
+                            .onEnded { val in
+                                let snapX: CGFloat = (val.location.x < geo.size.width / 2.0) ? 31 : (geo.size.width - 31)
+                                let snapY = max(84, min(geo.size.height - 84, val.location.y))
+                                withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                                    assistivePos = CGPoint(x: snapX, y: snapY)
+                                    isDraggingAssistive = false
+                                }
                             }
                     )
                     .zIndex(3000)
@@ -830,20 +868,49 @@ struct ContentView: View {
     // =========================================================================
 
     private var editModeView: some View {
-        ZStack {
+        let topBleedInfo = topBleedAppearance(for: store.currentPage)
+        return ZStack {
+            if isFullScreenEdit {
+                store.theme.bg.ignoresSafeArea()
+                if store.currentPage.topBleedAccent {
+                    VStack(spacing: 0) {
+                        topBleedInfo.color
+                            .frame(height: 112)
+                        Spacer(minLength: 0)
+                    }
+                    .ignoresSafeArea(edges: .top)
+                }
+                if store.currentPage.bottomBleedCard {
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        store.theme.card
+                            .frame(height: 82)
+                    }
+                    .ignoresSafeArea(edges: .bottom)
+                }
+            }
+
             VStack(spacing: 0) {
-                topBar
+                if !isFullScreenEdit {
+                    topBar
+                }
 
                 GeometryReader { geo in
+                    let bottomShift: Double = {
+                        guard isFullScreenEdit, store.currentPage.builtHeight > 100 else { return 0 }
+                        return max(0, Double(geo.size.height) - store.currentPage.builtHeight)
+                    }()
+
                     ZStack(alignment: store.currentPage.kind == .sheet ? .bottom : .topLeading) {
                         Color.clear
                             .contentShape(Rectangle())
                             .onTapGesture {
-                                if store.selectedId != nil {
-                                    withAnimation(.easeOut(duration: 0.14)) {
+                                withAnimation(.easeOut(duration: 0.14)) {
+                                    if store.selectedId != nil {
                                         store.selectedId = nil
                                         activePopover = .none
                                     }
+                                    showEditAssistiveMenu = false
                                 }
                             }
 
@@ -864,7 +931,7 @@ struct ContentView: View {
                                 .allowsHitTesting(false)
 
                                 ForEach(store.sortedPieces) { piece in
-                                    draggableItem(piece)
+                                    draggableItem(piece, yShift: 0)
                                 }
                             }
                             .frame(width: geo.size.width, height: shH)
@@ -872,29 +939,48 @@ struct ContentView: View {
                         } else if store.pieces.isEmpty {
                             emptyHint
                         } else if store.currentPage.contentHeight > Double(geo.size.height) + 12 {
-                            ScrollView(.vertical, showsIndicators: false) {
-                                ZStack(alignment: .topLeading) {
-                                    Color.clear
-                                        .contentShape(Rectangle())
-                                        .onTapGesture {
-                                            if store.selectedId != nil {
+                            let pinnedTop = store.sortedPieces.filter { $0.pinMode == .top }
+                            let pinnedBottom = store.sortedPieces.filter { $0.pinMode == .bottom }
+                            let scrollingPieces = store.sortedPieces.filter { $0.pinMode == .none }
+
+                            ZStack(alignment: .topLeading) {
+                                ScrollView(.vertical, showsIndicators: false) {
+                                    ZStack(alignment: .topLeading) {
+                                        Color.clear
+                                            .contentShape(Rectangle())
+                                            .onTapGesture {
                                                 withAnimation(.easeOut(duration: 0.14)) {
                                                     store.selectedId = nil
                                                     activePopover = .none
+                                                    showEditAssistiveMenu = false
                                                 }
                                             }
+                                        ForEach(isFullScreenEdit ? scrollingPieces : store.sortedPieces) { piece in
+                                            draggableItem(piece, yShift: 0)
                                         }
-                                    ForEach(store.sortedPieces) { piece in
-                                        draggableItem(piece)
+                                    }
+                                    .frame(width: geo.size.width, height: CGFloat(store.currentPage.contentHeight))
+                                }
+                                .frame(width: geo.size.width, height: geo.size.height)
+
+                                if isFullScreenEdit {
+                                    ForEach(pinnedTop) { piece in
+                                        draggableItem(piece, yShift: 0)
+                                    }
+                                    ForEach(pinnedBottom) { piece in
+                                        draggableItem(piece, yShift: bottomShift)
                                     }
                                 }
-                                .frame(width: geo.size.width, height: CGFloat(store.currentPage.contentHeight))
                             }
                             .frame(width: geo.size.width, height: geo.size.height)
                         } else {
                             ForEach(store.sortedPieces) { piece in
-                                draggableItem(piece)
+                                draggableItem(piece, yShift: (isFullScreenEdit && piece.pinMode == .bottom) ? bottomShift : 0)
                             }
+                        }
+
+                        if isFullScreenEdit {
+                            editFullScreenAssistiveLayer(geo: geo)
                         }
                     }
                     .frame(width: geo.size.width, height: geo.size.height)
@@ -921,14 +1007,135 @@ struct ContentView: View {
         }
     }
 
-    private func draggableItem(_ piece: CanvasPiece) -> some View {
-        DraggableCanvasPieceView(
-            piece: piece,
+    @ViewBuilder
+    private func editFullScreenAssistiveLayer(geo: GeometryProxy) -> some View {
+        let curPos = assistivePos ?? CGPoint(x: geo.size.width - 31, y: max(110, min(geo.size.height - 110, geo.size.height * 0.74)))
+
+        if showEditAssistiveMenu {
+            VStack {
+                HStack(spacing: 6) {
+                    editQuickChip(icon: "square.grid.2x2.fill", title: "Kho", active: false) {
+                        showEditAssistiveMenu = false
+                        showVaultSheet = true
+                    }
+                    editQuickChip(icon: "doc.on.doc.fill", title: "Trang", active: false) {
+                        showEditAssistiveMenu = false
+                        showPagesSheet = true
+                    }
+                    editQuickChip(icon: isCanvasLocked ? "lock.fill" : "lock.open", title: isCanvasLocked ? "Mở" : "Khóa", active: isCanvasLocked) {
+                        isCanvasLocked.toggle()
+                        store.showToast(isCanvasLocked ? "🔒 Đã khóa vị trí" : "🔓 Đã mở khóa kéo thả")
+                    }
+                    editQuickChip(icon: "eye.fill", title: "Xem", active: false) {
+                        showEditAssistiveMenu = false
+                        store.enterPreview()
+                    }
+                    editQuickChip(icon: "arrow.down.right.and.arrow.up.left", title: "Thu", active: false) {
+                        showEditAssistiveMenu = false
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                            isFullScreenEdit = false
+                        }
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(Color.black.opacity(0.84))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(Color.white.opacity(0.22), lineWidth: 0.9))
+                .shadow(color: Color.black.opacity(0.35), radius: 12, y: 4)
+                .padding(.top, 10)
+                Spacer()
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .zIndex(2900)
+        }
+
+        ZStack {
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .fill(Color.black.opacity(isDraggingAssistive || showEditAssistiveMenu ? 0.82 : 0.58))
+                .frame(width: 48, height: 48)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        .stroke((showEditAssistiveMenu ? store.theme.accent : Color.white).opacity(0.42), lineWidth: 1.0)
+                )
+                .shadow(color: Color.black.opacity(0.32), radius: 10, y: 3)
+
+            Circle()
+                .fill(Color.white.opacity(0.16))
+                .frame(width: 32, height: 32)
+                .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1.0))
+
+            Image(systemName: showEditAssistiveMenu ? "xmark" : "slider.horizontal.3")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundColor(.white)
+        }
+        .scaleEffect(isDraggingAssistive ? 1.08 : 1.0)
+        .opacity(isDraggingAssistive || showEditAssistiveMenu ? 1.0 : 0.82)
+        .contentShape(Rectangle())
+        .position(curPos)
+        .onTapGesture {
+            StudioHaptics.medium()
+            withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+                showEditAssistiveMenu.toggle()
+            }
+        }
+        .gesture(
+            DragGesture(minimumDistance: 6)
+                .onChanged { val in
+                    if !isDraggingAssistive {
+                        StudioHaptics.light()
+                        isDraggingAssistive = true
+                    }
+                    let nx = max(28, min(geo.size.width - 28, val.location.x))
+                    let ny = max(84, min(geo.size.height - 84, val.location.y))
+                    assistivePos = CGPoint(x: nx, y: ny)
+                }
+                .onEnded { val in
+                    let snapX: CGFloat = (val.location.x < geo.size.width / 2.0) ? 31 : (geo.size.width - 31)
+                    let snapY = max(84, min(geo.size.height - 84, val.location.y))
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                        assistivePos = CGPoint(x: snapX, y: snapY)
+                        isDraggingAssistive = false
+                    }
+                }
+        )
+        .zIndex(3000)
+    }
+
+    private func editQuickChip(icon: String, title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: {
+            StudioHaptics.selection()
+            action()
+        }) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 10.5, weight: .bold))
+                Text(title)
+                    .font(.system(size: 10.5, weight: .bold))
+            }
+            .foregroundColor(active ? Color(studioHex: "#080A0E") : .white)
+            .padding(.horizontal, 9)
+            .frame(height: 30)
+            .background(active ? Color(studioHex: "#F8C040") : Color.white.opacity(0.14))
+            .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func draggableItem(_ piece: CanvasPiece, yShift: Double) -> some View {
+        var displayPiece = piece
+        if abs(yShift) > 0.1 {
+            displayPiece.y += yShift
+        }
+        return DraggableCanvasPieceView(
+            piece: displayPiece,
             theme: store.theme,
             globalRadius: store.globalRadius,
             globalBorder: store.globalBorder,
             globalSurface: store.globalSurface,
             isSelected: store.selectedId == piece.id,
+            isLocked: isCanvasLocked,
             onSelect: {
                 if store.selectedId != piece.id {
                     StudioHaptics.soft()
@@ -973,6 +1180,43 @@ struct ContentView: View {
             .buttonStyle(.plain)
 
             Spacer()
+
+            Button(action: {
+                StudioHaptics.medium()
+                showEditAssistiveMenu = false
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                    isFullScreenEdit = true
+                }
+                let wInt = Int(round(UIScreen.main.bounds.width))
+                let hInt = Int(round(UIScreen.main.bounds.height))
+                store.showToast("⤢ Sửa Full Tràn Viền · Máy \(wInt)×\(hInt)")
+            }) {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(store.theme.accent)
+                    .frame(width: 31, height: 31)
+                    .background(store.theme.card)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(store.theme.accent.opacity(0.45), lineWidth: 0.9))
+            }
+            .buttonStyle(StudioTapScaleStyle())
+
+            if !store.pieces.isEmpty {
+                Button(action: {
+                    StudioHaptics.medium()
+                    isCanvasLocked.toggle()
+                    store.showToast(isCanvasLocked ? "🔒 Đã khóa vị trí — chạm chọn không bị xê dịch" : "🔓 Đã mở khóa kéo thả tự do")
+                }) {
+                    Image(systemName: isCanvasLocked ? "lock.fill" : "lock.open")
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundColor(isCanvasLocked ? Color(studioHex: "#080A0E") : store.theme.mutedText)
+                        .frame(width: 31, height: 31)
+                        .background(isCanvasLocked ? Color(studioHex: "#F8C040") : store.theme.card)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(isCanvasLocked ? Color(studioHex: "#F8C040") : store.theme.border, lineWidth: 0.9))
+                }
+                .buttonStyle(StudioTapScaleStyle())
+            }
 
             if !store.pieces.isEmpty || store.pages.count > 1 {
                 Button(action: {
