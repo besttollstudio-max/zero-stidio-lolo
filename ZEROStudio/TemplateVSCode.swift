@@ -50,12 +50,12 @@ extension AppTemplateBuilder {
         let lines: [(String, StudioSemanticTone)] = [
             ("import Foundation", .purple),
             ("final class AdminServerAPI {", .accent),
-            ("  static let base = "/api/v4"", .green),
+            ("  static let base = \"/api/v4\"", .green),
             ("  func fetchOnline() async -> Int {", .cyan),
-            ("    return await get("/realtime")", .neutral),
+            ("    return await get(\"/realtime\")", .neutral),
             ("  }", .neutral),
             ("  func setMaintenance(_ on: Bool) {", .cyan),
-            ("    post("/ops/maint", on)", .amber),
+            ("    post(\"/ops/maint\", on)", .amber),
             ("  }", .neutral),
             ("}", .neutral)
         ]

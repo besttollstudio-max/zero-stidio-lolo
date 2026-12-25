@@ -51,6 +51,7 @@ final class PageCraft {
         tap: StudioTapActionType = .none,
         targetPage: String = "",
         targetPiece: String = "",
+        altText: String = "",
         toast: String = "",
         hidden: Bool = false,
         motion: StudioMotionEffect = .none,
@@ -70,7 +71,7 @@ final class PageCraft {
             accentOn: accent, isToggledOn: toggled,
             badgeText: placeholder,
             tapAction: tap, targetPageId: targetPage, targetPieceId: targetPiece,
-            actionToast: toast, isHiddenByDefault: hidden,
+            altText: altText, actionToast: toast, isHiddenByDefault: hidden,
             motionEffect: motion, pinMode: pin, hScrollGroup: hScroll,
             radioGroup: radio, isDefaultSelected: isDefault, syncText: syncText
         ))
@@ -86,6 +87,7 @@ final class PageCraft {
         tap: StudioTapActionType = .none,
         targetPage: String = "",
         targetPiece: String = "",
+        altText: String = "",
         altSymbol: String = "",
         altTone: StudioSemanticTone? = nil,
         toast: String = "",
@@ -104,7 +106,7 @@ final class PageCraft {
             x: x, y: y, width: size, height: size, zIndex: zTop,
             iconSymbol: symbol, semanticTone: tone,
             tapAction: tap, targetPageId: targetPage, targetPieceId: targetPiece,
-            altSymbol: altSymbol, altTone: altTone, actionToast: toast, isHiddenByDefault: hidden,
+            altText: altText, altSymbol: altSymbol, altTone: altTone, actionToast: toast, isHiddenByDefault: hidden,
             motionEffect: motion, pinMode: pin, hScrollGroup: hScroll,
             radioGroup: radio, isDefaultSelected: isDefault, syncText: syncText
         ))
