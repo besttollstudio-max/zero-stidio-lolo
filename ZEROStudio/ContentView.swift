@@ -53,7 +53,7 @@ struct DraggableCanvasPieceView: View {
             .position(x: displayX, y: displayY)
             .zIndex(Double(piece.zIndex) + (isDragging ? 1000 : 0))
             .gesture(
-                DragGesture(minimumDistance: 0)
+                DragGesture(minimumDistance: 0, coordinateSpace: .global)
                     .onChanged { val in
                         if !isDragging {
                             isDragging = true
@@ -148,10 +148,11 @@ struct ContentView: View {
     @State private var assistivePos: CGPoint? = nil
     @State private var isDraggingAssistive: Bool = false
 
-    // Floating Draggable MOBA 4-Way Precision Pad State (Remembers Position Across Selections!)
+    // Floating Draggable MOBA 4-Way Precision Pad & Standalone Floating "Bấm" Home Button
     @State private var nudgePadPos: CGPoint? = nil
     @State private var nudgePadCollapsed: Bool = false
     @State private var nudgeStepIndex: Int = 1 // 1 = 1px micro-step default
+    @State private var actionBtnPos: CGPoint? = nil
 
     var body: some View {
         ZStack {
@@ -282,8 +283,20 @@ struct ContentView: View {
                             .zIndex(2400)
                         }
 
-                        // Standalone Floating Draggable MOBA 4-Way Micro-Nudge Pad (AssistiveTouch Style!)
+                        // Standalone Floating Draggable "Bấm" Button (AssistiveTouch Home-Pencil Style!) + MOBA 4-Way Pad
                         if let sel = store.selectedPiece {
+                            FloatingActionHomeButton(
+                                linkBadge: store.linkBadge(for: sel),
+                                isOpen: popoverMode == .action,
+                                canvasSize: geo.size,
+                                position: $actionBtnPos
+                            ) {
+                                StudioHaptics.selection()
+                                withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
+                                    popoverMode = (popoverMode == .action) ? .none : .action
+                                }
+                            }
+
                             FloatingMobaNudgePad(
                                 piece: sel,
                                 canvasSize: geo.size,
@@ -703,26 +716,33 @@ struct ContentView: View {
                         .foregroundColor(.white)
                 }
                 .position(curPos)
-                .onTapGesture { store.exitPreview() }
                 .gesture(
-                    DragGesture(minimumDistance: 6)
+                    DragGesture(minimumDistance: 0, coordinateSpace: .named("studio_preview_canvas"))
                         .onChanged { val in
-                            isDraggingAssistive = true
-                            let nx = max(26, min(geo.size.width - 26, val.location.x))
-                            let ny = max(72, min(geo.size.height - 72, val.location.y))
-                            assistivePos = CGPoint(x: nx, y: ny)
+                            let dist = hypot(val.translation.width, val.translation.height)
+                            if dist > 5 || isDraggingAssistive {
+                                isDraggingAssistive = true
+                                let nx = max(26, min(geo.size.width - 26, val.location.x))
+                                let ny = max(72, min(geo.size.height - 72, val.location.y))
+                                assistivePos = CGPoint(x: nx, y: ny)
+                            }
                         }
                         .onEnded { val in
-                            let snapX: CGFloat = (val.location.x < geo.size.width / 2.0) ? 30 : (geo.size.width - 30)
-                            let snapY = max(72, min(geo.size.height - 72, val.location.y))
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                                assistivePos = CGPoint(x: snapX, y: snapY)
-                                isDraggingAssistive = false
+                            if isDraggingAssistive {
+                                let snapX: CGFloat = (val.location.x < geo.size.width / 2.0) ? 30 : (geo.size.width - 30)
+                                let snapY = max(72, min(geo.size.height - 72, val.location.y))
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                    assistivePos = CGPoint(x: snapX, y: snapY)
+                                    isDraggingAssistive = false
+                                }
+                            } else {
+                                store.exitPreview()
                             }
                         }
                 )
                 .zIndex(3000)
             }
+            .coordinateSpace(name: "studio_preview_canvas")
             .onAppear { store.canvasSize = geo.size }
             .onChange(of: geo.size) { newSize in store.canvasSize = newSize }
         }
@@ -733,14 +753,12 @@ struct ContentView: View {
     // =========================================================================
 
     private func selectedMicroBar(_ sel: CanvasPiece) -> some View {
-        let link = store.linkBadge(for: sel)
-
-        return HStack(spacing: 5) {
+        HStack(spacing: 6) {
             Text(store.pieceDisplayName(sel))
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                 .foregroundColor(ZeroTheme.textWhite)
                 .lineLimit(1)
-                .padding(.leading, 5)
+                .padding(.leading, 6)
 
             Spacer(minLength: 2)
 
@@ -750,43 +768,15 @@ struct ContentView: View {
                     popoverMode = (popoverMode == .adjust) ? .none : .adjust
                 }
             }) {
-                HStack(spacing: 3) {
-                    Image(systemName: sel.pieceType == .text ? "textformat" : "slider.horizontal.3").font(.system(size: 9.5, weight: .bold))
-                    Text("Sửa").font(.system(size: 10, weight: .bold, design: .monospaced))
+                HStack(spacing: 3.5) {
+                    Image(systemName: sel.pieceType == .text ? "textformat" : "slider.horizontal.3").font(.system(size: 10, weight: .bold))
+                    Text("Sửa").font(.system(size: 10.5, weight: .bold, design: .monospaced))
                 }
                 .foregroundColor(popoverMode == .adjust ? ZeroTheme.bgOuter : ZeroTheme.cyan)
-                .padding(.horizontal, 8).frame(height: 28)
+                .padding(.horizontal, 10).frame(height: 29)
                 .background(popoverMode == .adjust ? ZeroTheme.cyan : ZeroTheme.bgInput)
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(ZeroTheme.cyan.opacity(0.45), lineWidth: 0.8))
-            }
-            .buttonStyle(.plain)
-
-            Button(action: {
-                StudioHaptics.selection()
-                withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
-                    popoverMode = (popoverMode == .action) ? .none : .action
-                }
-            }) {
-                HStack(spacing: 3) {
-                    if let l = link {
-                        Text(l.text)
-                            .font(.system(size: 9.8, weight: .bold, design: .monospaced))
-                            .lineLimit(1)
-                    } else {
-                        Image(systemName: "bolt.fill").font(.system(size: 9.2, weight: .bold))
-                        Text("Bấm").font(.system(size: 10, weight: .bold, design: .monospaced))
-                    }
-                }
-                .foregroundColor((popoverMode == .action || link != nil) ? ((link?.isBroken == true) ? .white : ZeroTheme.bgOuter) : ZeroTheme.textMuted)
-                .padding(.horizontal, 8.5).frame(height: 28)
-                .background(
-                    (link != nil)
-                        ? link!.color
-                        : (popoverMode == .action ? ZeroTheme.green : ZeroTheme.bgInput)
-                )
-                .clipShape(Capsule())
-                .overlay(Capsule().stroke(ZeroTheme.green.opacity(0.45), lineWidth: 0.8))
             }
             .buttonStyle(.plain)
 
@@ -1131,25 +1121,27 @@ struct ContentView: View {
     }
 
     // =========================================================================
-    // MARK: - 1-TAP VISUAL ACTION POPOVER ("BẤM → MỞ TRANG NÀO?")
+    // MARK: - CLEAN & SIMPLE ACTION POPOVER (RESTORED v3.0 FLOW + VISUAL LINK TAG)
     // =========================================================================
 
     private func actionPopover(_ sel: CanvasPiece) -> some View {
-        let otherPages = store.pages.filter { $0.id != store.currentPageId }
+        let link = store.linkBadge(for: sel)
         let linkedDest = (sel.tapAction == .navigatePage || sel.tapAction == .openSheet) ? store.page(by: sel.targetPageId) : nil
-        let badge = store.linkBadge(for: sel)
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
-                if let b = badge {
-                    Text("\(store.currentPage.name) \(b.text)")
-                        .font(.system(size: 10.2, weight: .bold, design: .monospaced))
-                        .foregroundColor(b.isBroken ? ZeroTheme.red : b.color)
+                Text("KHI BẤM Ở CHẾ ĐỘ XEM")
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundColor(ZeroTheme.green)
+
+                if let l = link {
+                    Text(l.text)
+                        .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                        .foregroundColor(l.isBroken ? .white : ZeroTheme.bgOuter)
+                        .padding(.horizontal, 6.5).padding(.vertical, 2)
+                        .background(l.color)
+                        .clipShape(Capsule())
                         .lineLimit(1)
-                } else {
-                    Text("CHỌN TRANG MUỐN MỞ KHI BẤM")
-                        .font(.system(size: 9.8, weight: .bold, design: .monospaced))
-                        .foregroundColor(ZeroTheme.textMuted)
                 }
 
                 Spacer(minLength: 4)
@@ -1159,28 +1151,15 @@ struct ContentView: View {
                         popoverMode = .none
                         store.switchEditPage(dest.id)
                     }) {
-                        HStack(spacing: 3) {
+                        HStack(spacing: 2.5) {
                             Text("Qua sửa")
-                            Image(systemName: "arrow.up.right")
-                                .font(.system(size: 9, weight: .bold))
+                            Image(systemName: "arrow.up.right").font(.system(size: 8.5, weight: .bold))
                         }
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundColor(ZeroTheme.bgOuter)
-                        .padding(.horizontal, 8.5).frame(height: 24)
-                        .background(ZeroTheme.cyan)
+                        .font(.system(size: 9.6, weight: .bold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.cyan)
+                        .padding(.horizontal, 7.5).frame(height: 23)
+                        .background(ZeroTheme.badgeCyanBg)
                         .clipShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                if sel.tapAction != .none {
-                    Button(action: { store.unlinkPiece(sel.id) }) {
-                        Text("Hủy nối")
-                            .font(.system(size: 9.8, weight: .bold, design: .monospaced))
-                            .foregroundColor(ZeroTheme.red)
-                            .padding(.horizontal, 8).frame(height: 24)
-                            .background(ZeroTheme.badgeRedBg)
-                            .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -1188,134 +1167,83 @@ struct ContentView: View {
                 Button("Đóng") {
                     withAnimation(.easeOut(duration: 0.16)) { popoverMode = .none }
                 }
-                .font(.system(size: 10.2, weight: .semibold, design: .monospaced))
+                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                 .foregroundColor(ZeroTheme.textMuted)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(otherPages) { pg in
-                            let isLinked = (sel.tapAction == .navigatePage || sel.tapAction == .openSheet) && sel.targetPageId == pg.id
-                            let tint = pg.kind == .sheet ? ZeroTheme.cyan : ZeroTheme.green
-                            Button(action: {
-                                store.linkPiece(sel.id, toPage: pg)
-                            }) {
-                                HStack(spacing: 4) {
-                                    Image(systemName: pg.kind == .sheet ? "arrow.up.square.fill" : "arrow.right.circle.fill")
-                                        .font(.system(size: 10, weight: .bold))
-                                    Text(pg.name)
-                                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                                }
-                                .foregroundColor(isLinked ? ZeroTheme.bgOuter : tint)
-                                .padding(.horizontal, 10).frame(height: 31)
-                                .background(isLinked ? tint : (pg.kind == .sheet ? ZeroTheme.badgeCyanBg : ZeroTheme.badgeGreenBg))
-                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(tint.opacity(isLinked ? 1.0 : 0.45), lineWidth: 1))
-                            }
-                            .buttonStyle(ZeroScaleButtonStyle(scale: 0.95))
-                        }
-
-                        let isBack = sel.tapAction == .goBack
-                        Button(action: {
-                            StudioHaptics.selection()
-                            store.updatePiece(sel.id) {
-                                $0.tapAction = .goBack
-                                $0.targetPageId = ""
-                            }
-                            store.showToast("✓ Đã đặt nút ← Quay lại trang trước")
-                        }) {
-                            HStack(spacing: 4) {
-                                Image(systemName: "chevron.left.circle.fill").font(.system(size: 10, weight: .bold))
-                                Text("Quay lại").font(.system(size: 10.2, weight: .bold, design: .monospaced))
-                            }
-                            .foregroundColor(isBack ? ZeroTheme.bgOuter : ZeroTheme.amber)
-                            .padding(.horizontal, 10).frame(height: 31)
-                            .background(isBack ? ZeroTheme.amber : ZeroTheme.badgeAmberBg)
-                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(ZeroTheme.amber.opacity(0.5), lineWidth: 1))
-                        }
-                        .buttonStyle(ZeroScaleButtonStyle(scale: 0.95))
-                    }
-                }
-
-                HStack(spacing: 7) {
-                    Button(action: {
-                        popoverMode = .none
-                        store.createAndLinkPage(from: sel.id, kind: .screen, jumpToNewPage: true)
-                    }) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "plus.rectangle.fill").font(.system(size: 10.5, weight: .bold))
-                            Text("Tạo Trang Mới & Nối").font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                        }
-                        .foregroundColor(ZeroTheme.green)
-                        .frame(maxWidth: .infinity).frame(height: 33)
-                        .background(ZeroTheme.badgeGreenBg)
-                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(ZeroTheme.green.opacity(0.5), lineWidth: 1))
-                    }
-                    .buttonStyle(ZeroScaleButtonStyle())
-
-                    Button(action: {
-                        popoverMode = .none
-                        store.createAndLinkPage(from: sel.id, kind: .sheet, jumpToNewPage: true)
-                    }) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "rectangle.bottomhalf.inset.filled").font(.system(size: 10.5, weight: .bold))
-                            Text("Tạo Bảng & Nối").font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                        }
-                        .foregroundColor(ZeroTheme.cyan)
-                        .frame(maxWidth: .infinity).frame(height: 33)
-                        .background(ZeroTheme.badgeCyanBg)
-                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(ZeroTheme.cyan.opacity(0.5), lineWidth: 1))
-                    }
-                    .buttonStyle(ZeroScaleButtonStyle())
-                }
-            }
-
-            Rectangle().fill(ZeroTheme.hairline).frame(height: 1)
-
+            // Single simple row of all actions (exact v3.0 style!)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 5) {
-                    let extras: [StudioTapActionType] = [.toggleState, .toggleVisibility, .openAlert, .showToast]
-                    ForEach(extras) { act in
+                    ForEach(StudioTapActionType.allCases) { act in
                         let on = sel.tapAction == act
                         Button(action: {
                             StudioHaptics.selection()
+                            store.recordUndoCheckpoint()
                             store.updatePiece(sel.id) {
                                 $0.tapAction = act
-                                if act == .toggleState && $0.pieceType == .icon && $0.altSymbol.isEmpty {
+                                if act == .none {
+                                    $0.targetPageId = ""
+                                    $0.targetPieceId = ""
+                                } else if act == .toggleState && $0.pieceType == .icon && $0.altSymbol.isEmpty {
                                     $0.altSymbol = StudioIconCatalog.oppositeSymbol(for: $0.iconSymbol)
                                 }
                             }
                         }) {
-                            HStack(spacing: 3.5) {
-                                Image(systemName: act.icon).font(.system(size: 9.2, weight: .bold))
-                                Text(act.title).font(.system(size: 9.6, weight: on ? .bold : .medium, design: .monospaced))
+                            HStack(spacing: 4) {
+                                Image(systemName: act.icon).font(.system(size: 9.5, weight: .bold))
+                                Text(act.title).font(.system(size: 9.8, weight: on ? .bold : .medium, design: .monospaced))
                             }
-                            .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textMuted)
-                            .padding(.horizontal, 9).frame(height: 26)
-                            .background(on ? ZeroTheme.purple : ZeroTheme.bgInput)
+                            .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                            .padding(.horizontal, 9).frame(height: 29)
+                            .background(on ? ZeroTheme.green : ZeroTheme.bgInput)
                             .clipShape(Capsule())
                         }
                         .buttonStyle(.plain)
                     }
+                }
+            }
 
-                    Button(action: {
-                        StudioHaptics.selection()
-                        store.updatePiece(sel.id) { $0.isHiddenByDefault.toggle() }
-                    }) {
-                        HStack(spacing: 3.5) {
-                            Image(systemName: sel.isHiddenByDefault ? "eye.slash.fill" : "eye.fill").font(.system(size: 9))
-                            Text(sel.isHiddenByDefault ? "Ẩn sẵn" : "Hiện sẵn").font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+            if sel.tapAction == .navigatePage || sel.tapAction == .openSheet {
+                let wantSheet = (sel.tapAction == .openSheet)
+                let list = wantSheet ? store.sheetPages : store.screenPages
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(list) { pg in
+                            let on = sel.targetPageId == pg.id
+                            Button(action: {
+                                StudioHaptics.selection()
+                                store.recordUndoCheckpoint()
+                                store.updatePiece(sel.id) { $0.targetPageId = pg.id }
+                                store.showToast("✓ Đã nối → \(pg.name)")
+                            }) {
+                                HStack(spacing: 3.5) {
+                                    if on {
+                                        Image(systemName: "checkmark").font(.system(size: 8.8, weight: .bold))
+                                    }
+                                    Text(pg.name)
+                                }
+                                .font(.system(size: 10.2, weight: on ? .bold : .medium, design: .monospaced))
+                                .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                                .padding(.horizontal, 10).frame(height: 28)
+                                .background(on ? ZeroTheme.cyan : ZeroTheme.bgInput)
+                                .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .foregroundColor(sel.isHiddenByDefault ? ZeroTheme.bgOuter : ZeroTheme.textMuted)
-                        .padding(.horizontal, 8.5).frame(height: 26)
-                        .background(sel.isHiddenByDefault ? ZeroTheme.amber : ZeroTheme.bgInput)
-                        .clipShape(Capsule())
+                        Button(action: {
+                            let newPg = store.addPage(kind: wantSheet ? .sheet : .screen, switchToIt: false)
+                            store.updatePiece(sel.id) { $0.targetPageId = newPg.id }
+                            store.showToast("✓ Đã tạo & nối → \(newPg.name)")
+                        }) {
+                            Text(wantSheet ? "+ Tạo bảng" : "+ Tạo trang")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.cyan)
+                                .padding(.horizontal, 10).frame(height: 28)
+                                .background(ZeroTheme.badgeCyanBg)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
 
@@ -1331,7 +1259,7 @@ struct ContentView: View {
                             }
                             .font(.system(size: 10, weight: on ? .bold : .medium, design: .monospaced))
                             .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
-                            .padding(.horizontal, 10).frame(height: 26)
+                            .padding(.horizontal, 10).frame(height: 27)
                             .background(on ? ZeroTheme.cyan : ZeroTheme.bgInput)
                             .clipShape(Capsule())
                         }
@@ -1389,8 +1317,8 @@ struct ContentView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
 
-            if sel.tapAction == .openAlert || sel.tapAction == .showToast {
-                TextField(sel.tapAction == .openAlert ? "Nội dung hộp thoại..." : "Nội dung thông báo...", text: Binding(
+            if sel.tapAction != .none {
+                TextField(sel.tapAction == .openAlert ? "Nội dung hộp thoại..." : "Thông báo khi bấm (tùy chọn)...", text: Binding(
                     get: { sel.actionToast },
                     set: { v in store.updatePiece(sel.id) { $0.actionToast = v } }
                 ))
@@ -1399,6 +1327,24 @@ struct ContentView: View {
                 .padding(.horizontal, 9).frame(height: 32)
                 .background(ZeroTheme.bgInputActive)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+
+            HStack(spacing: 6) {
+                Button(action: {
+                    StudioHaptics.selection()
+                    store.updatePiece(sel.id) { $0.isHiddenByDefault.toggle() }
+                }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: sel.isHiddenByDefault ? "eye.slash.fill" : "eye.fill").font(.system(size: 9.5))
+                        Text(sel.isHiddenByDefault ? "Ẩn lúc đầu" : "Hiện sẵn").font(.system(size: 9.8, weight: .semibold, design: .monospaced))
+                    }
+                    .foregroundColor(sel.isHiddenByDefault ? ZeroTheme.bgOuter : ZeroTheme.textMuted)
+                    .padding(.horizontal, 9).frame(height: 26)
+                    .background(sel.isHiddenByDefault ? ZeroTheme.cyan : ZeroTheme.bgInput)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                Spacer()
             }
         }
         .padding(11)

@@ -61,7 +61,8 @@ struct FloatingMobaNudgePad: View {
     @Binding var stepIndex: Int
     let onNudge: (Double, Double, Bool) -> Void
 
-    @State private var dragDelta: CGSize = .zero
+    @State private var dragStartCenter: CGPoint? = nil
+    @State private var liveDragCenter: CGPoint? = nil
     @State private var isDraggingPad: Bool = false
 
     private let stepValues: [Double] = [0.5, 1.0, 2.0, 5.0]
@@ -79,6 +80,13 @@ struct FloatingMobaNudgePad: View {
     private var padWidth: CGFloat { isCollapsed ? 52 : 178 }
     private var padHeight: CGFloat { isCollapsed ? 52 : 196 }
 
+    private var defaultCenter: CGPoint {
+        CGPoint(
+            x: max(96, canvasSize.width - 98),
+            y: max(120, min(canvasSize.height - 170, canvasSize.height * 0.62))
+        )
+    }
+
     private func clampedCenter(_ raw: CGPoint) -> CGPoint {
         let halfW = padWidth / 2.0 + 6
         let halfH = padHeight / 2.0 + 6
@@ -93,12 +101,10 @@ struct FloatingMobaNudgePad: View {
     }
 
     private var resolvedCenter: CGPoint {
-        let fallback = CGPoint(
-            x: max(96, canvasSize.width - 98),
-            y: max(120, min(canvasSize.height - 170, canvasSize.height * 0.62))
-        )
-        let base = position ?? fallback
-        return clampedCenter(CGPoint(x: base.x + dragDelta.width, y: base.y + dragDelta.height))
+        if let live = liveDragCenter {
+            return live
+        }
+        return clampedCenter(position ?? defaultCenter)
     }
 
     private func fmtCoord(_ v: Double) -> String {
@@ -118,16 +124,16 @@ struct FloatingMobaNudgePad: View {
         .zIndex(2600)
     }
 
-    // MARK: - Collapsed AssistiveTouch Home-Style Orb (Draggable Anywhere!)
+    // MARK: - Collapsed AssistiveTouch Home-Style Orb (120Hz Global-Space Drag + Crisp Tap!)
 
     private var assistiveOrbView: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(ZeroTheme.bgInner.opacity(isDraggingPad ? 0.96 : 0.86))
+                .fill(ZeroTheme.bgInner.opacity(isDraggingPad ? 0.96 : 0.88))
                 .frame(width: 52, height: 52)
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(ZeroTheme.cyan.opacity(isDraggingPad ? 0.9 : 0.55), lineWidth: 1.2)
+                        .stroke(ZeroTheme.cyan.opacity(isDraggingPad ? 0.92 : 0.55), lineWidth: 1.2)
                 )
                 .shadow(color: Color.black.opacity(0.48), radius: 10, y: 4)
 
@@ -141,21 +147,47 @@ struct FloatingMobaNudgePad: View {
                 .foregroundColor(ZeroTheme.cyan)
         }
         .scaleEffect(isDraggingPad ? 1.07 : 1.0)
+        .animation(.easeOut(duration: 0.12), value: isDraggingPad)
         .contentShape(Rectangle())
-        .onTapGesture {
-            StudioHaptics.medium()
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                isCollapsed = false
-            }
-        }
-        .gesture(padDragGesture)
+        .gesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .onChanged { val in
+                    let dist = hypot(val.translation.width, val.translation.height)
+                    if !isDraggingPad && dist > 5 {
+                        StudioHaptics.soft()
+                        isDraggingPad = true
+                        dragStartCenter = clampedCenter(position ?? defaultCenter)
+                    }
+                    if isDraggingPad, let start = dragStartCenter {
+                        liveDragCenter = clampedCenter(CGPoint(
+                            x: start.x + val.translation.width,
+                            y: start.y + val.translation.height
+                        ))
+                    }
+                }
+                .onEnded { val in
+                    if isDraggingPad, let start = dragStartCenter {
+                        position = clampedCenter(CGPoint(
+                            x: start.x + val.translation.width,
+                            y: start.y + val.translation.height
+                        ))
+                    } else {
+                        StudioHaptics.medium()
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                            isCollapsed = false
+                        }
+                    }
+                    dragStartCenter = nil
+                    liveDragCenter = nil
+                    isDraggingPad = false
+                }
+        )
     }
 
-    // MARK: - Expanded MOBA 4-Way Precision Pad (Big Buttons · Tiny Micro-Step · Draggable!)
+    // MARK: - Expanded MOBA 4-Way Precision Pad (120Hz Global-Space Drag!)
 
     private var expandedMobaPadView: some View {
         VStack(spacing: 6) {
-            // Top Draggable Header Grip + Live X/Y + Minimize to Home Orb
             HStack(spacing: 5) {
                 Image(systemName: "line.3.horizontal")
                     .font(.system(size: 10, weight: .bold))
@@ -187,10 +219,7 @@ struct FloatingMobaNudgePad: View {
             }
             .padding(.horizontal, 8)
             .padding(.top, 7)
-            .contentShape(Rectangle())
-            .gesture(padDragGesture)
 
-            // 4-Way MOBA Directional Cross (52x48 Big Buttons!)
             VStack(spacing: 5) {
                 MobaArrowButton(systemName: "chevron.up", isLocked: piece.isLocked) { first in
                     onNudge(0, -currentStep, first)
@@ -201,7 +230,6 @@ struct FloatingMobaNudgePad: View {
                         onNudge(-currentStep, 0, first)
                     }
 
-                    // Center Step Switcher (Tap to cycle 0.5 / 1px / 2px / 5px)
                     Button(action: {
                         StudioHaptics.selection()
                         stepIndex = (stepIndex + 1) % stepValues.count
@@ -247,23 +275,151 @@ struct FloatingMobaNudgePad: View {
                 .stroke(isDraggingPad ? ZeroTheme.cyan : ZeroTheme.borderInner.opacity(0.75), lineWidth: 1.1)
         )
         .shadow(color: Color.black.opacity(0.52), radius: 14, y: 6)
-        .gesture(padDragGesture)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 6, coordinateSpace: .global)
+                .onChanged { val in
+                    if !isDraggingPad {
+                        StudioHaptics.soft()
+                        isDraggingPad = true
+                        dragStartCenter = clampedCenter(position ?? defaultCenter)
+                    }
+                    if let start = dragStartCenter {
+                        liveDragCenter = clampedCenter(CGPoint(
+                            x: start.x + val.translation.width,
+                            y: start.y + val.translation.height
+                        ))
+                    }
+                }
+                .onEnded { val in
+                    if let start = dragStartCenter {
+                        position = clampedCenter(CGPoint(
+                            x: start.x + val.translation.width,
+                            y: start.y + val.translation.height
+                        ))
+                    }
+                    dragStartCenter = nil
+                    liveDragCenter = nil
+                    isDraggingPad = false
+                }
+        )
+    }
+}
+
+
+// MARK: - Standalone Floating Draggable "Bấm" Button (AssistiveTouch Home-Pencil Style · Big & Easy To Tap!)
+
+struct FloatingActionHomeButton: View {
+    let linkBadge: PieceLinkBadge?
+    let isOpen: Bool
+    let canvasSize: CGSize
+    @Binding var position: CGPoint?
+    let onTap: () -> Void
+
+    @State private var dragStartCenter: CGPoint? = nil
+    @State private var liveDragCenter: CGPoint? = nil
+    @State private var isDragging: Bool = false
+
+    private let btnSize: CGFloat = 56
+
+    private var defaultCenter: CGPoint {
+        CGPoint(
+            x: 38,
+            y: max(120, min(canvasSize.height - 150, canvasSize.height * 0.66))
+        )
     }
 
-    private var padDragGesture: some Gesture {
-        DragGesture(minimumDistance: 5)
-            .onChanged { val in
-                if !isDraggingPad {
-                    StudioHaptics.soft()
-                    isDraggingPad = true
+    private func clampedCenter(_ raw: CGPoint) -> CGPoint {
+        let half = btnSize / 2.0 + 6
+        let minX = min(canvasSize.width / 2.0, half)
+        let maxX = max(canvasSize.width / 2.0, canvasSize.width - half)
+        let minY = min(canvasSize.height / 2.0, half + 6)
+        let maxY = max(canvasSize.height / 2.0, canvasSize.height - half - 62)
+        return CGPoint(
+            x: max(minX, min(maxX, raw.x)),
+            y: max(minY, min(maxY, raw.y))
+        )
+    }
+
+    private var resolvedCenter: CGPoint {
+        if let live = liveDragCenter {
+            return live
+        }
+        return clampedCenter(position ?? defaultCenter)
+    }
+
+    private var accentColor: Color {
+        if let b = linkBadge { return b.color }
+        return ZeroTheme.green
+    }
+
+    private var isActiveStyle: Bool {
+        isOpen || linkBadge != nil
+    }
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 17, style: .continuous)
+                .fill(isActiveStyle ? accentColor.opacity(isDragging ? 0.96 : 0.90) : ZeroTheme.bgInner.opacity(isDragging ? 0.96 : 0.90))
+                .frame(width: btnSize, height: btnSize)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 17, style: .continuous)
+                        .stroke(
+                            isActiveStyle ? Color.white.opacity(0.45) : ZeroTheme.green.opacity(isDragging ? 0.92 : 0.60),
+                            lineWidth: 1.3
+                        )
+                )
+                .shadow(color: Color.black.opacity(0.50), radius: 11, y: 4)
+
+            VStack(spacing: 2.5) {
+                Image(systemName: linkBadge?.icon ?? "bolt.fill")
+                    .font(.system(size: 16, weight: .bold))
+                Text(linkBadge == nil ? "Bấm" : "Đã nối")
+                    .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .foregroundColor(
+                isActiveStyle
+                    ? ((linkBadge?.isBroken == true) ? .white : ZeroTheme.bgOuter)
+                    : ZeroTheme.green
+            )
+            .padding(.horizontal, 4)
+        }
+        .scaleEffect(isDragging ? 1.07 : 1.0)
+        .animation(.easeOut(duration: 0.12), value: isDragging)
+        .contentShape(Rectangle())
+        .position(resolvedCenter)
+        .zIndex(2650)
+        .gesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .onChanged { val in
+                    let dist = hypot(val.translation.width, val.translation.height)
+                    if !isDragging && dist > 5 {
+                        StudioHaptics.soft()
+                        isDragging = true
+                        dragStartCenter = clampedCenter(position ?? defaultCenter)
+                    }
+                    if isDragging, let start = dragStartCenter {
+                        liveDragCenter = clampedCenter(CGPoint(
+                            x: start.x + val.translation.width,
+                            y: start.y + val.translation.height
+                        ))
+                    }
                 }
-                dragDelta = val.translation
-            }
-            .onEnded { val in
-                let finalCenter = resolvedCenter
-                position = finalCenter
-                dragDelta = .zero
-                isDraggingPad = false
-            }
+                .onEnded { val in
+                    if isDragging, let start = dragStartCenter {
+                        position = clampedCenter(CGPoint(
+                            x: start.x + val.translation.width,
+                            y: start.y + val.translation.height
+                        ))
+                    } else {
+                        onTap()
+                    }
+                    dragStartCenter = nil
+                    liveDragCenter = nil
+                    isDragging = false
+                }
+        )
     }
 }
