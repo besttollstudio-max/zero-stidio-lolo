@@ -1,4 +1,4 @@
-name: Build ZERO APEX IPA
+name: Build Unsigned IPA
 
 on:
   push:
@@ -6,55 +6,53 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-ios-ipa:
+  build:
     runs-on: macos-latest
-
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Install XcodeGen
-        run: command -v xcodegen >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
 
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build unsigned ZERO_APEX.app (ARM64)
+      - name: Build unsigned Release app (ARM64 · Fast Parallel)
         run: |
           xcodebuild \
-            -project ZERO_APEX.xcodeproj \
-            -scheme ZERO_APEX \
+            -project ZEROStudio.xcodeproj \
+            -scheme ZEROStudio \
             -configuration Release \
             -sdk iphoneos \
-            -destination "generic/platform=iOS" \
+            -arch arm64 \
+            -jobs "$(sysctl -n hw.ncpu)" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
-            -jobs "$(sysctl -n hw.ncpu)" \
             SWIFT_COMPILATION_MODE=singlefile \
             SWIFT_OPTIMIZATION_LEVEL=-Onone \
             GCC_OPTIMIZATION_LEVEL=0 \
             DEBUG_INFORMATION_FORMAT=dwarf \
             build
 
-      - name: Package ZERO_APEX.ipa
+      - name: Package IPA
         run: |
-          APP_PATH="build/Build/Products/Release-iphoneos/ZERO_APEX.app"
-          if [ ! -d "$APP_PATH" ]; then
-            echo "Build output not found at $APP_PATH"
-            exit 1
-          fi
-          rm -rf Payload ZERO_APEX.ipa
           mkdir -p Payload
-          cp -R "$APP_PATH" Payload/
-          zip -qry ZERO_APEX.ipa Payload
-          ls -lh ZERO_APEX.ipa
+          cp -R build/Build/Products/Release-iphoneos/ZEROStudio.app Payload/
+          zip -qry ZEROStudio.ipa Payload
 
-      - name: Upload ZERO_APEX.ipa Artifact
+      - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZERO_APEX_IPA
-          path: ZERO_APEX.ipa
-          retention-days: 30
+          name: ZEROStudio-unsigned-ipa
+          path: ZEROStudio.ipa
+          retention-days: 14
