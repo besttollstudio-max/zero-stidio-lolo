@@ -872,21 +872,22 @@ struct ContentView: View {
         return ZStack {
             if isFullScreenEdit {
                 store.theme.bg.ignoresSafeArea()
-                if store.currentPage.topBleedAccent {
-                    VStack(spacing: 0) {
-                        topBleedInfo.color
-                            .frame(height: 112)
-                        Spacer(minLength: 0)
-                    }
-                    .ignoresSafeArea(edges: .top)
+                VStack(spacing: 0) {
+                    topBleedInfo.color
+                        .frame(height: 110)
+                    Spacer(minLength: 0)
                 }
-                if store.currentPage.bottomBleedCard {
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+
+                if store.currentPage.bottomSafeAreaSurface {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
                         store.theme.card
-                            .frame(height: 82)
+                            .frame(height: 64)
                     }
                     .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
                 }
             }
 
@@ -1016,7 +1017,7 @@ struct ContentView: View {
                 HStack(spacing: 6) {
                     editQuickChip(icon: "square.grid.2x2.fill", title: "Kho", active: false) {
                         showEditAssistiveMenu = false
-                        showVaultSheet = true
+                        showVault = true
                     }
                     editQuickChip(icon: "doc.on.doc.fill", title: "Trang", active: false) {
                         showEditAssistiveMenu = false
