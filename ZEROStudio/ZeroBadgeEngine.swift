@@ -1402,3 +1402,5 @@ extension ZeroBadgeCatalog {
         vipSeriesList.first { $0.id == id }
     }
 }
+
+

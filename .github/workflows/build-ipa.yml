@@ -24,7 +24,7 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build unsigned Release app (ARM64 · Fast Parallel)
+      - name: Build unsigned Release app (ARM64)
         run: |
           xcodebuild \
             -project ZEROStudio.xcodeproj \
