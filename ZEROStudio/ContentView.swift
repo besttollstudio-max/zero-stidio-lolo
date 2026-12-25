@@ -4,12 +4,14 @@ enum StudioActiveSheet: Identifiable {
     case vault(tab: StudioVaultTab)
     case globalStyle
     case inspector(String)
+    case textEditor(String)
 
     var id: String {
         switch self {
-        case .vault(let t):      return "vault_\(t.rawValue)"
-        case .globalStyle:       return "globalStyle"
-        case .inspector(let id): return "insp_\(id)"
+        case .vault(let t):       return "vault_\(t.rawValue)"
+        case .globalStyle:        return "globalStyle"
+        case .inspector(let id):  return "insp_\(id)"
+        case .textEditor(let id): return "txt_\(id)"
         }
     }
 }
@@ -61,13 +63,13 @@ struct ContentView: View {
                 VStack {
                     Text(toast)
                         .font(.system(size: 11.2, weight: .semibold, design: .monospaced))
-                        .foregroundColor(.white)
+                        .foregroundColor(store.theme.primaryText)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .background(store.theme.elevated.opacity(0.96))
                         .clipShape(Capsule())
                         .overlay(Capsule().stroke(store.theme.accent.opacity(0.55), lineWidth: 1))
-                        .shadow(color: Color.black.opacity(0.45), radius: 12, y: 6)
+                        .shadow(color: Color.black.opacity(store.theme.isLight ? 0.14 : 0.45), radius: 12, y: 6)
                         .padding(.top, 56)
                     Spacer()
                 }
@@ -75,6 +77,7 @@ struct ContentView: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
+        .preferredColorScheme(store.theme.isLight ? .light : .dark)
         .sheet(item: $activeSheet) { route in
             switch route {
             case .vault(let tab):
@@ -82,7 +85,11 @@ struct ContentView: View {
             case .globalStyle:
                 StudioGlobalStyleSheet(store: store)
             case .inspector(let id):
-                StudioItemInspectorSheet(store: store, itemId: id)
+                StudioItemInspectorSheet(store: store, itemId: id) {
+                    activeSheet = .textEditor(id)
+                }
+            case .textEditor(let id):
+                StudioTextEditorSheet(store: store, itemId: id)
             }
         }
         .confirmationDialog("Làm trống toàn bộ màn hình?", isPresented: $showClearConfirm, titleVisibility: .visible) {
@@ -108,7 +115,7 @@ struct ContentView: View {
                     .shadow(color: store.theme.accent.opacity(0.75), radius: 5)
                 Text("ZERO STUDIO")
                     .font(.system(size: 12.2, weight: .bold, design: .monospaced))
-                    .foregroundColor(.white)
+                    .foregroundColor(store.theme.primaryText)
             }
 
             Spacer()
@@ -140,7 +147,7 @@ struct ContentView: View {
                         Text(store.isCleanPreview ? "Sửa" : "Xem Gọn")
                             .font(.system(size: 11.2, weight: .semibold))
                     }
-                    .foregroundColor(store.isCleanPreview ? .black : store.theme.mutedText)
+                    .foregroundColor(store.isCleanPreview ? store.theme.secondText : store.theme.mutedText)
                     .padding(.horizontal, 11).frame(height: 32)
                     .background(store.isCleanPreview ? store.theme.second : store.theme.card)
                     .clipShape(Capsule())
@@ -158,7 +165,7 @@ struct ContentView: View {
                         Image(systemName: "square.grid.2x2.fill").font(.system(size: 11, weight: .bold))
                         Text("Kho").font(.system(size: 12, weight: .bold))
                     }
-                    .foregroundColor(.black)
+                    .foregroundColor(store.theme.accentText)
                     .padding(.horizontal, 13).frame(height: 32)
                     .background(store.theme.accent)
                     .clipShape(Capsule())
@@ -191,7 +198,7 @@ struct ContentView: View {
                 if !store.isCleanPreview {
                     Canvas { ctx, size in
                         let step: CGFloat = 24
-                        let dotColor = Color.white.opacity(0.05)
+                        let dotColor = store.theme.isLight ? Color.black.opacity(0.08) : Color.white.opacity(0.05)
                         var x: CGFloat = step
                         while x < size.width {
                             var y: CGFloat = step
@@ -256,7 +263,13 @@ struct ContentView: View {
                 globalSurface: store.globalSurface
             )
             .contentShape(Rectangle())
-            .onTapGesture {
+            .onTapGesture(count: 2) {
+                guard !store.isCleanPreview else { return }
+                StudioHaptics.medium()
+                store.selectedItemId = item.id
+                activeSheet = .textEditor(item.id)
+            }
+            .onTapGesture(count: 1) {
                 if store.isCleanPreview {
                     if item.itemType == .atom && item.atomKind == .switchToggle {
                         store.toggleSwitch(item.id)
@@ -314,7 +327,7 @@ struct ContentView: View {
                 if isDraggingOrResizing {
                     Text("\(Int(item.width)) × \(Int(item.height))")
                         .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                        .foregroundColor(.black)
+                        .foregroundColor(store.theme.accentText)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)
                         .background(store.theme.accent)
@@ -332,7 +345,7 @@ struct ContentView: View {
                             .shadow(color: Color.black.opacity(0.45), radius: 4)
                         Image(systemName: "arrow.up.left.and.arrow.down.right")
                             .font(.system(size: 8.5, weight: .black))
-                            .foregroundColor(.black)
+                            .foregroundColor(store.theme.accentText)
                     }
                     .frame(width: 34, height: 34)
                     .contentShape(Circle())
@@ -388,8 +401,8 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Kéo & Xếp Tự Do")
                             .font(.system(size: 23, weight: .bold))
-                            .foregroundColor(.white)
-                        Text("Thêm Khung Lớn hoặc 36 Ô Nhỏ rồi kéo bằng 1 ngón tay đi bất kỳ đâu — nắm góc tròn màu xanh để co giãn to nhỏ tùy ý.")
+                            .foregroundColor(store.theme.primaryText)
+                        Text("Thêm Khung Lớn, 38 Ô Nhỏ hoặc Chữ Tự Do rồi kéo đi bất kỳ đâu — chạm đúp vào bất kỳ khung nào để gõ & chỉnh chữ ngay.")
                             .font(.system(size: 14))
                             .foregroundColor(store.theme.mutedText)
                             .lineSpacing(3)
@@ -405,7 +418,7 @@ struct ContentView: View {
                                     Image(systemName: "square.grid.2x2.fill").font(.system(size: 13.5, weight: .bold))
                                     Text("24 Khung Lớn").font(.system(size: 13.5, weight: .bold))
                                 }
-                                .foregroundColor(.black)
+                                .foregroundColor(store.theme.accentText)
                                 .frame(maxWidth: .infinity).frame(height: 48)
                                 .background(store.theme.accent)
                                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -418,9 +431,9 @@ struct ContentView: View {
                             }) {
                                 HStack(spacing: 6) {
                                     Image(systemName: "cube.fill").font(.system(size: 13.5, weight: .bold))
-                                    Text("36 Ô Nhỏ").font(.system(size: 13.5, weight: .bold))
+                                    Text("38 Ô Nhỏ").font(.system(size: 13.5, weight: .bold))
                                 }
-                                .foregroundColor(.white)
+                                .foregroundColor(store.theme.primaryText)
                                 .frame(maxWidth: .infinity).frame(height: 48)
                                 .background(store.theme.card)
                                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -449,7 +462,7 @@ struct ContentView: View {
 
                 Spacer()
 
-                Text("\(store.theme.name.uppercased()) · KÉO TỰ DO 360° · CO GIÃN GÓC")
+                Text("\(store.theme.name.uppercased()) · CHẠM ĐÚP SỬA CHỮ · KÉO TỰ DO")
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .foregroundColor(store.theme.mutedText.opacity(0.65))
                     .padding(.bottom, 92)
@@ -467,7 +480,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(sel.displayTitle)
                     .font(.system(size: 10.5, weight: .bold))
-                    .foregroundColor(.white)
+                    .foregroundColor(store.theme.primaryText)
                     .lineLimit(1)
                 Text("\(Int(sel.width))×\(Int(sel.height))")
                     .font(.system(size: 9, design: .monospaced))
@@ -479,21 +492,37 @@ struct ContentView: View {
 
             Button(action: {
                 StudioHaptics.light()
-                activeSheet = .inspector(sel.id)
+                activeSheet = .textEditor(sel.id)
             }) {
                 HStack(spacing: 4) {
-                    Image(systemName: "slider.horizontal.3").font(.system(size: 10.5, weight: .bold))
-                    Text("Chỉnh").font(.system(size: 11, weight: .bold))
+                    Image(systemName: "pencil").font(.system(size: 10.5, weight: .bold))
+                    Text("Chữ").font(.system(size: 11, weight: .bold))
                 }
-                .foregroundColor(.black)
-                .padding(.horizontal, 11).frame(height: 30)
+                .foregroundColor(store.theme.accentText)
+                .padding(.horizontal, 10).frame(height: 30)
                 .background(store.theme.accent)
                 .clipShape(Capsule())
             }
             .buttonStyle(StudioTapScaleStyle())
 
+            if sel.itemType == .frame {
+                Button(action: {
+                    let newId = store.addFreeText(label: "", isBigNumber: false, intoFrameId: sel.id)
+                    activeSheet = .textEditor(newId)
+                }) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "text.badge.plus").font(.system(size: 10.5, weight: .bold))
+                    }
+                    .foregroundColor(store.theme.secondText)
+                    .frame(width: 32, height: 30)
+                    .background(store.theme.second)
+                    .clipShape(Circle())
+                }
+                .buttonStyle(StudioTapScaleStyle())
+            }
+
+            quickIconBtn("slider.horizontal.3") { activeSheet = .inspector(sel.id) }
             quickIconBtn("square.3.layers.3d.top.filled") { store.bringToFront(sel.id) }
-            quickIconBtn("square.3.layers.3d.bottom.filled") { store.sendToBack(sel.id) }
             quickIconBtn("plus.square.on.square") { store.duplicateItem(sel.id) }
             quickIconBtn("trash", tint: Color(studioHex: "#F8525E")) { store.deleteItem(sel.id) }
         }
@@ -502,7 +531,7 @@ struct ContentView: View {
         .background(store.theme.elevated.opacity(0.96))
         .clipShape(Capsule())
         .overlay(Capsule().stroke(store.theme.accent.opacity(0.45), lineWidth: 1))
-        .shadow(color: Color.black.opacity(0.45), radius: 12, y: 4)
+        .shadow(color: Color.black.opacity(store.theme.isLight ? 0.12 : 0.45), radius: 12, y: 4)
         .padding(.horizontal, 16)
     }
 
@@ -510,7 +539,7 @@ struct ContentView: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(tint ?? .white)
+                .foregroundColor(tint ?? store.theme.primaryText)
                 .frame(width: 30, height: 30)
                 .background(store.theme.sunken)
                 .clipShape(Circle())
@@ -528,11 +557,11 @@ struct ContentView: View {
                 activeSheet = .vault(tab: .frames)
             }) {
                 HStack(spacing: 5) {
-                    Image(systemName: "square.grid.2x2.fill").font(.system(size: 12, weight: .bold))
-                    Text("Khung").font(.system(size: 12, weight: .bold))
+                    Image(systemName: "square.grid.2x2.fill").font(.system(size: 11.5, weight: .bold))
+                    Text("Khung").font(.system(size: 11.5, weight: .bold))
                 }
-                .foregroundColor(.black)
-                .padding(.horizontal, 13).frame(height: 38)
+                .foregroundColor(store.theme.accentText)
+                .padding(.horizontal, 11).frame(height: 38)
                 .background(store.theme.accent)
                 .clipShape(Capsule())
             }
@@ -542,14 +571,31 @@ struct ContentView: View {
                 StudioHaptics.light()
                 activeSheet = .vault(tab: .atoms)
             }) {
-                HStack(spacing: 5) {
-                    Image(systemName: "cube.fill").font(.system(size: 12, weight: .bold))
-                    Text("Ô Nhỏ").font(.system(size: 12, weight: .bold))
+                HStack(spacing: 4) {
+                    Image(systemName: "cube.fill").font(.system(size: 11.5, weight: .bold))
+                    Text("Ô Nhỏ").font(.system(size: 11.5, weight: .bold))
                 }
-                .foregroundColor(.black)
-                .padding(.horizontal, 13).frame(height: 38)
+                .foregroundColor(store.theme.secondText)
+                .padding(.horizontal, 11).frame(height: 38)
                 .background(store.theme.second)
                 .clipShape(Capsule())
+            }
+            .buttonStyle(StudioTapScaleStyle())
+
+            Button(action: {
+                let targetId = store.selectedItem?.itemType == .frame ? store.selectedItem?.id : nil
+                let newId = store.addFreeText(label: "", isBigNumber: false, intoFrameId: targetId)
+                activeSheet = .textEditor(newId)
+            }) {
+                HStack(spacing: 4) {
+                    Image(systemName: "text.badge.plus").font(.system(size: 12, weight: .bold))
+                    Text("Chữ").font(.system(size: 11.5, weight: .bold))
+                }
+                .foregroundColor(store.theme.primaryText)
+                .padding(.horizontal, 11).frame(height: 38)
+                .background(store.theme.sunken)
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(store.theme.accent.opacity(0.55), lineWidth: 1))
             }
             .buttonStyle(StudioTapScaleStyle())
 
@@ -561,7 +607,7 @@ struct ContentView: View {
                     Circle().fill(store.theme.accent).frame(width: 7, height: 7)
                     Text(store.theme.name)
                         .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundColor(.white)
+                        .foregroundColor(store.theme.primaryText)
                         .lineLimit(1)
                 }
                 .padding(.horizontal, 11).frame(height: 38)
@@ -606,7 +652,7 @@ struct ContentView: View {
         .background(store.theme.card.opacity(0.95))
         .clipShape(Capsule())
         .overlay(Capsule().stroke(store.theme.border, lineWidth: 1))
-        .shadow(color: Color.black.opacity(0.5), radius: 18, y: 8)
+        .shadow(color: Color.black.opacity(store.theme.isLight ? 0.14 : 0.5), radius: 18, y: 8)
         .padding(.bottom, 12)
     }
 }

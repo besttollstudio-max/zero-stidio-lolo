@@ -26,7 +26,7 @@ enum StudioAtomCategory: String, CaseIterable, Identifiable, Codable {
         case .badges:  return "Nhãn (6)"
         case .icons:   return "Icon (6)"
         case .buttons: return "Nút (6)"
-        case .metrics: return "Chỉ Số (6)"
+        case .metrics: return "Chữ & Số (8)"
         case .inputs:  return "Nhập (6)"
         case .layout:  return "Ô Con (6)"
         }
@@ -78,6 +78,8 @@ enum StudioAtomKind: String, CaseIterable, Identifiable, Codable {
     case subtitleSlot   = "subtitle_slot"
     case kvRowSlot      = "kv_row_slot"
     case sparkChartMini = "spark_chart_mini"
+    case freeText       = "free_text"
+    case bigNumber      = "big_number"
 
     // 5. Ô Nhập & Tiến Độ (6)
     case inputMini      = "input_mini"
@@ -105,7 +107,7 @@ enum StudioAtomKind: String, CaseIterable, Identifiable, Codable {
             return .icons
         case .btnPrimaryMini, .btnSecondaryMini, .btnWidePrimary, .btnWideOutline, .switchToggle, .stepperCounter:
             return .buttons
-        case .metricHeroSlot, .metricTile, .titleBarSlot, .subtitleSlot, .kvRowSlot, .sparkChartMini:
+        case .metricHeroSlot, .metricTile, .titleBarSlot, .subtitleSlot, .kvRowSlot, .sparkChartMini, .freeText, .bigNumber:
             return .metrics
         case .inputMini, .searchMini, .dropdownMini, .progressThin, .sliderBarMini, .codeCopySlot:
             return .inputs
@@ -148,6 +150,8 @@ enum StudioAtomKind: String, CaseIterable, Identifiable, Codable {
         case .subtitleSlot:     return "Ô Chữ Phụ"
         case .kvRowSlot:        return "Dòng Trái–Phải"
         case .sparkChartMini:   return "Biểu Đồ Cột"
+        case .freeText:         return "Khối Chữ Tự Do"
+        case .bigNumber:        return "Số Lớn Nổi Bật"
 
         case .inputMini:        return "Ô Nhập Mỏng"
         case .searchMini:       return "Ô Tìm Kiếm"
@@ -195,6 +199,8 @@ enum StudioAtomKind: String, CaseIterable, Identifiable, Codable {
         case .subtitleSlot:     return CGSize(width: 184, height: 28)
         case .kvRowSlot:        return CGSize(width: 230, height: 36)
         case .sparkChartMini:   return CGSize(width: 184, height: 64)
+        case .freeText:         return CGSize(width: 184, height: 34)
+        case .bigNumber:        return CGSize(width: 204, height: 48)
 
         case .inputMini:        return CGSize(width: 236, height: 40)
         case .searchMini:       return CGSize(width: 236, height: 38)

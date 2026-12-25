@@ -177,6 +177,28 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
     var isFullWidthDefault: Bool {
         self != .circleFrame
     }
+
+    var cellSlotNames: [String] {
+        switch self {
+        case .grid2x2:      return ["Ô 1 (Trái Trên)", "Ô 2 (Phải Trên)", "Ô 3 (Trái Dưới)", "Ô 4 (Phải Dưới)"]
+        case .split1x2:     return ["Ô Trái", "Ô Phải"]
+        case .cols1x3:      return ["Cột 1", "Cột 2", "Cột 3"]
+        case .shortcuts1x4: return ["Lối tắt 1", "Lối tắt 2", "Lối tắt 3", "Lối tắt 4"]
+        case .bentoAsym:    return ["Ô Lớn Trái", "Ô Nhỏ Trên", "Ô Nhỏ Dưới"]
+        case .topPlusTwo:   return ["Ô Ngang Trên", "Ô Vuông Trái", "Ô Vuông Phải"]
+        case .carouselRow:  return ["Thẻ 1", "Thẻ 2", "Thẻ 3"]
+        case .segmentedBar: return ["Mục 1", "Mục 2", "Mục 3"]
+        case .dualButtons:  return ["Nút Chính (Trái)", "Nút Phụ (Phải)"]
+        case .pillRow:      return ["Viên Thuốc 1", "Viên Thuốc 2", "Viên Thuốc 3"]
+        case .floatingDock: return ["Tab 1", "Tab 2", "Tab 3", "Tab 4"]
+        default:            return []
+        }
+    }
+
+    var hasMultiCellText: Bool {
+        !cellSlotNames.isEmpty
+    }
+
 }
 
 // MARK: - Unified Free-Form Canvas Item (Large Frame OR Small Atom — Move & Resize ANYWHERE!)
@@ -206,7 +228,95 @@ struct StudioCanvasItem: Identifiable, Equatable, Codable {
     var accentHighlight: Bool = false
     var isToggledOn: Bool = true
     var customLabel: String = ""
+    var customSubtitle: String = ""
     var customIcon: String = ""
+    var cellLabels: [String] = []
+    var textConfig: StudioTextConfig = StudioTextConfig()
+
+    enum CodingKeys: String, CodingKey {
+        case id, itemType, frameKind, atomKind, x, y, width, height, zIndex
+        case isLocked, customRadius, customBorder, customSurface, accentHighlight, isToggledOn
+        case customLabel, customSubtitle, customIcon, cellLabels, textConfig
+    }
+
+    init(
+        id: String = "itm_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))",
+        itemType: StudioCanvasItemType,
+        frameKind: StudioFrameKind?,
+        atomKind: StudioAtomKind?,
+        x: Double,
+        y: Double,
+        width: Double,
+        height: Double,
+        zIndex: Int,
+        isLocked: Bool = false,
+        customRadius: Double? = nil,
+        customBorder: StudioBorderStyle? = nil,
+        customSurface: StudioSurfaceStyle? = nil,
+        accentHighlight: Bool = false,
+        isToggledOn: Bool = true,
+        customLabel: String = "",
+        customSubtitle: String = "",
+        customIcon: String = "",
+        cellLabels: [String] = [],
+        textConfig: StudioTextConfig = StudioTextConfig()
+    ) {
+        self.id = id
+        self.itemType = itemType
+        self.frameKind = frameKind
+        self.atomKind = atomKind
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+        self.zIndex = zIndex
+        self.isLocked = isLocked
+        self.customRadius = customRadius
+        self.customBorder = customBorder
+        self.customSurface = customSurface
+        self.accentHighlight = accentHighlight
+        self.isToggledOn = isToggledOn
+        self.customLabel = customLabel
+        self.customSubtitle = customSubtitle
+        self.customIcon = customIcon
+        self.cellLabels = cellLabels
+        self.textConfig = textConfig
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? "itm_\(Int.random(in: 1000...9999))"
+        itemType = try c.decodeIfPresent(StudioCanvasItemType.self, forKey: .itemType) ?? .frame
+        frameKind = try c.decodeIfPresent(StudioFrameKind.self, forKey: .frameKind)
+        atomKind = try c.decodeIfPresent(StudioAtomKind.self, forKey: .atomKind)
+        x = try c.decodeIfPresent(Double.self, forKey: .x) ?? 180
+        y = try c.decodeIfPresent(Double.self, forKey: .y) ?? 180
+        width = try c.decodeIfPresent(Double.self, forKey: .width) ?? 200
+        height = try c.decodeIfPresent(Double.self, forKey: .height) ?? 100
+        zIndex = try c.decodeIfPresent(Int.self, forKey: .zIndex) ?? 10
+        isLocked = try c.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
+        customRadius = try c.decodeIfPresent(Double.self, forKey: .customRadius)
+        customBorder = try c.decodeIfPresent(StudioBorderStyle.self, forKey: .customBorder)
+        customSurface = try c.decodeIfPresent(StudioSurfaceStyle.self, forKey: .customSurface)
+        accentHighlight = try c.decodeIfPresent(Bool.self, forKey: .accentHighlight) ?? false
+        isToggledOn = try c.decodeIfPresent(Bool.self, forKey: .isToggledOn) ?? true
+        customLabel = try c.decodeIfPresent(String.self, forKey: .customLabel) ?? ""
+        customSubtitle = try c.decodeIfPresent(String.self, forKey: .customSubtitle) ?? ""
+        customIcon = try c.decodeIfPresent(String.self, forKey: .customIcon) ?? ""
+        cellLabels = try c.decodeIfPresent([String].self, forKey: .cellLabels) ?? []
+        textConfig = try c.decodeIfPresent(StudioTextConfig.self, forKey: .textConfig) ?? StudioTextConfig()
+    }
+
+    func cellLabel(at index: Int) -> String {
+        guard index >= 0 && index < cellLabels.count else { return "" }
+        return cellLabels[index]
+    }
+
+    var hasAnyText: Bool {
+        if !customLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
+        if !customSubtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
+        return cellLabels.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
 
     var displayTitle: String {
         if itemType == .atom, let ak = atomKind { return ak.title }
@@ -268,8 +378,8 @@ struct StudioWorkspaceSnapshotV2: Codable {
 
 @MainActor
 final class StudioWorkspaceStore: ObservableObject {
-    @Published var themeId: String = "minimal"
-    @Published var globalRadius: Double = 18
+    @Published var themeId: String = "zero_admin"
+    @Published var globalRadius: Double = 12
     @Published var globalBorder: StudioBorderStyle = .thin
     @Published var globalSurface: StudioSurfaceStyle = .flat
     @Published var snapEnabled: Bool = true
@@ -424,6 +534,75 @@ final class StudioWorkspaceStore: ObservableObject {
         }
         save()
         showToast("+ \(kind.title) — kéo đặt bất kỳ đâu!")
+    }
+
+    @discardableResult
+    func addFreeText(
+        label: String = "Tiêu đề mới",
+        isBigNumber: Bool = false,
+        intoFrameId: String? = nil
+    ) -> String {
+        StudioHaptics.medium()
+        let cw = max(320, canvasSize.width)
+        let ch = max(540, canvasSize.height)
+        let kind: StudioAtomKind = isBigNumber ? .bigNumber : .freeText
+        let sz = kind.defaultSize
+        let w = min(Double(sz.width), Double(cw - 40))
+        let h = Double(sz.height)
+
+        var spawnX = Double(cw / 2)
+        var spawnY = Double(ch * 0.32)
+
+        let hostFrame: StudioCanvasItem? = {
+            if let fid = intoFrameId, let f = items.first(where: { $0.id == fid && $0.itemType == .frame }) {
+                return f
+            }
+            if let sel = selectedItem, sel.itemType == .frame {
+                return sel
+            }
+            return nil
+        }()
+
+        if let host = hostFrame {
+            let insideCount = items.filter { $0.itemType == .atom && host.rect.contains(CGPoint(x: $0.x, y: $0.y)) }.count
+            let yOffset = Double(insideCount % 4) * 26.0
+            spawnX = min(host.x + host.width / 2 - w / 2 - 14, max(host.x - host.width / 2 + w / 2 + 14, host.x - host.width / 2 + w / 2 + 14))
+            spawnY = min(host.y + host.height / 2 - h / 2 - 12, max(host.y - host.height / 2 + h / 2 + 14, host.y - host.height / 2 + h / 2 + 16 + yOffset))
+        }
+
+        let item = StudioCanvasItem(
+            itemType: .atom,
+            frameKind: nil,
+            atomKind: kind,
+            x: max(w / 2 + 6, min(Double(cw) - w / 2 - 6, spawnX)),
+            y: max(h / 2 + 6, min(Double(ch) - h / 2 - 12, spawnY)),
+            width: w,
+            height: h,
+            zIndex: nextAtomZ(),
+            customLabel: label,
+            textConfig: StudioTextConfig(
+                fontSize: isBigNumber ? 26 : 16,
+                fontDesign: isBigNumber ? .mono : .standard,
+                fontWeight: isBigNumber ? .bold : .semibold,
+                alignment: .leading
+            )
+        )
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+            items.append(item)
+            selectedItemId = item.id
+        }
+        save()
+        showToast("+ Đã thêm chữ — chạm đúp để sửa!")
+        return item.id
+    }
+
+    func setCellLabel(itemId: String, index: Int, value: String) {
+        guard let idx = items.firstIndex(where: { $0.id == itemId }), index >= 0 else { return }
+        while items[idx].cellLabels.count <= index {
+            items[idx].cellLabels.append("")
+        }
+        items[idx].cellLabels[index] = value
+        save()
     }
 
     // MARK: - Free Move, Resize, Snap, Layer, Align
@@ -675,7 +854,7 @@ final class StudioWorkspaceStore: ObservableObject {
             built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .btnSecondaryMini, x: rightIn - btn2W / 2, y: 162, width: btn2W, height: 40, zIndex: 105, customLabel: "Đặt Đơn"))
 
             // Bento 2×2 below
-            built.append(StudioCanvasItem(itemType: .frame, frameKind: .grid2x2, atomKind: nil, x: midX, y: 312, width: cardW, height: 204, zIndex: 11))
+            built.append(StudioCanvasItem(itemType: .frame, frameKind: .grid2x2, atomKind: nil, x: midX, y: 312, width: cardW, height: 204, zIndex: 11, cellLabels: ["Đặt Đơn Mới", "Đơn Của Tôi", "Nạp Tiền", "Quà & VIP"]))
             // 4 Icon Boxes dropped neatly into the 4 corners of Bento 2×2 (draggable anywhere!)
             let halfTile = (cardW - 8) / 2
             let t1Left = 16.0 + 14.0 + 21.0

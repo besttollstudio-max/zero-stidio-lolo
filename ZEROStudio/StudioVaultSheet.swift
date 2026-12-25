@@ -58,9 +58,9 @@ struct StudioVaultSheet: View {
                 ToolbarItem(placement: .navigationBarLeading) {
                     HStack(spacing: 6) {
                         Circle().fill(store.theme.accent).frame(width: 7, height: 7)
-                        Text(activeTab == .atoms ? "KHO 36 Ô NHỎ TỰ DO" : "KHO 24 KHUNG LỚN")
+                        Text(activeTab == .atoms ? "KHO 38 Ô NHỎ & CHỮ" : "KHO 24 KHUNG LỚN")
                             .font(.system(size: 11.2, weight: .bold, design: .monospaced))
-                            .foregroundColor(.white)
+                            .foregroundColor(store.theme.primaryText)
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -74,7 +74,7 @@ struct StudioVaultSheet: View {
                             if !store.items.isEmpty {
                                 Text("\(store.items.count)")
                                     .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                    .foregroundColor(.black)
+                                    .foregroundColor(store.theme.accentText)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
                                     .background(store.theme.accent)
@@ -86,7 +86,7 @@ struct StudioVaultSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(store.theme.isLight ? .light : .dark)
     }
 
     // MARK: - Vault Header
@@ -94,7 +94,7 @@ struct StudioVaultSheet: View {
     private var vaultHeader: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 4) {
-                tabPill(.atoms, title: "36 Ô Nhỏ (Kéo Tự Do)", icon: "cube.fill")
+                tabPill(.atoms, title: "38 Ô Nhỏ & Chữ", icon: "cube.fill")
                 tabPill(.frames, title: "24 Khung Lớn", icon: "square.grid.2x2.fill")
             }
             .padding(4)
@@ -113,7 +113,7 @@ struct StudioVaultSheet: View {
                                 Circle().fill(pack.accent).frame(width: 7, height: 7)
                                 Text(pack.name)
                                     .font(.system(size: 11, weight: isOn ? .bold : .medium))
-                                    .foregroundColor(isOn ? .black : .white)
+                                    .foregroundColor(isOn ? pack.accentText : store.theme.primaryText)
                             }
                             .padding(.horizontal, 11).frame(height: 29)
                             .background(isOn ? pack.accent : store.theme.card)
@@ -133,7 +133,7 @@ struct StudioVaultSheet: View {
                             Image(systemName: "slider.horizontal.3").font(.system(size: 10, weight: .semibold))
                             Text("Bo \(Int(store.globalRadius))pt").font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                         }
-                        .foregroundColor(showStyleDrawer ? .black : store.theme.accent)
+                        .foregroundColor(showStyleDrawer ? store.theme.accentText : store.theme.accent)
                         .padding(.horizontal, 10).frame(height: 29)
                         .background(showStyleDrawer ? store.theme.accent : store.theme.card)
                         .clipShape(Capsule())
@@ -152,7 +152,7 @@ struct StudioVaultSheet: View {
             if activeTab == .atoms {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        atomCatChip(nil, title: "Tất cả (36)", icon: "sparkles")
+                        atomCatChip(nil, title: "Tất cả (38)", icon: "sparkles")
                         ForEach(StudioAtomCategory.allCases) { cat in
                             atomCatChip(cat, title: cat.shortTitle, icon: cat.icon)
                         }
@@ -186,7 +186,7 @@ struct StudioVaultSheet: View {
                 Image(systemName: icon).font(.system(size: 10.5, weight: .bold))
                 Text(title).font(.system(size: 11.5, weight: on ? .bold : .medium)).lineLimit(1)
             }
-            .foregroundColor(on ? .black : store.theme.mutedText)
+            .foregroundColor(on ? store.theme.accentText : store.theme.mutedText)
             .frame(maxWidth: .infinity).frame(height: 32)
             .background(on ? store.theme.accent : Color.clear)
             .clipShape(RoundedRectangle(cornerRadius: 9.5, style: .continuous))
@@ -214,7 +214,7 @@ struct StudioVaultSheet: View {
                         let on = store.globalBorder == b
                         Button(b.title) { store.setGlobalBorder(b) }
                             .font(.system(size: 10, weight: on ? .bold : .medium))
-                            .foregroundColor(on ? .black : .white)
+                            .foregroundColor(on ? store.theme.accentText : store.theme.primaryText)
                             .padding(.horizontal, 9).frame(height: 26)
                             .background(on ? store.theme.accent : store.theme.sunken)
                             .clipShape(Capsule())
@@ -227,7 +227,7 @@ struct StudioVaultSheet: View {
                         let on = store.globalSurface == s
                         Button(s.title) { store.setGlobalSurface(s) }
                             .font(.system(size: 10, weight: on ? .bold : .medium))
-                            .foregroundColor(on ? .black : .white)
+                            .foregroundColor(on ? store.theme.secondText : store.theme.primaryText)
                             .padding(.horizontal, 9).frame(height: 26)
                             .background(on ? store.theme.second : store.theme.sunken)
                             .clipShape(Capsule())
@@ -251,9 +251,9 @@ struct StudioVaultSheet: View {
         }) {
             Text(title)
                 .font(.system(size: 10, weight: on ? .bold : .medium))
-                .foregroundColor(on ? .black : store.theme.mutedText)
+                .foregroundColor(on ? store.theme.bg : store.theme.mutedText)
                 .frame(maxWidth: .infinity).frame(height: 26)
-                .background(on ? Color.white : store.theme.sunken)
+                .background(on ? store.theme.primaryText : store.theme.sunken)
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -331,13 +331,13 @@ struct StudioVaultSheet: View {
                         .foregroundColor(store.theme.accent)
                     Text(kind.title)
                         .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundColor(.white)
+                        .foregroundColor(store.theme.primaryText)
                         .lineLimit(1)
                     Spacer(minLength: 2)
                     if countOnCanvas > 0 {
                         Text("×\(countOnCanvas)")
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundColor(.black)
+                            .foregroundColor(store.theme.secondText)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1.5)
                             .background(store.theme.second)
@@ -367,8 +367,10 @@ struct StudioVaultSheet: View {
                         surface: store.globalSurface,
                         accentOn: kind.defaultAccentHighlight,
                         isToggledOn: true,
-                        customLabel: "",
-                        customIcon: ""
+                        customLabel: kind == .freeText ? "Chữ tự do" : (kind == .bigNumber ? "2.950k" : ""),
+                        customSubtitle: "",
+                        customIcon: "",
+                        textConfig: StudioTextConfig(alignment: .center)
                     )
                 }
                 .frame(maxWidth: .infinity)
@@ -423,11 +425,11 @@ struct StudioVaultSheet: View {
                             .foregroundColor(store.theme.accent)
                         Text(kind.title)
                             .font(.system(size: 13.5, weight: .semibold))
-                            .foregroundColor(.white)
+                            .foregroundColor(store.theme.primaryText)
                         if addedCount > 0 {
                             Text("×\(addedCount)")
                                 .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                                .foregroundColor(.black)
+                                .foregroundColor(store.theme.accentText)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 1.5)
                                 .background(store.theme.accent)
@@ -449,7 +451,7 @@ struct StudioVaultSheet: View {
                         Image(systemName: "plus").font(.system(size: 11, weight: .bold))
                         Text("Thêm").font(.system(size: 11.5, weight: .semibold))
                     }
-                    .foregroundColor(.black)
+                    .foregroundColor(store.theme.accentText)
                     .padding(.horizontal, 12).frame(height: 30)
                     .background(store.theme.accent)
                     .clipShape(Capsule())

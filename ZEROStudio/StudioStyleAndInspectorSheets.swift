@@ -12,42 +12,69 @@ struct StudioGlobalStyleSheet: View {
                 store.theme.bg.ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 20) {
-                        sectionBlock("BỘ PHONG CÁCH ĐỒNG BỘ (5 KIỂU)") {
-                            VStack(spacing: 8) {
-                                ForEach(StudioThemeCatalog.all) { pack in
-                                    let on = store.themeId == pack.id
-                                    Button(action: { store.selectTheme(pack) }) {
-                                        HStack(spacing: 12) {
-                                            ZStack {
-                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                    .fill(pack.card)
-                                                    .frame(width: 40, height: 40)
-                                                    .overlay(
-                                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                            .stroke(pack.accent, lineWidth: 1.5)
-                                                    )
-                                                Circle().fill(pack.accent).frame(width: 12, height: 12)
+                        ForEach(StudioThemeGroup.allCases) { grp in
+                            sectionBlock(grp.title) {
+                                VStack(spacing: 8) {
+                                    ForEach(StudioThemeCatalog.packs(in: grp)) { pack in
+                                        let on = store.themeId == pack.id
+                                        Button(action: { store.selectTheme(pack) }) {
+                                            HStack(spacing: 11) {
+                                                // Mini 2-Tone Live Theme Swatch
+                                                ZStack {
+                                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                        .fill(pack.bg)
+                                                        .frame(width: 44, height: 44)
+                                                        .overlay(
+                                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                                .stroke(on ? pack.accent : pack.border, lineWidth: on ? 1.8 : 1.1)
+                                                        )
+                                                    VStack(spacing: 4) {
+                                                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                                            .fill(pack.card)
+                                                            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(pack.border, lineWidth: 0.7))
+                                                            .frame(width: 28, height: 14)
+                                                        HStack(spacing: 4) {
+                                                            Circle().fill(pack.accent).frame(width: 8, height: 8)
+                                                            Circle().fill(pack.second).frame(width: 8, height: 8)
+                                                        }
+                                                    }
+                                                }
+
+                                                VStack(alignment: .leading, spacing: 3) {
+                                                    HStack(spacing: 6) {
+                                                        Text(pack.name)
+                                                            .font(.system(size: 13.8, weight: .semibold))
+                                                            .foregroundColor(store.theme.primaryText)
+                                                        Text(pack.badge)
+                                                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                                            .foregroundColor(pack.accentText)
+                                                            .padding(.horizontal, 5.5)
+                                                            .padding(.vertical, 2)
+                                                            .background(pack.accent)
+                                                            .clipShape(Capsule())
+                                                    }
+                                                    Text(pack.subtitle)
+                                                        .font(.system(size: 11))
+                                                        .foregroundColor(store.theme.mutedText)
+                                                        .lineLimit(1)
+                                                }
+                                                Spacer()
+                                                if on {
+                                                    Image(systemName: "checkmark.circle.fill")
+                                                        .font(.system(size: 18))
+                                                        .foregroundColor(pack.accent)
+                                                }
                                             }
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(pack.name).font(.system(size: 14, weight: .semibold)).foregroundColor(.white)
-                                                Text(pack.subtitle).font(.system(size: 11.5)).foregroundColor(store.theme.mutedText)
-                                            }
-                                            Spacer()
-                                            if on {
-                                                Image(systemName: "checkmark.circle.fill")
-                                                    .font(.system(size: 18))
-                                                    .foregroundColor(pack.accent)
-                                            }
+                                            .padding(10)
+                                            .background(on ? pack.accent.opacity(store.theme.isLight ? 0.10 : 0.14) : store.theme.card)
+                                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                                    .stroke(on ? pack.accent : store.theme.border, lineWidth: on ? 1.5 : 1)
+                                            )
                                         }
-                                        .padding(11)
-                                        .background(on ? pack.accent.opacity(0.12) : store.theme.card)
-                                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                                .stroke(on ? pack.accent : store.theme.border, lineWidth: on ? 1.4 : 1)
-                                        )
+                                        .buttonStyle(StudioTapScaleStyle())
                                     }
-                                    .buttonStyle(StudioTapScaleStyle())
                                 }
                             }
                         }
@@ -79,7 +106,7 @@ struct StudioGlobalStyleSheet: View {
                                     Button(action: { store.setGlobalBorder(b) }) {
                                         Text(b.title)
                                             .font(.system(size: 12.5, weight: on ? .bold : .medium))
-                                            .foregroundColor(on ? .black : .white)
+                                            .foregroundColor(on ? store.theme.accentText : store.theme.primaryText)
                                             .frame(maxWidth: .infinity).frame(height: 38)
                                             .background(on ? store.theme.accent : store.theme.card)
                                             .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -97,7 +124,7 @@ struct StudioGlobalStyleSheet: View {
                                     Button(action: { store.setGlobalSurface(s) }) {
                                         Text(s.title)
                                             .font(.system(size: 12.5, weight: on ? .bold : .medium))
-                                            .foregroundColor(on ? .black : .white)
+                                            .foregroundColor(on ? store.theme.accentText : store.theme.primaryText)
                                             .frame(maxWidth: .infinity).frame(height: 38)
                                             .background(on ? store.theme.accent : store.theme.card)
                                             .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -113,14 +140,14 @@ struct StudioGlobalStyleSheet: View {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("Tự hút lề & tâm khung")
-                                            .font(.system(size: 13.5, weight: .semibold)).foregroundColor(.white)
+                                            .font(.system(size: 13.5, weight: .semibold)).foregroundColor(store.theme.primaryText)
                                         Text("Hiện tia căn hàng khi kéo ô nhỏ vào khung to")
                                             .font(.system(size: 11)).foregroundColor(store.theme.mutedText)
                                     }
                                     Spacer()
                                     Text(store.snapEnabled ? "BẬT" : "TẮT")
                                         .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                        .foregroundColor(store.snapEnabled ? .black : store.theme.mutedText)
+                                        .foregroundColor(store.snapEnabled ? store.theme.secondText : store.theme.mutedText)
                                         .padding(.horizontal, 12).frame(height: 28)
                                         .background(store.snapEnabled ? store.theme.second : store.theme.sunken)
                                         .clipShape(Capsule())
@@ -145,7 +172,7 @@ struct StudioGlobalStyleSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(store.theme.isLight ? .light : .dark)
     }
 
     private func sectionBlock<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
@@ -165,9 +192,9 @@ struct StudioGlobalStyleSheet: View {
         }) {
             Text(title)
                 .font(.system(size: 11.5, weight: on ? .bold : .medium))
-                .foregroundColor(on ? .black : .white)
+                .foregroundColor(on ? store.theme.bg : store.theme.primaryText)
                 .frame(maxWidth: .infinity).frame(height: 32)
-                .background(on ? Color.white : store.theme.sunken)
+                .background(on ? store.theme.primaryText : store.theme.sunken)
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -179,6 +206,7 @@ struct StudioGlobalStyleSheet: View {
 struct StudioItemInspectorSheet: View {
     @ObservedObject var store: StudioWorkspaceStore
     let itemId: String
+    let onOpenTextEditor: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     private var item: StudioCanvasItem? {
@@ -212,6 +240,44 @@ struct StudioItemInspectorSheet: View {
                                     dismiss()
                                 }
                             }
+
+                            // Prominent Full Text Editor Button (Works for BOTH 24 Large Frames & 38 Small Boxes!)
+                            Button(action: {
+                                StudioHaptics.light()
+                                dismiss()
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                                    onOpenTextEditor()
+                                }
+                            }) {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "textformat.abc")
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundColor(store.theme.accentText)
+                                        .frame(width: 34, height: 34)
+                                        .background(store.theme.accent)
+                                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(it.hasAnyText ? "Sửa Chữ, Cỡ & Màu Chữ" : "Thêm Chữ Vào Khung Này")
+                                            .font(.system(size: 13.5, weight: .bold))
+                                            .foregroundColor(store.theme.primaryText)
+                                        Text(it.itemType == .frame && (it.frameKind?.hasMultiCellText ?? false)
+                                             ? "Gõ chữ riêng cho từng ô con · Chỉnh font, cỡ, màu"
+                                             : "Sửa dòng chính/phụ · Hoặc thả thêm lớp chữ tự do")
+                                            .font(.system(size: 11))
+                                            .foregroundColor(store.theme.mutedText)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundColor(store.theme.accent)
+                                }
+                                .padding(11)
+                                .background(store.theme.card)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(store.theme.accent.opacity(0.55), lineWidth: 1.1))
+                            }
+                            .buttonStyle(StudioTapScaleStyle())
 
                             // Quick Horizontal Align & 4-Way Precision Nudge
                             VStack(alignment: .leading, spacing: 10) {
@@ -294,7 +360,7 @@ struct StudioItemInspectorSheet: View {
                                         }) {
                                             Text(it.accentHighlight ? "Màu Nhấn: BẬT" : "Màu Nhấn: TẮT")
                                                 .font(.system(size: 10, weight: .bold))
-                                                .foregroundColor(it.accentHighlight ? .black : store.theme.accent)
+                                                .foregroundColor(it.accentHighlight ? store.theme.accentText : store.theme.accent)
                                                 .padding(.horizontal, 9).frame(height: 24)
                                                 .background(it.accentHighlight ? store.theme.accent : store.theme.sunken)
                                                 .clipShape(Capsule())
@@ -308,7 +374,7 @@ struct StudioItemInspectorSheet: View {
                                             set: { v in store.updateItem(itemId) { $0.customLabel = v } }
                                         ))
                                         .font(.system(size: 13))
-                                        .foregroundColor(.white)
+                                        .foregroundColor(store.theme.primaryText)
                                         .padding(.horizontal, 12).frame(height: 38)
                                         .background(store.theme.sunken)
                                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -339,7 +405,7 @@ struct StudioItemInspectorSheet: View {
                                                             Image(systemName: sym).font(.system(size: 13, weight: .semibold)).frame(width: 34)
                                                         }
                                                     }
-                                                    .foregroundColor(on ? .black : .white)
+                                                    .foregroundColor(on ? store.theme.accentText : store.theme.primaryText)
                                                     .frame(height: 32)
                                                     .background(on ? store.theme.accent : store.theme.sunken)
                                                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -353,7 +419,7 @@ struct StudioItemInspectorSheet: View {
                                     if it.atomKind == .switchToggle {
                                         Button(action: { store.toggleSwitch(itemId) }) {
                                             HStack {
-                                                Text("Trạng thái công tắc").font(.system(size: 12.5, weight: .semibold)).foregroundColor(.white)
+                                                Text("Trạng thái công tắc").font(.system(size: 12.5, weight: .semibold)).foregroundColor(store.theme.primaryText)
                                                 Spacer()
                                                 Text(it.isToggledOn ? "ĐANG BẬT" : "ĐANG TẮT")
                                                     .font(.system(size: 10.5, weight: .bold, design: .monospaced))
@@ -415,7 +481,7 @@ struct StudioItemInspectorSheet: View {
                                                 store.updateItem(itemId) { $0.customBorder = b }
                                             }
                                             .font(.system(size: 11, weight: on ? .bold : .medium))
-                                            .foregroundColor(on ? .black : .white)
+                                            .foregroundColor(on ? store.theme.accentText : store.theme.primaryText)
                                             .padding(.horizontal, 10).frame(height: 30)
                                             .background(on ? store.theme.accent : store.theme.sunken)
                                             .clipShape(Capsule())
@@ -432,7 +498,7 @@ struct StudioItemInspectorSheet: View {
                                                 store.updateItem(itemId) { $0.customSurface = s }
                                             }
                                             .font(.system(size: 11, weight: on ? .bold : .medium))
-                                            .foregroundColor(on ? .black : .white)
+                                            .foregroundColor(on ? store.theme.secondText : store.theme.primaryText)
                                             .padding(.horizontal, 10).frame(height: 30)
                                             .background(on ? store.theme.second : store.theme.sunken)
                                             .clipShape(Capsule())
@@ -458,7 +524,7 @@ struct StudioItemInspectorSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(store.theme.isLight ? .light : .dark)
     }
 
     private func actionBtn(_ title: String, icon: String, tint: Color? = nil, action: @escaping () -> Void) -> some View {
@@ -467,7 +533,7 @@ struct StudioItemInspectorSheet: View {
                 Image(systemName: icon).font(.system(size: 13, weight: .semibold))
                 Text(title).font(.system(size: 9.5, weight: .medium)).lineLimit(1)
             }
-            .foregroundColor(tint ?? .white)
+            .foregroundColor(tint ?? store.theme.primaryText)
             .frame(maxWidth: .infinity).frame(height: 50)
             .background(store.theme.card)
             .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -482,7 +548,7 @@ struct StudioItemInspectorSheet: View {
                 Image(systemName: icon).font(.system(size: 11))
                 Text(title).font(.system(size: 11, weight: .semibold)).lineLimit(1)
             }
-            .foregroundColor(.white)
+            .foregroundColor(store.theme.primaryText)
             .frame(maxWidth: .infinity).frame(height: 32)
             .background(store.theme.sunken)
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
