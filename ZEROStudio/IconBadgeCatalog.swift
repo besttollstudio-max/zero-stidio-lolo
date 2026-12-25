@@ -11,6 +11,8 @@ enum StudioSemanticTone: String, CaseIterable, Identifiable, Codable {
     case cyan    = "cyan"
     case purple  = "purple"
     case neutral = "neutral"
+    case muted   = "muted"
+    case onColor = "on_color"
 
     var id: String { rawValue }
 
@@ -24,6 +26,8 @@ enum StudioSemanticTone: String, CaseIterable, Identifiable, Codable {
         case .cyan:    return "Cyan"
         case .purple:  return "Tím"
         case .neutral: return "Trung tính"
+        case .muted:   return "Xám mờ"
+        case .onColor: return "Trắng"
         }
     }
 
@@ -37,6 +41,8 @@ enum StudioSemanticTone: String, CaseIterable, Identifiable, Codable {
         case .cyan:    return Color(studioHex: "#56D6F8")
         case .purple:  return Color(studioHex: "#A855F7")
         case .neutral: return theme.primaryText
+        case .muted:   return theme.mutedText
+        case .onColor: return Color.white
         }
     }
 
@@ -47,15 +53,19 @@ enum StudioSemanticTone: String, CaseIterable, Identifiable, Codable {
         case .green, .amber, .cyan: return Color(studioHex: "#080A0E")
         case .red, .purple:         return Color.white
         case .neutral: return theme.bg
+        case .muted:   return Color.white
+        case .onColor: return theme.accent
         }
     }
 }
 
-// MARK: - SEPARATE ICON CATALOG (144 iOS 16+ SF Symbols across 7 Groups + Smart Per-Theme Recommendations)
+// MARK: - SEPARATE ICON CATALOG (220+ iOS 16+ SF Symbols across 9 Clean Groups)
 
 enum StudioIconGroup: String, CaseIterable, Identifiable {
     case recommended = "recommended"
     case status      = "status"
+    case nav         = "nav"
+    case outline     = "outline"
     case service     = "service"
     case social      = "social"
     case finance     = "finance"
@@ -68,6 +78,8 @@ enum StudioIconGroup: String, CaseIterable, Identifiable {
         switch self {
         case .recommended: return "Gợi ý"
         case .status:      return "Trạng Thái"
+        case .nav:         return "Điều Hướng"
+        case .outline:     return "Viền Rỗng"
         case .service:     return "Dịch Vụ"
         case .social:      return "MXH"
         case .finance:     return "Crypto"
@@ -83,18 +95,20 @@ struct StudioIconPreset: Identifiable, Equatable {
     let title: String
     let group: StudioIconGroup
     let tone: StudioSemanticTone
+    let defaultMotion: StudioMotionEffect
 
-    init(_ symbol: String, _ title: String, _ group: StudioIconGroup, _ tone: StudioSemanticTone = .accent) {
+    init(_ symbol: String, _ title: String, _ group: StudioIconGroup, _ tone: StudioSemanticTone = .accent, _ motion: StudioMotionEffect = .none) {
         self.id = "\(group.rawValue)_\(symbol)_\(title)"
         self.symbol = symbol
         self.title = title
         self.group = group
         self.tone = tone
+        self.defaultMotion = motion
     }
 }
 
 enum StudioIconCatalog {
-    // 1. TRẠNG THÁI & CẢNH BÁO (24) — Chuẩn ZERO DEPLOY (dấu × tròn đỏ, tích xanh, dừng vàng, xoay cyan...)
+    // 1. TRẠNG THÁI & CẢNH BÁO (26)
     static let statusIcons: [StudioIconPreset] = [
         StudioIconPreset("xmark.circle.fill", "Hủy / Lỗi", .status, .red),
         StudioIconPreset("checkmark.seal.fill", "Xác Nhận", .status, .green),
@@ -102,66 +116,151 @@ enum StudioIconCatalog {
         StudioIconPreset("stop.fill", "Dừng Lại", .status, .amber),
         StudioIconPreset("play.circle.fill", "Chạy Ngay", .status, .green),
         StudioIconPreset("pause.circle.fill", "Tạm Dừng", .status, .amber),
-        StudioIconPreset("arrow.triangle.2.circlepath", "Đang Xử Lý", .status, .cyan),
-        StudioIconPreset("circle.fill", "Chấm Online", .status, .green),
+        StudioIconPreset("arrow.triangle.2.circlepath", "Đang Xử Lý", .status, .cyan, .spin),
+        StudioIconPreset("rays", "Vòng Tải", .status, .cyan, .spin),
+        StudioIconPreset("circle.fill", "Chấm Online", .status, .green, .pulse),
         StudioIconPreset("exclamationmark.triangle.fill", "Cảnh Báo", .status, .amber),
         StudioIconPreset("exclamationmark.circle.fill", "Báo Đỏ", .status, .red),
         StudioIconPreset("info.circle.fill", "Thông Tin", .status, .cyan),
         StudioIconPreset("lock.fill", "Đã Khóa", .status, .cyan),
         StudioIconPreset("lock.open.fill", "Mở Khóa", .status, .green),
         StudioIconPreset("shield.fill", "Bảo Vệ", .status, .green),
+        StudioIconPreset("checkmark.shield.fill", "An Toàn", .status, .green),
         StudioIconPreset("shield.lefthalf.filled", "Tường Lửa", .status, .amber),
         StudioIconPreset("bolt.fill", "Siêu Tốc", .status, .amber),
-        StudioIconPreset("wifi", "Kết Nối", .status, .green),
-        StudioIconPreset("antenna.radiowaves.left.and.right", "Phát Sóng", .status, .cyan),
+        StudioIconPreset("wifi", "Wi-Fi", .status, .green),
+        StudioIconPreset("wifi.slash", "Mất Mạng", .status, .red),
+        StudioIconPreset("antenna.radiowaves.left.and.right", "Phát Sóng", .status, .cyan, .pulse),
         StudioIconPreset("hourglass", "Đang Chờ", .status, .amber),
-        StudioIconPreset("clock.fill", "Hẹn Giờ", .status, .neutral),
-        StudioIconPreset("bell.badge.fill", "Có Thông Báo", .status, .red),
-        StudioIconPreset("eye.fill", "Đang Hiện", .status, .neutral),
+        StudioIconPreset("clock.fill", "Lịch Sử / Giờ", .status, .neutral),
+        StudioIconPreset("bell.fill", "Chuông Báo", .status, .amber),
+        StudioIconPreset("bell.badge.fill", "Có Tin Mới", .status, .red),
+        StudioIconPreset("eye.fill", "Hiện Số", .status, .neutral),
         StudioIconPreset("eye.slash.fill", "Đang Ẩn", .status, .neutral),
         StudioIconPreset("power", "Nguồn", .status, .red)
     ]
 
-    // 2. DỊCH VỤ, VÍ & THƯƠNG MẠI (24)
+    // 2. ĐIỀU HƯỚNG iOS & HỆ THỐNG MÁY (34)
+    static let navIcons: [StudioIconPreset] = [
+        StudioIconPreset("chevron.left", "Quay Lại <", .nav, .neutral),
+        StudioIconPreset("chevron.right", "Đi Tiếp >", .nav, .neutral),
+        StudioIconPreset("chevron.down", "Mở Xuống ⌄", .nav, .neutral),
+        StudioIconPreset("chevron.up", "Thu Lên ⌃", .nav, .neutral),
+        StudioIconPreset("chevron.left.circle.fill", "Nút Lùi", .nav, .neutral),
+        StudioIconPreset("xmark", "Đóng ×", .nav, .neutral),
+        StudioIconPreset("plus", "Dấu Cộng +", .nav, .accent),
+        StudioIconPreset("minus", "Dấu Trừ −", .nav, .neutral),
+        StudioIconPreset("ellipsis", "Ba Chấm ⋯", .nav, .neutral),
+        StudioIconPreset("ellipsis.circle.fill", "Xem Thêm", .nav, .neutral),
+        StudioIconPreset("line.3.horizontal", "Menu ≡", .nav, .neutral),
+        StudioIconPreset("line.3.horizontal.decrease", "Lọc ≡", .nav, .neutral),
+        StudioIconPreset("line.3.horizontal.decrease.circle", "Bộ Lọc", .nav, .accent),
+        StudioIconPreset("slider.horizontal.3", "Tùy Lọc", .nav, .accent),
+        StudioIconPreset("arrow.up.arrow.down", "Đảo Chiều", .nav, .neutral),
+        StudioIconPreset("arrow.up.right", "Xu Hướng ↗", .nav, .accent),
+        StudioIconPreset("faceid", "Face ID", .nav, .green),
+        StudioIconPreset("touchid", "Touch ID", .nav, .red),
+        StudioIconPreset("battery.100", "Pin 100%", .nav, .green),
+        StudioIconPreset("battery.25", "Pin Yếu", .nav, .red),
+        StudioIconPreset("cellularbars", "Sóng 5G", .nav, .neutral),
+        StudioIconPreset("location.fill", "Định Vị", .nav, .accent),
+        StudioIconPreset("location.circle.fill", "Vị Trí Hiện Tại", .nav, .green),
+        StudioIconPreset("scope", "Tâm Bản Đồ", .nav, .accent),
+        StudioIconPreset("map.fill", "Bản Đồ", .nav, .green),
+        StudioIconPreset("paperclip", "Đính Kèm", .nav, .neutral),
+        StudioIconPreset("mic.slash.fill", "Tắt Micro", .nav, .red),
+        StudioIconPreset("speaker.slash.fill", "Tắt Loa", .nav, .red),
+        StudioIconPreset("arrow.up.left.and.arrow.down.right", "Toàn Màn", .nav, .neutral),
+        StudioIconPreset("arrow.down.right.and.arrow.up.left", "Thu Nhỏ", .nav, .neutral),
+        StudioIconPreset("arrow.counterclockwise", "Hoàn Tác", .nav, .neutral),
+        StudioIconPreset("photo.fill", "Thư Viện Ảnh", .nav, .accent),
+        StudioIconPreset("face.smiling", "Sticker / Emoji", .nav, .amber),
+        StudioIconPreset("flashlight.off.fill", "Đèn Flash Tắt", .nav, .neutral),
+        StudioIconPreset("flashlight.on.fill", "Đèn Flash Bật", .nav, .amber),
+        StudioIconPreset("arrow.down.left", "Tiền Vào", .nav, .green),
+        StudioIconPreset("rectangle.portrait.and.arrow.right", "Đăng Xuất", .nav, .red)
+    ]
+
+    // 3. VIỀN RỖNG — GHÉP CẶP ĐỔI TRẠNG THÁI RỖNG ↔ ĐẶC (26)
+    static let outlineIcons: [StudioIconPreset] = [
+        StudioIconPreset("heart", "Tim Rỗng", .outline, .neutral),
+        StudioIconPreset("hand.thumbsup", "Like Rỗng", .outline, .neutral),
+        StudioIconPreset("hand.thumbsdown", "Like Ngược Rỗng", .outline, .neutral),
+        StudioIconPreset("hand.thumbsdown.fill", "Like Ngược Đặc", .outline, .neutral),
+        StudioIconPreset("star", "Sao Rỗng", .outline, .neutral),
+        StudioIconPreset("bookmark", "Lưu Rỗng", .outline, .neutral),
+        StudioIconPreset("bell", "Chuông Rỗng", .outline, .neutral),
+        StudioIconPreset("circle", "Ô Chọn Trống", .outline, .neutral),
+        StudioIconPreset("square", "Checkbox Trống", .outline, .neutral),
+        StudioIconPreset("checkmark.square.fill", "Checkbox Đã Tích", .outline, .green),
+        StudioIconPreset("eye", "Mắt Rỗng", .outline, .neutral),
+        StudioIconPreset("mic", "Mic Rỗng", .outline, .neutral),
+        StudioIconPreset("speaker.wave.2", "Loa Rỗng", .outline, .neutral),
+        StudioIconPreset("play.circle", "Phát Rỗng", .outline, .accent),
+        StudioIconPreset("pause.circle", "Dừng Rỗng", .outline, .amber),
+        StudioIconPreset("lock", "Khóa Rỗng", .outline, .cyan),
+        StudioIconPreset("plus.circle", "Cộng Rỗng", .outline, .accent),
+        StudioIconPreset("house", "Home Rỗng", .outline, .neutral),
+        StudioIconPreset("person", "Hồ Sơ Rỗng", .outline, .neutral),
+        StudioIconPreset("bubble.left", "Bình Luận Rỗng", .outline, .neutral),
+        StudioIconPreset("paperplane", "Gửi Rỗng", .outline, .neutral),
+        StudioIconPreset("cart", "Giỏ Rỗng", .outline, .neutral),
+        StudioIconPreset("bag", "Túi Rỗng", .outline, .neutral),
+        StudioIconPreset("tag", "Thẻ Rỗng", .outline, .neutral),
+        StudioIconPreset("flame", "Lửa Rỗng", .outline, .amber),
+        StudioIconPreset("crown", "VIP Rỗng", .outline, .amber)
+    ]
+
+    // 4. DỊCH VỤ, VÍ, GIAO XE & TMĐT (34)
     static let serviceIcons: [StudioIconPreset] = [
         StudioIconPreset("qrcode.viewfinder", "Quét QR", .service, .accent),
         StudioIconPreset("qrcode", "Mã QR", .service, .neutral),
-        StudioIconPreset("creditcard.fill", "Thẻ / Nạp", .service, .accent),
+        StudioIconPreset("wallet.pass.fill", "Ví Tiền", .service, .accent),
+        StudioIconPreset("creditcard.fill", "Thẻ / Nguồn Tiền", .service, .accent),
         StudioIconPreset("banknote.fill", "Tiền Mặt", .service, .green),
-        StudioIconPreset("cart.fill", "Giỏ Hàng", .service, .accent),
-        StudioIconPreset("bag.fill", "Mua Ngay", .service, .accent),
-        StudioIconPreset("shippingbox.fill", "Đơn Hàng", .service, .amber),
-        StudioIconPreset("tag.fill", "Mã Giảm", .service, .red),
-        StudioIconPreset("percent", "Khuyến Mãi", .service, .red),
-        StudioIconPreset("gift.fill", "Quà & VIP", .service, .amber),
-        StudioIconPreset("car.fill", "Gọi Xe", .service, .green),
-        StudioIconPreset("bicycle", "Giao Nhanh", .service, .green),
-        StudioIconPreset("mappin.and.ellipse", "Vị Trí", .service, .red),
-        StudioIconPreset("phone.fill", "Tổng Đài", .service, .green),
-        StudioIconPreset("headphones", "Hỗ Trợ", .service, .accent),
-        StudioIconPreset("storefront.fill", "Cửa Hàng", .service, .accent),
-        StudioIconPreset("ticket.fill", "Voucher", .service, .amber),
-        StudioIconPreset("doc.text.fill", "Hóa Đơn", .service, .neutral),
-        StudioIconPreset("arrow.left.arrow.right", "Chuyển Khoản", .service, .accent),
+        StudioIconPreset("arrow.left.arrow.right", "Chuyển Tiền", .service, .accent),
         StudioIconPreset("arrow.down.circle.fill", "Nạp Tiền", .service, .green),
         StudioIconPreset("arrow.up.circle.fill", "Rút Tiền", .service, .amber),
-        StudioIconPreset("checkmark.shield.fill", "Uy Tín", .service, .green),
-        StudioIconPreset("star.fill", "Đánh Giá", .service, .amber),
-        StudioIconPreset("sparkles", "Dịch Vụ VIP", .service, .accent)
+        StudioIconPreset("drop.fill", "Hóa Đơn Nước", .service, .cyan),
+        StudioIconPreset("iphone", "Nạp Điện Thoại", .service, .accent),
+        StudioIconPreset("airplane", "Vé Máy Bay", .service, .cyan),
+        StudioIconPreset("heart.circle.fill", "Túi / Heo Đất", .service, .red),
+        StudioIconPreset("cart.fill", "Giỏ Hàng", .service, .accent),
+        StudioIconPreset("bag.fill", "Mua Ngay / Đi Chợ", .service, .accent),
+        StudioIconPreset("shippingbox.fill", "Đơn Hàng / Giao", .service, .amber),
+        StudioIconPreset("box.truck.fill", "Vận Chuyển", .service, .green),
+        StudioIconPreset("storefront.fill", "Cửa Hàng / Mall", .service, .accent),
+        StudioIconPreset("tag.fill", "Mã Giảm Giá", .service, .red),
+        StudioIconPreset("ticket.fill", "Voucher", .service, .amber),
+        StudioIconPreset("percent", "Khuyến Mãi", .service, .red),
+        StudioIconPreset("gift.fill", "Quà & Ưu Đãi", .service, .amber),
+        StudioIconPreset("car.fill", "Ô Tô / GrabCar", .service, .green),
+        StudioIconPreset("bicycle", "Xe Máy / Bike", .service, .green),
+        StudioIconPreset("fork.knife", "Đồ Ăn / Food", .service, .amber),
+        StudioIconPreset("mappin.and.ellipse", "Điểm Đón / Đến", .service, .red),
+        StudioIconPreset("building.2.fill", "Công Ty / Địa Chỉ", .service, .neutral),
+        StudioIconPreset("phone.fill", "Gọi Tài Xế / CSKH", .service, .green),
+        StudioIconPreset("headphones", "Hỗ Trợ 24/7", .service, .accent),
+        StudioIconPreset("doc.text.fill", "Hóa Đơn / Biên Lai", .service, .neutral),
+        StudioIconPreset("list.bullet.rectangle.fill", "Lịch Sử / Hoạt Động", .service, .neutral),
+        StudioIconPreset("star.fill", "Đánh Giá Sao", .service, .amber),
+        StudioIconPreset("flame.fill", "Flash Sale / Hot", .service, .red),
+        StudioIconPreset("sparkles", "Dịch Vụ VIP", .service, .accent),
+        StudioIconPreset("play.rectangle.fill", "Video Shop", .service, .accent)
     ]
 
-    // 3. MẠNG XÃ HỘI & MEDIA — TIKTOK, IG, TELE, SPOTIFY, NETFLIX (24)
+    // 5. MẠNG XÃ HỘI & MEDIA (24)
     static let socialIcons: [StudioIconPreset] = [
         StudioIconPreset("heart.fill", "Thả Tim", .social, .red),
         StudioIconPreset("bubble.left.fill", "Bình Luận", .social, .neutral),
-        StudioIconPreset("bubble.right.fill", "Tin Nhắn", .social, .accent),
+        StudioIconPreset("bubble.right.fill", "Tin Nhắn / Chat", .social, .accent),
         StudioIconPreset("paperplane.fill", "Gửi / DM", .social, .accent),
         StudioIconPreset("bookmark.fill", "Lưu Lại", .social, .amber),
         StudioIconPreset("arrowshape.turn.up.right.fill", "Chia Sẻ", .social, .neutral),
         StudioIconPreset("music.note", "Âm Nhạc", .social, .accent),
         StudioIconPreset("music.note.list", "Playlist", .social, .accent),
         StudioIconPreset("video.fill", "Video / Live", .social, .red),
-        StudioIconPreset("camera.fill", "Chụp Ảnh", .social, .neutral),
+        StudioIconPreset("camera.fill", "Chụp / Quét Ảnh", .social, .neutral),
         StudioIconPreset("mic.fill", "Micro / Voice", .social, .accent),
         StudioIconPreset("play.fill", "Phát", .social, .neutral),
         StudioIconPreset("pause.fill", "Tạm Dừng", .social, .neutral),
@@ -172,13 +271,13 @@ enum StudioIconCatalog {
         StudioIconPreset("plus.circle.fill", "Thêm Mới", .social, .accent),
         StudioIconPreset("house.fill", "Trang Chủ", .social, .neutral),
         StudioIconPreset("magnifyingglass", "Tìm Kiếm", .social, .neutral),
-        StudioIconPreset("person.fill", "Hồ Sơ", .social, .neutral),
-        StudioIconPreset("person.2.fill", "Bạn Bè", .social, .accent),
+        StudioIconPreset("person.fill", "Hồ Sơ / Tôi", .social, .neutral),
+        StudioIconPreset("person.2.fill", "Bạn Bè / Follow", .social, .accent),
         StudioIconPreset("flame.fill", "Xu Hướng", .social, .red),
         StudioIconPreset("tv.fill", "Phát Live", .social, .red)
     ]
 
-    // 4. CRYPTO, SÀN & TÀI CHÍNH (20)
+    // 6. CRYPTO, SÀN & TÀI CHÍNH (20)
     static let financeIcons: [StudioIconPreset] = [
         StudioIconPreset("chart.line.uptrend.xyaxis", "Tăng Trưởng", .finance, .green),
         StudioIconPreset("chart.bar.fill", "Biểu Đồ Cột", .finance, .accent),
@@ -193,16 +292,16 @@ enum StudioIconCatalog {
         StudioIconPreset("globe", "Mạng Web3", .finance, .cyan),
         StudioIconPreset("cpu.fill", "Mining / Node", .finance, .accent),
         StudioIconPreset("cube.transparent.fill", "Blockchain", .finance, .purple),
-        StudioIconPreset("link", "On-Chain", .finance, .cyan),
+        StudioIconPreset("link", "Liên Kết / Link", .finance, .cyan),
         StudioIconPreset("wallet.pass.fill", "Ví Crypto", .finance, .accent),
         StudioIconPreset("slider.horizontal.3", "Lọc Lệnh", .finance, .neutral),
         StudioIconPreset("waveform.path.ecg", "Biến Động", .finance, .green),
-        StudioIconPreset("gauge.medium", "Đòn Bẩy", .finance, .amber),
+        StudioIconPreset("gauge.medium", "Tốc Độ / Đòn Bẩy", .finance, .amber),
         StudioIconPreset("briefcase.fill", "Danh Mục", .finance, .accent),
         StudioIconPreset("signature", "Ký Giao Dịch", .finance, .neutral)
     ]
 
-    // 5. ADMIN & DEVOPS — CHUẨN ZERO DEPLOY (24)
+    // 7. ADMIN & DEVOPS — CHUẨN ZERO DEPLOY (24)
     static let adminIcons: [StudioIconPreset] = [
         StudioIconPreset("hammer.fill", "Đúc IPA", .admin, .cyan),
         StudioIconPreset("server.rack", "Server", .admin, .neutral),
@@ -230,7 +329,7 @@ enum StudioIconCatalog {
         StudioIconPreset("slider.vertical.3", "Cấu Hình", .admin, .accent)
     ]
 
-    // 6. GAME, SANG TRỌNG & ĐỜI SỐNG (24)
+    // 8. GAME, SANG TRỌNG & ĐỜI SỐNG (24)
     static let lifeIcons: [StudioIconPreset] = [
         StudioIconPreset("crown.fill", "Vương Miện VIP", .life, .amber),
         StudioIconPreset("diamond.fill", "Kim Cương", .life, .cyan),
@@ -258,10 +357,46 @@ enum StudioIconCatalog {
         StudioIconPreset("hand.raised.fill", "Chặn / Dừng", .life, .red)
     ]
 
+    // Smart Opposite Toggle Pair Lookup (For 1-Tap Manual Toggle State Setup!)
+    static func oppositeSymbol(for symbol: String) -> String {
+        let pairs: [String: String] = [
+            "heart": "heart.fill", "heart.fill": "heart",
+            "star": "star.fill", "star.fill": "star",
+            "bookmark": "bookmark.fill", "bookmark.fill": "bookmark",
+            "bell": "bell.fill", "bell.fill": "bell.slash.fill", "bell.badge.fill": "bell.slash.fill",
+            "hand.thumbsup": "hand.thumbsup.fill", "hand.thumbsup.fill": "hand.thumbsup",
+            "hand.thumbsdown": "hand.thumbsdown.fill", "hand.thumbsdown.fill": "hand.thumbsdown",
+            "circle": "checkmark.circle.fill", "checkmark.circle.fill": "circle",
+            "square": "checkmark.square.fill", "checkmark.square.fill": "square",
+            "eye": "eye.slash.fill", "eye.fill": "eye.slash.fill", "eye.slash.fill": "eye.fill",
+            "mic": "mic.slash.fill", "mic.fill": "mic.slash.fill", "mic.slash.fill": "mic.fill",
+            "speaker.wave.2": "speaker.slash.fill", "speaker.wave.2.fill": "speaker.slash.fill", "speaker.slash.fill": "speaker.wave.2.fill",
+            "play.fill": "pause.fill", "pause.fill": "play.fill",
+            "play.circle": "pause.circle.fill", "play.circle.fill": "pause.circle.fill", "pause.circle.fill": "play.circle.fill",
+            "lock": "lock.open.fill", "lock.fill": "lock.open.fill", "lock.open.fill": "lock.fill",
+            "plus.circle": "checkmark.circle.fill", "plus.circle.fill": "checkmark.circle.fill",
+            "wifi": "wifi.slash", "wifi.slash": "wifi",
+            "sun.max.fill": "moon.stars.fill", "moon.stars.fill": "sun.max.fill",
+            "flashlight.off.fill": "flashlight.on.fill", "flashlight.on.fill": "flashlight.off.fill",
+            "stop.fill": "play.circle.fill"
+        ]
+        return pairs[symbol] ?? "checkmark.circle.fill"
+    }
+
+    static let quickAltSymbols: [String] = [
+        "heart.fill", "heart", "hand.thumbsdown.fill", "hand.thumbsdown",
+        "bookmark.fill", "star.fill", "checkmark.circle.fill", "checkmark.square.fill",
+        "xmark.circle.fill", "pause.circle.fill", "play.circle.fill", "eye.slash.fill",
+        "eye.fill", "mic.slash.fill", "speaker.slash.fill", "lock.open.fill",
+        "lock.fill", "bell.slash.fill", "hand.thumbsup.fill", "flame.fill", "bolt.fill", "crown.fill"
+    ]
+
     static func icons(in group: StudioIconGroup, for theme: StudioThemePack) -> [StudioIconPreset] {
         switch group {
         case .recommended: return recommendedIcons(for: theme)
         case .status:      return statusIcons
+        case .nav:         return navIcons
+        case .outline:     return outlineIcons
         case .service:     return serviceIcons
         case .social:      return socialIcons
         case .finance:     return financeIcons
@@ -270,14 +405,188 @@ enum StudioIconCatalog {
         }
     }
 
-    // Tailored Recommendations Matching ANY of the 100 Famous App Styles!
     static func recommendedIcons(for theme: StudioThemePack) -> [StudioIconPreset] {
         switch theme.id {
+        // ===== 1. DỊCH VỤ PRO (100% Synced with AppTemplateBuilder) =====
+        case "service_pro":
+            return [
+                StudioIconPreset("house.fill", "Trang Chủ", .social, .accent),
+                StudioIconPreset("plus.circle.fill", "Tạo Đơn", .social, .accent),
+                StudioIconPreset("list.bullet.rectangle.fill", "Đơn Hàng", .service, .cyan),
+                StudioIconPreset("wallet.pass.fill", "Nạp Tiền", .service, .green),
+                StudioIconPreset("person.fill", "Tài Khoản", .social, .neutral),
+                StudioIconPreset("bolt.fill", "Tốc Độ Nhanh", .status, .amber),
+                StudioIconPreset("sparkles", "Dịch Vụ VIP", .service, .accent),
+                StudioIconPreset("hand.thumbsup.fill", "Tăng Like", .life, .accent),
+                StudioIconPreset("person.2.fill", "Tăng Follow", .social, .cyan),
+                StudioIconPreset("eye.fill", "Tăng View / Ẩn Số", .status, .neutral),
+                StudioIconPreset("eye.slash.fill", "Ẩn Số Dư", .status, .neutral),
+                StudioIconPreset("paperplane.fill", "Telegram", .social, .cyan),
+                StudioIconPreset("heart.fill", "Thả Tim", .social, .red),
+                StudioIconPreset("play.circle.fill", "Video / TikTok", .status, .accent),
+                StudioIconPreset("link", "Link Mục Tiêu", .finance, .cyan),
+                StudioIconPreset("doc.on.doc.fill", "Sao Chép", .admin, .neutral),
+                StudioIconPreset("server.rack", "Chọn Server", .admin, .accent),
+                StudioIconPreset("qrcode.viewfinder", "Quét QR Nạp", .service, .accent),
+                StudioIconPreset("creditcard.fill", "Chuyển Khoản", .service, .accent),
+                StudioIconPreset("arrow.triangle.2.circlepath", "Đang Chạy", .status, .cyan, .spin),
+                StudioIconPreset("checkmark.seal.fill", "Hoàn Thành", .status, .green),
+                StudioIconPreset("pause.circle.fill", "Tạm Dừng", .status, .amber),
+                StudioIconPreset("xmark.circle.fill", "Hủy / Đóng", .status, .red),
+                StudioIconPreset("shield.fill", "Bảo Hành", .status, .green),
+                StudioIconPreset("crown.fill", "Hạng VIP", .life, .amber),
+                StudioIconPreset("bell.badge.fill", "Thông Báo", .status, .red),
+                StudioIconPreset("headphones", "Hỗ Trợ 24/7", .service, .cyan),
+                StudioIconPreset("slider.horizontal.3", "Bộ Lọc", .nav, .neutral),
+                StudioIconPreset("chevron.left", "Quay Lại", .nav, .neutral),
+                StudioIconPreset("chevron.right", "Chi Tiết", .nav, .neutral),
+                StudioIconPreset("circle.fill", "Online", .status, .green, .pulse),
+                StudioIconPreset("flashlight.off.fill", "Đèn Flash Tắt", .nav, .neutral),
+        StudioIconPreset("flashlight.on.fill", "Đèn Flash Bật", .nav, .amber),
+        StudioIconPreset("arrow.down.left", "Tiền Vào", .nav, .green),
+        StudioIconPreset("rectangle.portrait.and.arrow.right", "Đăng Xuất", .nav, .red)
+            ]
+
+        // ===== 2. VÍ MOMO (100% Full Real MoMo Icons — Every Screen & Sheet!) =====
+        case "momo_pink":
+            return [
+                StudioIconPreset("magnifyingglass", "Tìm Kiếm", .social, .neutral),
+                StudioIconPreset("bell.badge.fill", "Thông Báo", .status, .red),
+                StudioIconPreset("headphones", "Hỗ Trợ 24/7", .service, .accent),
+                StudioIconPreset("eye.fill", "Hiện Số Dư", .status, .neutral),
+                StudioIconPreset("eye.slash.fill", "Ẩn Số Dư", .status, .neutral),
+                StudioIconPreset("arrow.down.circle.fill", "Nạp Tiền", .service, .accent),
+                StudioIconPreset("arrow.up.circle.fill", "Rút Tiền", .service, .accent),
+                StudioIconPreset("qrcode", "Nhận Tiền / QR", .service, .accent),
+                StudioIconPreset("qrcode.viewfinder", "Quét Mã QR", .service, .accent),
+                StudioIconPreset("arrow.left.arrow.right", "Chuyển Tiền", .service, .accent),
+                StudioIconPreset("building.columns.fill", "Ngân Hàng", .finance, .accent),
+                StudioIconPreset("bolt.fill", "Hóa Đơn Điện", .status, .amber),
+                StudioIconPreset("drop.fill", "Hóa Đơn Nước", .service, .cyan),
+                StudioIconPreset("iphone", "Nạp Điện Thoại", .service, .accent),
+                StudioIconPreset("wifi", "Data / Internet", .status, .green),
+                StudioIconPreset("tv.fill", "Truyền Hình", .social, .accent),
+                StudioIconPreset("wallet.pass.fill", "Ví Trả Sau", .service, .purple),
+                StudioIconPreset("heart.circle.fill", "Túi Thần Tài", .service, .red),
+                StudioIconPreset("sparkles", "Heo Đất / Tích Lũy", .service, .amber),
+                StudioIconPreset("ticket.fill", "Vé Phim / Quà", .service, .amber),
+                StudioIconPreset("airplane", "Du Lịch / Bay", .service, .cyan),
+                StudioIconPreset("banknote.fill", "Thanh Toán Vay", .service, .green),
+                StudioIconPreset("ellipsis.circle.fill", "Xem Thêm", .nav, .neutral),
+                StudioIconPreset("house.fill", "Trang Chủ", .social, .accent),
+                StudioIconPreset("gift.fill", "Ưu Đãi", .service, .amber),
+                StudioIconPreset("clock.arrow.circlepath", "Lịch Sử GD", .admin, .neutral),
+                StudioIconPreset("person.fill", "Tôi", .social, .neutral),
+                StudioIconPreset("creditcard.fill", "Nguồn Tiền", .service, .accent),
+                StudioIconPreset("checkmark.shield.fill", "Đang Bảo Vệ", .status, .green),
+                StudioIconPreset("checkmark.seal.fill", "Thành Công", .status, .green),
+                StudioIconPreset("checkmark.circle.fill", "Đã Chọn / Liên Kết", .status, .green),
+                StudioIconPreset("circle", "Ô Chọn Trống", .outline, .neutral),
+                StudioIconPreset("arrow.triangle.2.circlepath", "Đang Xử Lý", .status, .amber, .spin),
+                StudioIconPreset("lock.fill", "Mã PIN / OTP", .status, .accent),
+                StudioIconPreset("faceid", "Face ID", .nav, .green),
+                StudioIconPreset("flashlight.off.fill", "Đèn Flash", .nav, .neutral),
+                StudioIconPreset("flashlight.on.fill", "Bật Flash", .nav, .amber),
+                StudioIconPreset("doc.on.doc.fill", "Sao Chép", .admin, .neutral),
+                StudioIconPreset("photo.fill", "Ảnh QR", .nav, .accent),
+                StudioIconPreset("arrowshape.turn.up.right.fill", "Chia Sẻ", .social, .neutral),
+                StudioIconPreset("arrow.up.right", "Tiền Ra", .nav, .red),
+                StudioIconPreset("arrow.down.left", "Tiền Vào", .nav, .green),
+                StudioIconPreset("star.fill", "Hạng Vàng / Sao", .service, .amber),
+                StudioIconPreset("crown.fill", "Thành Viên VIP", .life, .amber),
+                StudioIconPreset("gearshape.fill", "Cài Đặt", .admin, .neutral),
+                StudioIconPreset("rectangle.portrait.and.arrow.right", "Đăng Xuất", .nav, .red),
+                StudioIconPreset("chevron.left", "Quay Lại", .nav, .neutral),
+                StudioIconPreset("chevron.right", "Tiếp", .nav, .neutral),
+                StudioIconPreset("xmark", "Đóng ×", .nav, .neutral),
+                StudioIconPreset("xmark.circle.fill", "Đóng Tròn", .status, .neutral)
+            ]
+
+        // ===== 3. GRAB XANH (100% Synced with Real Grab Structure) =====
+        case "super_green":
+            return [
+                StudioIconPreset("magnifyingglass", "Tìm Điểm Đến", .social, .neutral),
+                StudioIconPreset("qrcode.viewfinder", "Quét QR", .service, .accent),
+                StudioIconPreset("car.fill", "Ô Tô", .service, .green),
+                StudioIconPreset("bicycle", "Xe Máy", .service, .green),
+                StudioIconPreset("fork.knife", "Đồ Ăn", .service, .amber),
+                StudioIconPreset("shippingbox.fill", "Giao Hàng", .service, .green),
+                StudioIconPreset("bag.fill", "Đi Chợ", .service, .green),
+                StudioIconPreset("mappin.and.ellipse", "Điểm Đón / Đến", .service, .red),
+                StudioIconPreset("location.fill", "Định Vị", .nav, .green),
+                StudioIconPreset("location.circle.fill", "Vị Trí Hiện Tại", .nav, .green),
+                StudioIconPreset("scope", "Tâm Bản Đồ", .nav, .accent),
+                StudioIconPreset("map.fill", "Bản Đồ", .nav, .green),
+                StudioIconPreset("arrow.up.arrow.down", "Đổi Điểm A↔B", .nav, .neutral),
+                StudioIconPreset("house.fill", "Trang Chủ / Nhà", .social, .accent),
+                StudioIconPreset("building.2.fill", "Công Ty", .service, .neutral),
+                StudioIconPreset("list.bullet.rectangle.fill", "Hoạt Động", .service, .neutral),
+                StudioIconPreset("wallet.pass.fill", "Thanh Toán / Ví", .service, .accent),
+                StudioIconPreset("banknote.fill", "Tiền Mặt", .service, .green),
+                StudioIconPreset("creditcard.fill", "Thẻ", .service, .accent),
+                StudioIconPreset("tag.fill", "Ưu Đãi", .service, .red),
+                StudioIconPreset("ticket.fill", "Khuyến Mãi", .service, .amber),
+                StudioIconPreset("star.fill", "Đánh Giá", .service, .amber),
+                StudioIconPreset("phone.fill", "Gọi Tài Xế", .service, .green),
+                StudioIconPreset("bubble.left.fill", "Nhắn Tin", .social, .accent),
+                StudioIconPreset("shield.fill", "An Toàn", .status, .cyan),
+                StudioIconPreset("clock.fill", "Lịch Sử", .status, .neutral),
+                StudioIconPreset("person.fill", "Tài Khoản", .social, .neutral),
+                StudioIconPreset("circle", "Chọn", .outline, .neutral),
+                StudioIconPreset("checkmark.circle.fill", "Đã Chọn", .status, .green),
+                StudioIconPreset("chevron.left", "Quay Lại", .nav, .neutral),
+                StudioIconPreset("chevron.right", "Tiếp", .nav, .neutral),
+                StudioIconPreset("xmark", "Đóng ×", .nav, .neutral),
+                StudioIconPreset("xmark.circle.fill", "Hủy Chuyến", .status, .red)
+            ]
+
+        // ===== 4. SHOPEE CAM (100% Synced with Real Shopee Structure) =====
+        case "ecom_orange":
+            return [
+                StudioIconPreset("magnifyingglass", "Tìm Kiếm", .social, .neutral),
+                StudioIconPreset("camera.fill", "Tìm Bằng Ảnh", .social, .neutral),
+                StudioIconPreset("cart.fill", "Giỏ Hàng", .service, .accent),
+                StudioIconPreset("bubble.right.fill", "Chat Ngay", .social, .accent),
+                StudioIconPreset("qrcode.viewfinder", "Quét Mã", .service, .accent),
+                StudioIconPreset("wallet.pass.fill", "ShopeePay", .service, .accent),
+                StudioIconPreset("ticket.fill", "Voucher", .service, .amber),
+                StudioIconPreset("box.truck.fill", "Freeship / Giao", .service, .green),
+                StudioIconPreset("bolt.fill", "Flash Sale", .status, .amber),
+                StudioIconPreset("flame.fill", "Bán Chạy", .service, .red),
+                StudioIconPreset("storefront.fill", "Shopee Mall", .service, .red),
+                StudioIconPreset("video.fill", "Shopee Live", .social, .red),
+                StudioIconPreset("play.rectangle.fill", "Shopee Video", .service, .accent),
+                StudioIconPreset("house.fill", "Trang Chủ", .social, .accent),
+                StudioIconPreset("bell.fill", "Thông Báo", .status, .amber),
+                StudioIconPreset("person.fill", "Tôi", .social, .neutral),
+                StudioIconPreset("heart", "Yêu Thích Rỗng", .outline, .neutral),
+                StudioIconPreset("heart.fill", "Đã Yêu Thích", .social, .red),
+                StudioIconPreset("star.fill", "Đánh Giá", .service, .amber),
+                StudioIconPreset("arrowshape.turn.up.right.fill", "Chia Sẻ", .social, .neutral),
+                StudioIconPreset("mappin.and.ellipse", "Địa Chỉ Nhận", .service, .red),
+                StudioIconPreset("shippingbox.fill", "Chờ Lấy Hàng", .service, .amber),
+                StudioIconPreset("doc.text.fill", "Chờ Xác Nhận", .service, .neutral),
+                StudioIconPreset("checkmark.seal.fill", "Chính Hãng", .status, .green),
+                StudioIconPreset("square", "Chưa Chọn", .outline, .neutral),
+                StudioIconPreset("checkmark.square.fill", "Đã Chọn", .outline, .accent),
+                StudioIconPreset("circle", "Chưa Tích", .outline, .neutral),
+                StudioIconPreset("checkmark.circle.fill", "Đã Tích", .status, .accent),
+                StudioIconPreset("banknote.fill", "Tiền Mặt COD", .service, .green),
+                StudioIconPreset("chevron.left", "Quay Lại", .nav, .neutral),
+                StudioIconPreset("chevron.right", "Xem Thêm", .nav, .neutral),
+                StudioIconPreset("xmark", "Đóng ×", .nav, .neutral),
+                StudioIconPreset("xmark.circle.fill", "Hủy", .status, .red)
+            ]
+
         case "tiktok_live":
             return [
-                StudioIconPreset("heart.fill", "Tim TikTok", .social, .red),
+                StudioIconPreset("heart", "Tim Rỗng", .outline, .neutral),
+                StudioIconPreset("heart.fill", "Tim Đỏ", .social, .red),
+                StudioIconPreset("hand.thumbsdown", "Like Ngược Rỗng", .outline, .neutral),
+                StudioIconPreset("hand.thumbsdown.fill", "Like Ngược Đặc", .outline, .neutral),
                 StudioIconPreset("bubble.left.fill", "Bình Luận", .social, .neutral),
-                StudioIconPreset("bookmark.fill", "Yêu Thích", .social, .amber),
+                StudioIconPreset("bookmark", "Lưu Rỗng", .outline, .neutral),
+                StudioIconPreset("bookmark.fill", "Đã Lưu", .social, .amber),
                 StudioIconPreset("arrowshape.turn.up.right.fill", "Chia Sẻ", .social, .neutral),
                 StudioIconPreset("music.note", "Đĩa Nhạc", .social, .cyan),
                 StudioIconPreset("plus.app.fill", "Nút Đăng +", .social, .accent),
@@ -285,13 +594,16 @@ enum StudioIconCatalog {
                 StudioIconPreset("checkmark.seal.fill", "Tích Xanh", .status, .cyan),
                 StudioIconPreset("house.fill", "Trang Chủ", .social, .neutral),
                 StudioIconPreset("magnifyingglass", "Tìm Kiếm", .social, .neutral),
-                StudioIconPreset("person.2.fill", "Bạn Bè", .social, .neutral),
-                StudioIconPreset("person.fill", "Hồ Sơ", .social, .neutral),
-                StudioIconPreset("flame.fill", "Lên Xu Hướng", .social, .red),
-                StudioIconPreset("gift.fill", "Tặng Quà", .service, .amber),
-                StudioIconPreset("video.fill", "Quay Video", .social, .accent),
-                StudioIconPreset("mic.fill", "Âm Thanh", .social, .cyan)
+                StudioIconPreset("arrow.up.right", "Xu Hướng ↗", .nav, .accent),
+                StudioIconPreset("line.3.horizontal.decrease", "Lọc ≡", .nav, .neutral),
+                StudioIconPreset("chevron.down", "Xổ Nhánh ⌄", .nav, .neutral),
+                StudioIconPreset("xmark", "Đóng ×", .nav, .neutral),
+                StudioIconPreset("photo.fill", "Ảnh Bình Luận", .nav, .neutral),
+                StudioIconPreset("face.smiling", "Sticker", .nav, .neutral),
+                StudioIconPreset("mic.fill", "Micro", .social, .neutral),
+                StudioIconPreset("gift.fill", "Tặng Quà", .service, .amber)
             ]
+
         case "zero_admin", "github_dark", "vercel_black", "vscode_dark", "supabase_db", "hacker", "crimson":
             return [
                 StudioIconPreset("hammer.fill", "Đúc IPA", .admin, .cyan),
@@ -302,8 +614,8 @@ enum StudioIconCatalog {
                 StudioIconPreset("xmark.circle.fill", "Hủy Cloud", .status, .red),
                 StudioIconPreset("checkmark.seal.fill", "Gói Sẵn Sàng", .status, .green),
                 StudioIconPreset("stop.fill", "Dừng Theo Dõi", .status, .amber),
-                StudioIconPreset("arrow.triangle.2.circlepath", "Đang Build", .status, .cyan),
-                StudioIconPreset("circle.fill", "Online", .status, .green),
+                StudioIconPreset("arrow.triangle.2.circlepath", "Đang Build", .status, .cyan, .spin),
+                StudioIconPreset("circle.fill", "Online", .status, .green, .pulse),
                 StudioIconPreset("lock.fill", "Kho Riêng Tư", .status, .cyan),
                 StudioIconPreset("arrow.clockwise", "Làm Mới", .admin, .cyan),
                 StudioIconPreset("arrow.down.doc.fill", "Tải Log", .admin, .amber),
@@ -311,44 +623,34 @@ enum StudioIconCatalog {
                 StudioIconPreset("person.3.fill", "Tài Khoản", .admin, .cyan),
                 StudioIconPreset("terminal.fill", "Console", .admin, .green)
             ]
-        case "spotify_dark", "apple_music":
-            return [
-                StudioIconPreset("play.circle.fill", "Phát Nhạc", .status, .accent),
-                StudioIconPreset("pause.circle.fill", "Tạm Dừng", .status, .accent),
-                StudioIconPreset("music.note", "Bài Hát", .social, .accent),
-                StudioIconPreset("music.note.list", "Playlist", .social, .neutral),
-                StudioIconPreset("heart.fill", "Đã Thích", .social, .accent),
-                StudioIconPreset("forward.fill", "Tiếp Theo", .social, .neutral),
-                StudioIconPreset("backward.fill", "Quay Lại", .social, .neutral),
-                StudioIconPreset("speaker.wave.2.fill", "Loa", .social, .neutral),
-                StudioIconPreset("house.fill", "Trang Chủ", .social, .neutral),
-                StudioIconPreset("magnifyingglass", "Tìm Nhạc", .social, .neutral),
-                StudioIconPreset("mic.fill", "Podcast", .social, .accent),
-                StudioIconPreset("arrow.down.circle.fill", "Tải Offline", .service, .green)
-            ]
+
         default:
             switch theme.group {
-            case .service: return Array(serviceIcons.prefix(12)) + Array(statusIcons.prefix(4))
-            case .social:  return Array(socialIcons.prefix(12)) + Array(statusIcons.prefix(4))
-            case .finance: return Array(financeIcons.prefix(12)) + Array(statusIcons.prefix(4))
+            case .service: return Array(serviceIcons.prefix(16)) + Array(navIcons.prefix(4))
+            case .social:  return Array(socialIcons.prefix(12)) + Array(outlineIcons.prefix(4)) + Array(navIcons.prefix(2))
+            case .finance: return Array(financeIcons.prefix(12)) + [navIcons[16], statusIcons[1], statusIcons[6], statusIcons[8]]
             case .admin:   return Array(adminIcons.prefix(12)) + Array(statusIcons.prefix(4))
-            case .luxury:  return Array(lifeIcons.prefix(8)) + Array(serviceIcons.prefix(4)) + Array(statusIcons.prefix(4))
+            case .luxury:  return Array(lifeIcons.prefix(8)) + Array(serviceIcons.prefix(4)) + Array(navIcons.prefix(4))
             case .game:    return Array(lifeIcons.prefix(10)) + Array(statusIcons.prefix(6))
-            case .light:   return Array(lifeIcons.suffix(10)) + Array(serviceIcons.prefix(4)) + Array(statusIcons.prefix(2))
+            case .light:   return Array(navIcons.prefix(6)) + Array(outlineIcons.prefix(6)) + Array(serviceIcons.prefix(4))
             }
         }
     }
 }
 
-// MARK: - SEPARATE BADGE / LABEL CATALOG (Nhãn Riêng Hoàn Toàn — 6 Styles + 60+ Presets + Editable Text!)
+// MARK: - SEPARATE BADGE / LABEL CATALOG (10 Styles · 130+ Pure Structural Labels · Zero Fake Server Numbers!)
 
 enum StudioBadgeStyle: String, CaseIterable, Identifiable, Codable {
-    case softPill    = "soft_pill"     // Like "28s" amber pill in ZERO DEPLOY!
-    case dotPill     = "dot_pill"      // Like "● ONLINE", "● LIVE"
-    case solidPill   = "solid_pill"    // Like solid "LIVE", "MALL", "VIP"
-    case iconPill    = "icon_pill"     // Like "× Hủy Cloud", "✓ Sẵn sàng"
-    case outlinePill = "outline_pill"  // Like "49%", "main", "ARM64"
-    case plainText   = "plain_text"    // Pure crisp label (no outer box, e.g., "128K", "@studio", "Đang Follow")
+    case softPill    = "soft_pill"
+    case dotPill     = "dot_pill"
+    case solidPill   = "solid_pill"
+    case iconPill    = "icon_pill"
+    case outlinePill = "outline_pill"
+    case plainText   = "plain_text"
+    case counterDot  = "counter_dot"
+    case strikePrice = "strike_price"
+    case starRating  = "star_rating"
+    case countdown   = "countdown"
 
     var id: String { rawValue }
 
@@ -360,6 +662,10 @@ enum StudioBadgeStyle: String, CaseIterable, Identifiable, Codable {
         case .iconPill:    return "Kèm Icon"
         case .outlinePill: return "Chỉ Viền"
         case .plainText:   return "Chữ Trần"
+        case .counterDot:  return "Chấm Số"
+        case .strikePrice: return "Giá Gạch"
+        case .starRating:  return "Sao ★"
+        case .countdown:   return "Đếm Ngược"
         }
     }
 }
@@ -393,91 +699,206 @@ struct StudioBadgePreset: Identifiable, Equatable {
     let tone: StudioSemanticTone
     let symbol: String
     let group: StudioBadgeGroup
+    let defaultMotion: StudioMotionEffect
 
-    init(_ text: String, _ style: StudioBadgeStyle, _ tone: StudioSemanticTone, _ symbol: String = "", _ group: StudioBadgeGroup = .status) {
-        self.id = "\(group.rawValue)_\(style.rawValue)_\(text)"
+    init(_ text: String, _ style: StudioBadgeStyle, _ tone: StudioSemanticTone, _ symbol: String = "", _ group: StudioBadgeGroup = .status, _ motion: StudioMotionEffect = .none) {
+        self.id = "\(group.rawValue)_\(style.rawValue)_\(text)_\(tone.rawValue)"
         self.text = text
         self.style = style
         self.tone = tone
         self.symbol = symbol
         self.group = group
+        self.defaultMotion = motion
     }
 }
 
 enum StudioBadgeCatalog {
+    // 1. TRẠNG THÁI HỆ THỐNG (Thuần cấu trúc, dùng chéo mọi app)
     static let statusBadges: [StudioBadgePreset] = [
-        StudioBadgePreset("ONLINE", .dotPill, .green, "", .status),
-        StudioBadgePreset("OFFLINE", .dotPill, .red, "", .status),
-        StudioBadgePreset("Đang chạy", .iconPill, .cyan, "arrow.triangle.2.circlepath", .status),
+        StudioBadgePreset("Online", .dotPill, .green, "", .status, .pulse),
+        StudioBadgePreset("Offline", .dotPill, .red, "", .status),
+        StudioBadgePreset("Đang chạy", .dotPill, .cyan, "", .status, .pulse),
+        StudioBadgePreset("Đang xử lý", .iconPill, .amber, "arrow.triangle.2.circlepath", .status, .spin),
         StudioBadgePreset("Thành công", .iconPill, .green, "checkmark.seal.fill", .status),
-        StudioBadgePreset("Hủy Cloud", .iconPill, .red, "xmark.circle.fill", .status),
-        StudioBadgePreset("Dừng Theo Dõi", .iconPill, .amber, "stop.fill", .status),
-        StudioBadgePreset("Cảnh báo", .iconPill, .amber, "exclamationmark.triangle.fill", .status),
-        StudioBadgePreset("LỖI 502", .solidPill, .red, "", .status),
-        StudioBadgePreset("28s", .softPill, .amber, "", .status),
-        StudioBadgePreset("49%", .outlinePill, .cyan, "", .status),
-        StudioBadgePreset("Bảo trì", .dotPill, .amber, "", .status),
+        StudioBadgePreset("Hoàn thành", .dotPill, .green, "", .status),
+        StudioBadgePreset("Chờ duyệt", .softPill, .amber, "", .status),
+        StudioBadgePreset("Tạm dừng", .softPill, .amber, "", .status),
+        StudioBadgePreset("Thất bại", .softPill, .red, "", .status),
+        StudioBadgePreset("Đã hủy", .softPill, .red, "", .status),
+        StudioBadgePreset("Hoàn tiền", .softPill, .cyan, "", .status),
+        StudioBadgePreset("Bảo trì", .dotPill, .amber, "", .status, .pulse),
+        StudioBadgePreset("Đã liên kết", .iconPill, .green, "checkmark.circle.fill", .status),
+        StudioBadgePreset("Đã xác thực", .iconPill, .green, "checkmark.seal.fill", .status),
+        StudioBadgePreset("Đang bảo vệ", .iconPill, .green, "checkmark.shield.fill", .status),
+        StudioBadgePreset("Đang tìm xe", .dotPill, .amber, "", .status, .pulse),
+        StudioBadgePreset("Tài xế đang đến", .dotPill, .green, "", .status, .pulse),
+        StudioBadgePreset("Đang di chuyển", .dotPill, .cyan, "", .status, .pulse),
+        StudioBadgePreset("Hoàn tất", .softPill, .green, "", .status),
+        StudioBadgePreset("Chờ xác nhận", .softPill, .amber, "", .status),
+        StudioBadgePreset("Chờ lấy hàng", .softPill, .cyan, "", .status),
+        StudioBadgePreset("Đang giao", .dotPill, .green, "", .status, .pulse),
+        StudioBadgePreset("Đã giao", .softPill, .green, "", .status),
+        StudioBadgePreset("Còn hàng", .softPill, .green, "", .status),
+        StudioBadgePreset("Hết hàng", .softPill, .red, "", .status),
+        StudioBadgePreset("•", .counterDot, .red, "", .status),
+        StudioBadgePreset("00:00:00", .countdown, .red, "", .status),
         StudioBadgePreset("Đã khóa", .iconPill, .cyan, "lock.fill", .status)
     ]
 
+    // 2. DỊCH VỤ, VÍ, GIAO XE & TMĐT (Thuần cấu trúc, 100% không số giả)
     static let serviceBadges: [StudioBadgePreset] = [
+        // Dịch Vụ Pro
+        StudioBadgePreset("Dịch Vụ Pro", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Số dư", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Tạo đơn", .solidPill, .accent, "", .service),
+        StudioBadgePreset("Đơn hàng", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Chọn server", .outlinePill, .accent, "", .service),
+        StudioBadgePreset("Link mục tiêu", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Số lượng", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Bảo hành", .softPill, .green, "", .service),
+        StudioBadgePreset("Nhanh", .softPill, .cyan, "", .service),
+        StudioBadgePreset("Auto", .dotPill, .green, "", .service, .pulse),
+        StudioBadgePreset("VIP", .solidPill, .amber, "", .service),
+        StudioBadgePreset("Chi tiết", .outlinePill, .neutral, "", .service),
+        StudioBadgePreset("Hỗ trợ", .iconPill, .cyan, "headphones", .service),
+        // Ví MoMo
+        StudioBadgePreset("Ví MoMo", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Nạp/Rút", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Ngân hàng", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Heo Đất", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Du lịch", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Trả góp", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Quà của tôi", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Tất cả dịch vụ", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Smart OTP", .softPill, .accent, "", .service),
+        StudioBadgePreset("Gửi lại mã", .outlinePill, .accent, "", .service),
+        StudioBadgePreset("Thu thập", .solidPill, .accent, "", .service),
+        StudioBadgePreset("Dùng ngay", .softPill, .green, "", .service),
+        StudioBadgePreset("Hạng Vàng", .solidPill, .amber, "", .service),
+        StudioBadgePreset("Đổi mã PIN", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Đăng xuất", .outlinePill, .red, "", .service),
+        StudioBadgePreset("Tải ảnh QR", .outlinePill, .accent, "", .service),
+        StudioBadgePreset("Đặt vé", .solidPill, .accent, "", .service),
+        StudioBadgePreset("Sinh lời", .softPill, .green, "", .service),
+        StudioBadgePreset("Miễn lãi", .softPill, .purple, "", .service),
+        StudioBadgePreset("Nạp tiền", .solidPill, .accent, "", .service),
+        StudioBadgePreset("Rút tiền", .outlinePill, .accent, "", .service),
+        StudioBadgePreset("Nhận tiền", .softPill, .accent, "", .service),
+        StudioBadgePreset("Quét mã", .solidPill, .accent, "", .service),
+        StudioBadgePreset("Ảnh QR", .outlinePill, .accent, "", .service),
+        StudioBadgePreset("Mã QR", .outlinePill, .neutral, "", .service),
+        StudioBadgePreset("Chuyển tiền", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Nguồn tiền", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Ví Trả Sau", .softPill, .purple, "", .service),
+        StudioBadgePreset("Túi Thần Tài", .softPill, .red, "", .service),
+        StudioBadgePreset("Hóa đơn", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Nạp ĐT", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Data", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Vé phim", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Xem thêm", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Biên lai", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Nhập PIN", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Miễn phí", .softPill, .green, "", .service),
+        StudioBadgePreset("Xác nhận", .solidPill, .accent, "", .service),
+        StudioBadgePreset("Tiếp tục", .solidPill, .accent, "", .service),
+        StudioBadgePreset("Sao chép", .outlinePill, .accent, "", .service),
+        StudioBadgePreset("Chia sẻ", .outlinePill, .neutral, "", .service),
+        // Grab Xanh
+        StudioBadgePreset("Ô tô", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Xe máy", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Đồ ăn", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Giao hàng", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Điểm đón", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Điểm đến", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Lộ trình", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Đặt xe", .solidPill, .accent, "", .service),
+        StudioBadgePreset("Ưu tiên", .softPill, .accent, "", .service),
+        StudioBadgePreset("Tiết kiệm", .softPill, .green, "", .service),
+        StudioBadgePreset("Tiền mặt", .outlinePill, .neutral, "", .service),
+        StudioBadgePreset("Thẻ / Ví", .outlinePill, .accent, "", .service),
+        StudioBadgePreset("An toàn", .iconPill, .cyan, "shield.fill", .service),
+        StudioBadgePreset("Hủy chuyến", .outlinePill, .red, "", .service),
+        StudioBadgePreset("Nhà riêng", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Công ty", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Hoạt động", .plainText, .neutral, "", .service),
+        // Shopee Cam
         StudioBadgePreset("MALL", .solidPill, .red, "", .service),
+        StudioBadgePreset("Yêu thích", .solidPill, .accent, "", .service),
+        StudioBadgePreset("Yêu thích+", .solidPill, .red, "", .service),
+        StudioBadgePreset("Chính hãng", .iconPill, .red, "checkmark.seal.fill", .service),
         StudioBadgePreset("Freeship", .softPill, .green, "", .service),
-        StudioBadgePreset("-50%", .solidPill, .red, "", .service),
-        StudioBadgePreset("HOT", .solidPill, .amber, "", .service),
-        StudioBadgePreset("VIP 3", .softPill, .amber, "", .service),
-        StudioBadgePreset("Auto 10s", .dotPill, .green, "", .service),
-        StudioBadgePreset("Chốt đơn", .solidPill, .accent, "", .service),
-        StudioBadgePreset("Đã duyệt", .iconPill, .green, "checkmark.circle.fill", .service),
-        StudioBadgePreset("Đang giao", .iconPill, .cyan, "shippingbox.fill", .service),
-        StudioBadgePreset("★ 5.0", .softPill, .amber, "", .service),
-        StudioBadgePreset("Quét QR", .iconPill, .accent, "qrcode.viewfinder", .service),
-        StudioBadgePreset("+500.000đ", .softPill, .green, "", .service)
+        StudioBadgePreset("Freeship Xtra", .softPill, .cyan, "", .service),
+        StudioBadgePreset("Flash Sale", .solidPill, .red, "", .service),
+        StudioBadgePreset("Voucher", .softPill, .amber, "", .service),
+        StudioBadgePreset("ShopeePay", .softPill, .accent, "", .service),
+        StudioBadgePreset("Shopee Live", .solidPill, .red, "", .service),
+        StudioBadgePreset("Giỏ hàng", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Thêm vào giỏ", .outlinePill, .accent, "", .service),
+        StudioBadgePreset("Mua ngay", .solidPill, .accent, "", .service),
+        StudioBadgePreset("Thanh toán", .solidPill, .accent, "", .service),
+        StudioBadgePreset("Đặt hàng", .solidPill, .accent, "", .service),
+        StudioBadgePreset("Phân loại", .outlinePill, .neutral, "", .service),
+        StudioBadgePreset("Địa chỉ", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Vận chuyển", .plainText, .neutral, "", .service),
+        StudioBadgePreset("Chat ngay", .outlinePill, .accent, "", .service),
+        StudioBadgePreset("Xem Shop", .outlinePill, .accent, "", .service),
+        StudioBadgePreset("Theo dõi", .solidPill, .accent, "", .service),
+        StudioBadgePreset("Đánh giá", .starRating, .amber, "", .service),
+        StudioBadgePreset("Giá gốc", .strikePrice, .neutral, "", .service),
+        StudioBadgePreset("Bán chạy", .softPill, .red, "", .service),
+        StudioBadgePreset("Ưu đãi", .softPill, .amber, "", .service),
+        StudioBadgePreset("Khuyến mãi", .softPill, .red, "", .service),
+        StudioBadgePreset("Hot", .solidPill, .red, "", .service),
+        StudioBadgePreset("Mới", .softPill, .cyan, "", .service),
+        StudioBadgePreset("Lưu", .solidPill, .accent, "", .service),
+        StudioBadgePreset("Đóng", .outlinePill, .neutral, "", .service)
     ]
 
+    // 3. MẠNG XÃ HỘI
     static let socialBadges: [StudioBadgePreset] = [
         StudioBadgePreset("LIVE", .solidPill, .red, "", .social),
-        StudioBadgePreset("● LIVE", .dotPill, .red, "", .social),
         StudioBadgePreset("Đang Follow", .plainText, .neutral, "", .social),
         StudioBadgePreset("Dành cho bạn", .plainText, .neutral, "", .social),
         StudioBadgePreset("Follow", .solidPill, .red, "", .social),
-        StudioBadgePreset("128K", .plainText, .neutral, "", .social),
-        StudioBadgePreset("4.2K", .plainText, .neutral, "", .social),
-        StudioBadgePreset("99+", .solidPill, .red, "", .social),
         StudioBadgePreset("Tích Xanh", .iconPill, .cyan, "checkmark.seal.fill", .social),
-        StudioBadgePreset("@studio.live", .plainText, .neutral, "", .social),
         StudioBadgePreset("Âm thanh gốc", .iconPill, .neutral, "music.note", .social),
-        StudioBadgePreset("HD 4K", .outlinePill, .accent, "", .social)
+        StudioBadgePreset("Bình luận", .plainText, .neutral, "", .social),
+        StudioBadgePreset("· Tác giả", .plainText, .cyan, "", .social),
+        StudioBadgePreset("Trả lời", .plainText, .neutral, "", .social),
+        StudioBadgePreset("Xem câu trả lời", .plainText, .neutral, "", .social),
+        StudioBadgePreset("Tìm kiếm:", .plainText, .neutral, "", .social),
+        StudioBadgePreset("HD", .outlinePill, .accent, "", .social),
+        StudioBadgePreset("•", .counterDot, .red, "", .social)
     ]
 
+    // 4. CRYPTO & TÀI CHÍNH
     static let financeBadges: [StudioBadgePreset] = [
-        StudioBadgePreset("+12.4%", .softPill, .green, "", .finance),
-        StudioBadgePreset("-3.25%", .softPill, .red, "", .finance),
-        StudioBadgePreset("LONG 20x", .solidPill, .green, "", .finance),
+        StudioBadgePreset("LONG", .solidPill, .green, "", .finance),
         StudioBadgePreset("SHORT", .solidPill, .red, "", .finance),
         StudioBadgePreset("BTC/USDT", .plainText, .neutral, "", .finance),
         StudioBadgePreset("SPOT", .outlinePill, .amber, "", .finance),
         StudioBadgePreset("WEB3", .softPill, .purple, "", .finance),
-        StudioBadgePreset("15m", .softPill, .neutral, "", .finance),
+        StudioBadgePreset("00:00:00", .countdown, .amber, "", .finance),
+        StudioBadgePreset("Giá cũ", .strikePrice, .neutral, "", .finance),
         StudioBadgePreset("1H", .softPill, .accent, "", .finance),
-        StudioBadgePreset("1D", .softPill, .neutral, "", .finance),
         StudioBadgePreset("Đã xác minh", .iconPill, .green, "checkmark.shield.fill", .finance),
-        StudioBadgePreset("VIP PRO", .solidPill, .amber, "", .finance)
+        StudioBadgePreset("VIP PRO", .solidPill, .amber, "", .finance),
+        StudioBadgePreset("•", .counterDot, .red, "", .finance)
     ]
 
+    // 5. ADMIN & DEVOPS
     static let adminBadges: [StudioBadgePreset] = [
-        StudioBadgePreset("28s", .softPill, .amber, "", .admin),
         StudioBadgePreset("main", .outlinePill, .neutral, "", .admin),
         StudioBadgePreset("ARM64", .softPill, .cyan, "", .admin),
-        StudioBadgePreset("v2.3.0", .outlinePill, .accent, "", .admin),
         StudioBadgePreset("IPA", .solidPill, .cyan, "", .admin),
+        StudioBadgePreset("ONLINE", .dotPill, .green, "", .admin, .pulse),
+        StudioBadgePreset("Đang Build", .iconPill, .cyan, "arrow.triangle.2.circlepath", .admin, .spin),
         StudioBadgePreset("Tài khoản", .iconPill, .cyan, "person.3.fill", .admin),
         StudioBadgePreset("Làm mới", .iconPill, .cyan, "arrow.clockwise", .admin),
         StudioBadgePreset("Hủy Cloud", .iconPill, .red, "xmark.circle.fill", .admin),
         StudioBadgePreset("Dừng Theo Dõi", .iconPill, .amber, "stop.fill", .admin),
         StudioBadgePreset("Tải Log", .iconPill, .amber, "arrow.down.doc.fill", .admin),
-        StudioBadgePreset("49%", .plainText, .cyan, "", .admin),
-        StudioBadgePreset("7 kho", .plainText, .neutral, "", .admin)
+        StudioBadgePreset("•", .counterDot, .red, "", .admin)
     ]
 
     static func badges(in group: StudioBadgeGroup, for theme: StudioThemePack) -> [StudioBadgePreset] {
@@ -493,6 +914,181 @@ enum StudioBadgeCatalog {
 
     static func recommendedBadges(for theme: StudioThemePack) -> [StudioBadgePreset] {
         switch theme.id {
+        // ===== 1. DỊCH VỤ PRO (100% Pure Structural Labels, Zero Fake Numbers!) =====
+        case "service_pro":
+            return [
+                StudioBadgePreset("Dịch Vụ Pro", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Số dư", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Nạp tiền", .solidPill, .accent, "", .service),
+                StudioBadgePreset("VIP", .solidPill, .amber, "", .service),
+                StudioBadgePreset("Tạo đơn", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Đơn hàng", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Chọn server", .outlinePill, .accent, "", .service),
+                StudioBadgePreset("Link mục tiêu", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Số lượng", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Bảo hành", .softPill, .green, "", .service),
+                StudioBadgePreset("Nhanh", .softPill, .cyan, "", .service),
+                StudioBadgePreset("Auto", .dotPill, .green, "", .service, .pulse),
+                StudioBadgePreset("Đang chạy", .dotPill, .cyan, "", .status, .pulse),
+                StudioBadgePreset("Chờ duyệt", .softPill, .amber, "", .status),
+                StudioBadgePreset("Hoàn thành", .dotPill, .green, "", .status),
+                StudioBadgePreset("Tạm dừng", .softPill, .amber, "", .status),
+                StudioBadgePreset("Hoàn tiền", .softPill, .cyan, "", .status),
+                StudioBadgePreset("Bảo trì", .dotPill, .amber, "", .status, .pulse),
+                StudioBadgePreset("Đã hủy", .softPill, .red, "", .status),
+                StudioBadgePreset("Chi tiết", .outlinePill, .neutral, "", .service),
+                StudioBadgePreset("Sao chép", .outlinePill, .accent, "", .service),
+                StudioBadgePreset("Xác nhận", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Hỗ trợ", .iconPill, .cyan, "headphones", .service),
+                StudioBadgePreset("Đã xác thực", .iconPill, .green, "checkmark.seal.fill", .status),
+                StudioBadgePreset("Online", .dotPill, .green, "", .status, .pulse),
+                StudioBadgePreset("•", .counterDot, .red, "", .status),
+                StudioBadgePreset("Đóng", .outlinePill, .neutral, "", .service)
+            ]
+
+        // ===== 2. VÍ MOMO (100% Pure Real MoMo Labels & States, Zero Fake Numbers!) =====
+        case "momo_pink":
+            return [
+                StudioBadgePreset("Ví MoMo", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Số dư", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Nạp tiền", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Rút tiền", .outlinePill, .accent, "", .service),
+                StudioBadgePreset("Nhận tiền", .softPill, .accent, "", .service),
+                StudioBadgePreset("Quét mã", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Mã QR", .outlinePill, .neutral, "", .service),
+                StudioBadgePreset("Chuyển tiền", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Thanh toán", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Ảnh QR", .outlinePill, .accent, "", .service),
+                StudioBadgePreset("Nguồn tiền", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Hóa đơn", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Nạp ĐT", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Data", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Ví Trả Sau", .softPill, .purple, "", .service),
+                StudioBadgePreset("Túi Thần Tài", .softPill, .red, "", .service),
+                StudioBadgePreset("Vé phim", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Xem thêm", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Ưu đãi", .softPill, .amber, "", .service),
+                StudioBadgePreset("Hot", .solidPill, .red, "", .service),
+                StudioBadgePreset("Mới", .softPill, .cyan, "", .service),
+                StudioBadgePreset("Miễn phí", .softPill, .green, "", .service),
+                StudioBadgePreset("Hoàn tiền", .softPill, .cyan, "", .status),
+                StudioBadgePreset("Lưu", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Nhập PIN", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Biên lai", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Tiếp tục", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Xác nhận", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Sao chép", .outlinePill, .accent, "", .service),
+                StudioBadgePreset("Chia sẻ", .outlinePill, .neutral, "", .service),
+                StudioBadgePreset("Thành công", .iconPill, .green, "checkmark.seal.fill", .status),
+                StudioBadgePreset("Đang xử lý", .iconPill, .amber, "arrow.triangle.2.circlepath", .status, .spin),
+                StudioBadgePreset("Thất bại", .softPill, .red, "", .status),
+                StudioBadgePreset("Đã liên kết", .iconPill, .green, "checkmark.circle.fill", .status),
+                StudioBadgePreset("Đã xác thực", .iconPill, .green, "checkmark.seal.fill", .status),
+                StudioBadgePreset("Đang bảo vệ", .iconPill, .green, "checkmark.shield.fill", .status),
+                StudioBadgePreset("Nạp/Rút", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Ngân hàng", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Heo Đất", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Du lịch", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Trả góp", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Quà của tôi", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Tất cả dịch vụ", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Smart OTP", .softPill, .accent, "", .service),
+                StudioBadgePreset("01:59", .countdown, .accent, "", .status),
+                StudioBadgePreset("Gửi lại mã", .outlinePill, .accent, "", .service),
+                StudioBadgePreset("Thu thập", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Dùng ngay", .softPill, .green, "", .service),
+                StudioBadgePreset("Hạng Vàng", .solidPill, .amber, "", .service),
+                StudioBadgePreset("Đổi mã PIN", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Đăng xuất", .outlinePill, .red, "", .service),
+                StudioBadgePreset("Tải ảnh QR", .outlinePill, .accent, "", .service),
+                StudioBadgePreset("Đặt vé", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Sinh lời", .softPill, .green, "", .service),
+                StudioBadgePreset("Miễn lãi", .softPill, .purple, "", .service),
+                StudioBadgePreset("Hoàn tất", .softPill, .green, "", .status),
+                StudioBadgePreset("•", .counterDot, .red, "", .status),
+                StudioBadgePreset("Đóng", .outlinePill, .neutral, "", .service)
+            ]
+
+        // ===== 3. GRAB XANH (100% Pure Real Grab Labels & States, Zero Fake Numbers!) =====
+        case "super_green":
+            return [
+                StudioBadgePreset("Ô tô", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Xe máy", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Đồ ăn", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Giao hàng", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Điểm đón", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Điểm đến", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Lộ trình", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Nhà riêng", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Công ty", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Đặt xe", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Tiếp tục", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Ưu tiên", .softPill, .accent, "", .service),
+                StudioBadgePreset("Tiết kiệm", .softPill, .green, "", .service),
+                StudioBadgePreset("Tiền mặt", .outlinePill, .neutral, "", .service),
+                StudioBadgePreset("Thẻ / Ví", .outlinePill, .accent, "", .service),
+                StudioBadgePreset("Ưu đãi", .softPill, .amber, "", .service),
+                StudioBadgePreset("Khuyến mãi", .softPill, .red, "", .service),
+                StudioBadgePreset("Freeship", .softPill, .green, "", .service),
+                StudioBadgePreset("Bán chạy", .softPill, .red, "", .service),
+                StudioBadgePreset("Đánh giá", .starRating, .amber, "", .service),
+                StudioBadgePreset("Hoạt động", .plainText, .neutral, "", .service),
+                StudioBadgePreset("An toàn", .iconPill, .cyan, "shield.fill", .service),
+                StudioBadgePreset("Đang tìm xe", .dotPill, .amber, "", .status, .pulse),
+                StudioBadgePreset("Tài xế đang đến", .dotPill, .green, "", .status, .pulse),
+                StudioBadgePreset("Đang di chuyển", .dotPill, .cyan, "", .status, .pulse),
+                StudioBadgePreset("Hoàn tất", .softPill, .green, "", .status),
+                StudioBadgePreset("Đã hủy", .softPill, .red, "", .status),
+                StudioBadgePreset("Hủy chuyến", .outlinePill, .red, "", .service),
+                StudioBadgePreset("Đã liên kết", .iconPill, .green, "checkmark.circle.fill", .status),
+                StudioBadgePreset("Xác nhận", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Chi tiết", .outlinePill, .neutral, "", .service),
+                StudioBadgePreset("Đóng", .outlinePill, .neutral, "", .service)
+            ]
+
+        // ===== 4. SHOPEE CAM (100% Pure Real Shopee Labels & States, Zero Fake Numbers!) =====
+        case "ecom_orange":
+            return [
+                StudioBadgePreset("MALL", .solidPill, .red, "", .service),
+                StudioBadgePreset("Yêu thích", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Yêu thích+", .solidPill, .red, "", .service),
+                StudioBadgePreset("Chính hãng", .iconPill, .red, "checkmark.seal.fill", .service),
+                StudioBadgePreset("Freeship", .softPill, .green, "", .service),
+                StudioBadgePreset("Freeship Xtra", .softPill, .cyan, "", .service),
+                StudioBadgePreset("Flash Sale", .solidPill, .red, "", .service),
+                StudioBadgePreset("00:00:00", .countdown, .red, "", .status),
+                StudioBadgePreset("Voucher", .softPill, .amber, "", .service),
+                StudioBadgePreset("ShopeePay", .softPill, .accent, "", .service),
+                StudioBadgePreset("Shopee Live", .solidPill, .red, "", .service),
+                StudioBadgePreset("Bán chạy", .softPill, .red, "", .service),
+                StudioBadgePreset("Giỏ hàng", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Thêm vào giỏ", .outlinePill, .accent, "", .service),
+                StudioBadgePreset("Mua ngay", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Thanh toán", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Đặt hàng", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Phân loại", .outlinePill, .neutral, "", .service),
+                StudioBadgePreset("Số lượng", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Địa chỉ", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Vận chuyển", .plainText, .neutral, "", .service),
+                StudioBadgePreset("Nhanh", .softPill, .cyan, "", .service),
+                StudioBadgePreset("Chat ngay", .outlinePill, .accent, "", .service),
+                StudioBadgePreset("Xem Shop", .outlinePill, .accent, "", .service),
+                StudioBadgePreset("Theo dõi", .solidPill, .accent, "", .service),
+                StudioBadgePreset("Đánh giá", .starRating, .amber, "", .service),
+                StudioBadgePreset("Giá gốc", .strikePrice, .neutral, "", .service),
+                StudioBadgePreset("Tiền mặt", .outlinePill, .neutral, "", .service),
+                StudioBadgePreset("Hoàn tiền", .softPill, .cyan, "", .status),
+                StudioBadgePreset("Chờ xác nhận", .softPill, .amber, "", .status),
+                StudioBadgePreset("Chờ lấy hàng", .softPill, .cyan, "", .status),
+                StudioBadgePreset("Đang giao", .dotPill, .green, "", .status, .pulse),
+                StudioBadgePreset("Đã giao", .softPill, .green, "", .status),
+                StudioBadgePreset("Đã hủy", .softPill, .red, "", .status),
+                StudioBadgePreset("Còn hàng", .softPill, .green, "", .status),
+                StudioBadgePreset("Xác nhận", .solidPill, .accent, "", .service),
+                StudioBadgePreset("•", .counterDot, .red, "", .status),
+                StudioBadgePreset("Đóng", .outlinePill, .neutral, "", .service)
+            ]
+
         case "tiktok_live":
             return socialBadges
         case "zero_admin", "github_dark", "vercel_black", "vscode_dark", "supabase_db", "hacker", "crimson":
@@ -503,16 +1099,15 @@ enum StudioBadgeCatalog {
             case .social:  return socialBadges
             case .finance: return financeBadges
             case .admin:   return adminBadges
-            case .luxury:  return Array(serviceBadges.prefix(6)) + Array(statusBadges.prefix(6))
+            case .luxury:  return Array(serviceBadges.prefix(10)) + Array(statusBadges.prefix(6))
             case .game:    return [
-                StudioBadgePreset("ONLINE", .dotPill, .green, "", .status),
-                StudioBadgePreset("LV. 99", .solidPill, .amber, "", .status),
-                StudioBadgePreset("RANK S", .softPill, .purple, "", .status),
-                StudioBadgePreset("18ms", .softPill, .green, "", .status),
-                StudioBadgePreset("PLAY", .solidPill, .accent, "", .status),
+                StudioBadgePreset("Online", .dotPill, .green, "", .status, .pulse),
+                StudioBadgePreset("VIP", .solidPill, .amber, "", .service),
+                StudioBadgePreset("00:00:00", .countdown, .amber, "", .status),
+                StudioBadgePreset("•", .counterDot, .red, "", .status),
                 StudioBadgePreset("LIVE", .solidPill, .red, "", .social)
             ] + Array(statusBadges.prefix(6))
-            case .light:   return Array(statusBadges.prefix(6)) + Array(serviceBadges.prefix(6))
+            case .light:   return Array(statusBadges.prefix(6)) + Array(serviceBadges.prefix(10))
             }
         }
     }

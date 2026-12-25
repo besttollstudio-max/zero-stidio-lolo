@@ -13,8 +13,8 @@ settings:
     CODE_SIGN_IDENTITY: ""
     DEVELOPMENT_TEAM: ""
     ENABLE_BITCODE: "NO"
-    MARKETING_VERSION: "2.3.0"
-    CURRENT_PROJECT_VERSION: "10"
+    MARKETING_VERSION: "2.7.0"
+    CURRENT_PROJECT_VERSION: "14"
 targets:
   ZEROStudio:
     type: application
@@ -28,8 +28,8 @@ targets:
       path: ZEROStudio/Resources/Info.plist
       properties:
         CFBundleDisplayName: ZERO STUDIO
-        CFBundleShortVersionString: "2.3.0"
-        CFBundleVersion: "10"
+        CFBundleShortVersionString: "2.7.0"
+        CFBundleVersion: "14"
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

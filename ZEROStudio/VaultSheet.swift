@@ -25,20 +25,23 @@ enum VaultMainTab: String, CaseIterable, Identifiable {
 }
 
 enum VaultFilter: String, CaseIterable, Identifiable {
-    case all    = "all"
-    case large  = "large"
-    case medium = "medium"
-    case small  = "small"
-    case sets   = "sets"
+    case recommended = "recommended"
+    case all         = "all"
+    case large       = "large"
+    case medium      = "medium"
+    case small       = "small"
+    case sets        = "sets"
 
     var id: String { rawValue }
-    var title: String {
+
+    func title(for theme: StudioThemePack) -> String {
         switch self {
-        case .all:    return "Tất cả"
-        case .large:  return "Lớn (10)"
-        case .medium: return "Vừa (14)"
-        case .small:  return "Nhỏ (20)"
-        case .sets:   return "Cụm (6)"
+        case .recommended: return "★ \(theme.badge)"
+        case .all:         return "Tất cả (\(StudioPieceKind.allCases.count))"
+        case .large:       return "Lớn (\(StudioPieceKind.allCases.filter { $0.category == .large }.count))"
+        case .medium:      return "Vừa (\(StudioPieceKind.allCases.filter { $0.category == .medium }.count))"
+        case .small:       return "Nhỏ (\(StudioPieceKind.allCases.filter { $0.category == .small }.count))"
+        case .sets:        return "Cụm (\(StudioSeparateSet.allCases.count))"
         }
     }
 }
@@ -48,7 +51,7 @@ struct VaultSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var mainTab: VaultMainTab = .frames
-    @State private var frameFilter: VaultFilter = .all
+    @State private var frameFilter: VaultFilter = .recommended
     @State private var iconGroup: StudioIconGroup = .recommended
     @State private var badgeGroup: StudioBadgeGroup = .recommended
     @State private var showStyleTools: Bool = false
@@ -57,11 +60,12 @@ struct VaultSheet: View {
 
     private var visibleKinds: [StudioPieceKind] {
         switch frameFilter {
-        case .all:    return StudioPieceKind.allCases
-        case .large:  return StudioPieceKind.allCases.filter { $0.category == .large }
-        case .medium: return StudioPieceKind.allCases.filter { $0.category == .medium }
-        case .small:  return StudioPieceKind.allCases.filter { $0.category == .small }
-        case .sets:   return []
+        case .recommended: return StudioPieceKind.recommended(for: store.theme)
+        case .all:         return StudioPieceKind.allCases
+        case .large:       return StudioPieceKind.allCases.filter { $0.category == .large }
+        case .medium:      return StudioPieceKind.allCases.filter { $0.category == .medium }
+        case .small:       return StudioPieceKind.allCases.filter { $0.category == .small }
+        case .sets:        return []
         }
     }
 
@@ -104,7 +108,10 @@ struct VaultSheet: View {
                         Text(navTitle)
                             .font(.system(size: 11.5, weight: .bold, design: .monospaced))
                             .foregroundColor(store.theme.primaryText)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
+                    .fixedSize(horizontal: true, vertical: false)
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(action: {
@@ -132,25 +139,31 @@ struct VaultSheet: View {
             ThemePickerSheet(store: store)
         }
         .confirmationDialog(
-            "Dựng giao diện mẫu \(store.theme.name)?",
+            "Dựng trọn bộ App \(store.theme.name)?",
             isPresented: $showTemplateConfirm,
             titleVisibility: .visible
         ) {
-            Button("Dựng mẫu mới (thay màn hiện tại)", role: .destructive) {
-                store.applyAppBlueprint(for: store.theme)
+            Button("Dựng App & Chạy Thử Ngay", role: .destructive) {
+                dismiss()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                    store.applyAppBlueprint(for: store.theme, openPreviewImmediately: true)
+                }
+            }
+            Button("Dựng App & Vào Chế Độ Sửa") {
+                store.applyAppBlueprint(for: store.theme, openPreviewImmediately: false)
                 dismiss()
             }
             Button("Hủy", role: .cancel) {}
         } message: {
-            Text("Toàn bộ khung, icon và nhãn của \(store.theme.name) đều tách rời để bạn tự do kéo thả & sửa.")
+            Text("Dựng đủ nhiều trang & bảng trượt liên kết sẵn để bấm chạy thử từ đầu đến cuối — toàn bộ phần tử đều tách rời sửa được.")
         }
     }
 
     private var navTitle: String {
         switch mainTab {
-        case .frames: return "KHO KHUNG (50)"
-        case .icons:  return "KHO ICON (140+)"
-        case .badges: return "KHO NHÃN (60+)"
+        case .frames: return "KHO KHUNG (\(StudioPieceKind.allCases.count + StudioSeparateSet.allCases.count))"
+        case .icons:  return "KHO ICON (220+)"
+        case .badges: return "KHO NHÃN (130+)"
         }
     }
 
@@ -158,7 +171,6 @@ struct VaultSheet: View {
 
     private var headerControls: some View {
         VStack(alignment: .leading, spacing: 9) {
-            // Row 1: Compact 100-Theme Selector + 1-Tap "Dựng Mẫu" Button!
             HStack(spacing: 8) {
                 Button(action: {
                     StudioHaptics.light()
@@ -192,9 +204,11 @@ struct VaultSheet: View {
 
                 Button(action: {
                     StudioHaptics.medium()
-                    if store.pieces.isEmpty {
-                        store.applyAppBlueprint(for: store.theme)
+                    if store.pieces.isEmpty && store.pages.count <= 1 {
                         dismiss()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                            store.applyAppBlueprint(for: store.theme, openPreviewImmediately: true)
+                        }
                     } else {
                         showTemplateConfirm = true
                     }
@@ -216,7 +230,7 @@ struct VaultSheet: View {
             }
             .padding(.horizontal, 14)
 
-            // Row 2: Strictly Separated 3 Main Tabs (Khung · Icon · Nhãn)
+            // Strictly Separated 3 Main Tabs (Khung · Icon · Nhãn)
             HStack(spacing: 4) {
                 ForEach(VaultMainTab.allCases) { tab in
                     let on = mainTab == tab
@@ -245,7 +259,6 @@ struct VaultSheet: View {
             .overlay(RoundedRectangle(cornerRadius: 11.5, style: .continuous).stroke(store.theme.border, lineWidth: 0.9))
             .padding(.horizontal, 14)
 
-            // Row 3: Context Sub-Filters per Tab (Wrapped Compact Grids — NO Long Horizontal Swiping!)
             switch mainTab {
             case .frames:
                 frameSubHeader
@@ -258,10 +271,16 @@ struct VaultSheet: View {
         .padding(.vertical, 10)
     }
 
-    // MARK: - Sub-Header for Tab 1: KHUNG
+    // MARK: - Sub-Header for Tab 1: KHUNG (Includes ★ Gợi ý + Cross-App Filters!)
 
     private var frameSubHeader: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let cols = [
+            GridItem(.flexible(), spacing: 6),
+            GridItem(.flexible(), spacing: 6),
+            GridItem(.flexible(), spacing: 6)
+        ]
+
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 radiusChip("Vuông", 0)
                 radiusChip("Bo Nhẹ", 8)
@@ -336,23 +355,24 @@ struct VaultSheet: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
-            HStack(spacing: 5) {
+            LazyVGrid(columns: cols, spacing: 6) {
                 ForEach(VaultFilter.allCases) { f in
                     let on = frameFilter == f
                     Button(action: {
                         StudioHaptics.selection()
                         frameFilter = f
                     }) {
-                        Text(f.title)
-                            .font(.system(size: 9.8, weight: on ? .bold : .medium))
+                        Text(f.title(for: store.theme))
+                            .font(.system(size: 10, weight: on ? .bold : .medium))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
-                            .foregroundColor(on ? store.theme.accent : store.theme.mutedText)
+                            .foregroundColor(on ? store.theme.accentText : store.theme.mutedText)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 27)
-                            .background(on ? store.theme.accent.opacity(0.14) : store.theme.card)
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(on ? store.theme.accent.opacity(0.55) : store.theme.border, lineWidth: 0.9))
+                            .frame(height: 28)
+                            .padding(.horizontal, 4)
+                            .background(on ? store.theme.accent : store.theme.card)
+                            .clipShape(RoundedRectangle(cornerRadius: 8.5, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 8.5, style: .continuous).stroke(on ? store.theme.accent : store.theme.border, lineWidth: 0.9))
                     }
                     .buttonStyle(.plain)
                 }
@@ -361,11 +381,10 @@ struct VaultSheet: View {
         }
     }
 
-    // MARK: - Sub-Header for Tab 2: ICON (Compact 4-Column Wrapped Grid — Zero Swiping!)
+    // MARK: - Sub-Header for Tab 2: ICON
 
     private var iconGroupGrid: some View {
         let cols = [
-            GridItem(.flexible(), spacing: 6),
             GridItem(.flexible(), spacing: 6),
             GridItem(.flexible(), spacing: 6),
             GridItem(.flexible(), spacing: 6)
@@ -395,7 +414,7 @@ struct VaultSheet: View {
         .padding(.horizontal, 14)
     }
 
-    // MARK: - Sub-Header for Tab 3: NHÃN (Compact 3×2 Wrapped Grid — Zero Swiping!)
+    // MARK: - Sub-Header for Tab 3: NHÃN
 
     private var badgeGroupGrid: some View {
         let cols = [
@@ -410,7 +429,7 @@ struct VaultSheet: View {
                     StudioHaptics.selection()
                     badgeGroup = grp
                 }) {
-                    Text(grp == .recommended ? "★ Gợi ý \(store.theme.badge)" : grp.shortTitle)
+                    Text(grp == .recommended ? "★ \(store.theme.badge)" : grp.shortTitle)
                         .font(.system(size: 10.2, weight: on ? .bold : .medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.78)
@@ -448,7 +467,13 @@ struct VaultSheet: View {
     // MARK: - TAB 1 CONTENT: KHUNG
 
     private var framesContent: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
+            if frameFilter == .recommended {
+                Text("KHUNG GỢI Ý CHO \(store.theme.name.uppercased()) · CHẠM TẤT CẢ ĐỂ DÙNG CHÉO")
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundColor(store.theme.mutedText)
+            }
+
             if frameFilter == .sets {
                 setsGrid
             }
@@ -474,7 +499,7 @@ struct VaultSheet: View {
         }
     }
 
-    // MARK: - TAB 2 CONTENT: ICON (3-Column Clean Visual Grid)
+    // MARK: - TAB 2 CONTENT: ICON
 
     private var iconsContent: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -522,11 +547,11 @@ struct VaultSheet: View {
         }
     }
 
-    // MARK: - TAB 3 CONTENT: NHÃN (2-Column Live Badge Grid)
+    // MARK: - TAB 3 CONTENT: NHÃN
 
     private var badgesContent: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(badgeGroup == .recommended ? "NHÃN GỢI Ý CHO \(store.theme.name.uppercased()) · CHẠM SỬA CHỮ ĐƯỢC" : "CHẠM THẢ NHÃN RỜI · SỬA ĐƯỢC CHỮ & MÀU")
+            Text(badgeGroup == .recommended ? "NHÃN GỢI Ý CHO \(store.theme.name.uppercased()) · KHÔNG SỐ GIẢ" : "CHẠM THẢ NHÃN RỜI · SỬA ĐƯỢC CHỮ & MÀU")
                 .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                 .foregroundColor(store.theme.mutedText)
 
@@ -548,8 +573,10 @@ struct VaultSheet: View {
                                     symbol: preset.symbol,
                                     tone: preset.tone,
                                     theme: store.theme,
-                                    width: min(132, max(66, CGFloat(preset.text.count) * 8.2 + 34)),
-                                    height: 28
+                                    width: preset.style == .counterDot
+                                        ? (preset.text.count <= 1 ? 22 : (preset.text.count == 2 ? 30 : 38))
+                                        : (preset.style == .starRating ? 124 : (preset.style == .countdown ? 92 : min(132, max(62, CGFloat(preset.text.count) * 8.2 + 34)))),
+                                    height: preset.style == .counterDot ? 22 : 28
                                 )
                             }
                             .frame(maxWidth: .infinity)

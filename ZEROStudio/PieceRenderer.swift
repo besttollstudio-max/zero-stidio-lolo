@@ -124,6 +124,78 @@ struct PureSurface<Content: View>: View {
     }
 }
 
+// MARK: - Live Motion Helpers (GPU-Smooth Spin, Pulse & Animated Progress Fill!)
+
+struct StudioSpinModifier: ViewModifier {
+    let active: Bool
+    @State private var spinning: Bool = false
+
+    func body(content: Content) -> some View {
+        content
+            .rotationEffect(.degrees(active && spinning ? 360 : 0))
+            .animation(
+                active ? .linear(duration: 1.15).repeatForever(autoreverses: false) : .default,
+                value: spinning
+            )
+            .onAppear {
+                if active { spinning = true }
+            }
+            .onChange(of: active) { isOn in
+                spinning = isOn
+            }
+    }
+}
+
+struct StudioPulseModifier: ViewModifier {
+    let active: Bool
+    @State private var pulsing: Bool = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(active && pulsing ? 1.18 : 0.94)
+            .opacity(active && pulsing ? 1.0 : 0.52)
+            .animation(
+                active ? .easeInOut(duration: 0.95).repeatForever(autoreverses: true) : .default,
+                value: pulsing
+            )
+            .onAppear {
+                if active { pulsing = true }
+            }
+            .onChange(of: active) { isOn in
+                pulsing = isOn
+            }
+    }
+}
+
+struct AnimatedProgressTrack: View {
+    let theme: StudioThemePack
+    let trackWidth: CGFloat
+    let barHeight: CGFloat
+    let animate: Bool
+    @State private var fillRatio: CGFloat = 0.25
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Capsule()
+                .fill(theme.sunken)
+                .overlay(Capsule().stroke(theme.border.opacity(0.6), lineWidth: 0.7))
+                .frame(width: trackWidth, height: barHeight)
+            Capsule()
+                .fill(LinearGradient(colors: [theme.accent, theme.second], startPoint: .leading, endPoint: .trailing))
+                .frame(width: max(16, trackWidth * (animate ? fillRatio : 0.62)), height: barHeight)
+        }
+        .onAppear {
+            guard animate else { return }
+            fillRatio = 0.18
+            withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+                fillRatio = 0.92
+            }
+        }
+    }
+}
+
+// MARK: - 54 Pure Standalone Frames (+ Live Preview Interactive Controls!)
+
 struct PurePieceView: View {
     let kind: StudioPieceKind
     let theme: StudioThemePack
@@ -134,13 +206,29 @@ struct PurePieceView: View {
     let surface: StudioSurfaceStyle
     let accentOn: Bool
     let isToggledOn: Bool
+    var motionEffect: StudioMotionEffect = .none
+    var isPreviewMode: Bool = false
+    var isDisabled: Bool = false
+
+    // Live Preview Interactive Callbacks (Only active in Preview Mode!)
+    var segmentIndex: Int = 0
+    var onSelectSegment: ((Int) -> Void)? = nil
+    var sliderValue: Double = 0.54
+    var onChangeSlider: ((Double) -> Void)? = nil
+    var stepperValue: Int = 1
+    var onStepChange: ((Int) -> Void)? = nil
+    var inputText: String = ""
+    var onChangeInput: ((String) -> Void)? = nil
+    var pinCount: Int = 0
+    var onTapPin: (() -> Void)? = nil
+    var onNumPadKey: ((String) -> Void)? = nil
 
     private var innerR: CGFloat { max(0, min(radius, height * 0.36)) }
 
     var body: some View {
         Group {
             switch kind {
-            // ===== 1. KHUNG LỚN (10) =====
+            // ===== 1. KHUNG LỚN (14) =====
             case .heroCard, .mediumBanner, .tallContainer, .largeSquare:
                 PureSurface(theme: theme, radius: radius, border: border, surface: surface, isAccent: accentOn) {
                     EmptyView()
@@ -172,7 +260,10 @@ struct PurePieceView: View {
             case .topBar:
                 PureSurface(theme: theme, radius: innerR, border: border, surface: surface) {
                     HStack {
-                        Circle().fill(theme.second).frame(width: 8, height: 8)
+                        Circle()
+                            .fill(theme.second)
+                            .frame(width: 8, height: 8)
+                            .modifier(StudioPulseModifier(active: isPreviewMode && motionEffect == .pulse))
                         Spacer()
                         Capsule()
                             .fill(theme.accent.opacity(0.22))
@@ -180,6 +271,15 @@ struct PurePieceView: View {
                             .frame(width: 52, height: 22)
                     }
                     .padding(.horizontal, 14)
+                }
+
+            case .headerBar:
+                PureSurface(theme: theme, radius: radius, border: border, surface: surface, isAccent: accentOn) {
+                    LinearGradient(
+                        colors: [Color.white.opacity(theme.isLight ? 0.18 : 0.08), .clear],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
                 }
 
             case .floatingDock:
@@ -198,21 +298,249 @@ struct PurePieceView: View {
                     .padding(.horizontal, 10)
                 }
 
+            case .dockCenterFAB:
+                let barH = max(36, height * 0.78)
+                let fabD = max(34, min(height * 0.86, 52))
+                ZStack(alignment: .bottom) {
+                    PureSurface(theme: theme, radius: min(24, max(radius, 14)), border: border, surface: surface) {
+                        EmptyView()
+                    }
+                    .frame(width: width, height: barH)
+
+                    Circle()
+                        .fill(theme.accent)
+                        .frame(width: fabD, height: fabD)
+                        .overlay(Circle().stroke(theme.bg, lineWidth: 3))
+                        .shadow(color: theme.accent.opacity(0.35), radius: 7, y: 2)
+                        .offset(y: -(height - barH) * 0.65)
+                }
+
             case .progressCard:
                 PureSurface(theme: theme, radius: radius, border: border, surface: surface) {
-                    let barW = max(24, width - 28)
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(theme.sunken).frame(width: barW, height: 8)
-                        Capsule()
-                            .fill(LinearGradient(colors: [theme.accent, theme.second], startPoint: .leading, endPoint: .trailing))
-                            .frame(width: barW * 0.62, height: 8)
+                    AnimatedProgressTrack(
+                        theme: theme,
+                        trackWidth: max(24, width - 28),
+                        barHeight: 8,
+                        animate: isPreviewMode && motionEffect == .progressRun
+                    )
+                }
+
+            case .mapCanvas:
+                PureSurface(theme: theme, radius: radius, border: border, surface: surface, isSunken: true) {
+                    ZStack {
+                        // Subtle clean road grid lines (no fake street labels)
+                        VStack(spacing: max(18, height * 0.22)) {
+                            ForEach(0..<3, id: \.self) { _ in
+                                Rectangle()
+                                    .fill(theme.border.opacity(theme.isLight ? 0.55 : 0.42))
+                                    .frame(height: 1.2)
+                            }
+                        }
+                        HStack(spacing: max(24, width * 0.24)) {
+                            ForEach(0..<3, id: \.self) { _ in
+                                Rectangle()
+                                    .fill(theme.border.opacity(theme.isLight ? 0.55 : 0.42))
+                                    .frame(width: 1.2)
+                            }
+                        }
+                        // Diagonal avenue accent
+                        Rectangle()
+                            .fill(theme.accent.opacity(0.14))
+                            .frame(width: max(width, height) * 1.2, height: 6)
+                            .rotationEffect(.degrees(-24))
+                        // Subtle radar ring
+                        Circle()
+                            .fill(theme.accent.opacity(0.14))
+                            .frame(width: min(width, height) * 0.26, height: min(width, height) * 0.26)
+                            .overlay(
+                                Circle()
+                                    .fill(theme.accent)
+                                    .frame(width: 9, height: 9)
+                                    .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                            )
                     }
                 }
 
-            // ===== 2. KHUNG VỪA & THANH (14) =====
+            case .receiptCard:
+                PureSurface(theme: theme, radius: radius, border: border, surface: surface) {
+                    VStack(spacing: 0) {
+                        Spacer()
+                        HStack(spacing: 0) {
+                            Circle()
+                                .fill(theme.bg)
+                                .frame(width: 14, height: 14)
+                                .offset(x: -7)
+                            Rectangle()
+                                .fill(Color.clear)
+                                .frame(height: 1)
+                                .overlay(
+                                    GeometryReader { g in
+                                        Path { path in
+                                            path.move(to: CGPoint(x: 4, y: 0.5))
+                                            path.addLine(to: CGPoint(x: max(4, g.size.width - 4), y: 0.5))
+                                        }
+                                        .stroke(theme.border, style: StrokeStyle(lineWidth: 1.1, dash: [4, 4]))
+                                    }
+                                )
+                            Circle()
+                                .fill(theme.bg)
+                                .frame(width: 14, height: 14)
+                                .offset(x: 7)
+                        }
+                        .frame(height: 14)
+                        Spacer()
+                        Spacer()
+                    }
+                }
+
+            case .numPadGrid:
+                numPadGridView
+
+            // ===== 2. KHUNG VỪA & THANH (18) =====
             case .bentoSquare, .bentoTall, .bentoWide, .kpiThirdTile, .shortcutTile, .singleRow:
                 PureSurface(theme: theme, radius: radius, border: border, surface: surface, isAccent: accentOn) {
                     EmptyView()
+                }
+
+            case .productCard:
+                let imgH = max(24, height * 0.56)
+                PureSurface(theme: theme, radius: radius, border: border, surface: surface) {
+                    VStack(spacing: 0) {
+                        ZStack {
+                            Rectangle().fill(theme.sunken)
+                            Image(systemName: "photo")
+                                .font(.system(size: max(14, min(width, imgH) * 0.22), weight: .light))
+                                .foregroundColor(theme.mutedText.opacity(0.28))
+                        }
+                        .frame(height: imgH)
+                        Rectangle()
+                            .fill(theme.border.opacity(0.55))
+                            .frame(height: 0.8)
+                        Spacer(minLength: 0)
+                    }
+                }
+
+            case .voucherTicket:
+                let stubW = max(22, min(width * 0.24, 72))
+                PureSurface(theme: theme, radius: min(radius, 14), border: border, surface: surface) {
+                    HStack(spacing: 0) {
+                        ZStack {
+                            Rectangle()
+                                .fill(theme.accent.opacity(theme.isLight ? 0.16 : 0.24))
+                            Image(systemName: "ticket.fill")
+                                .font(.system(size: max(12, min(stubW, height) * 0.32), weight: .semibold))
+                                .foregroundColor(theme.accent)
+                        }
+                        .frame(width: stubW)
+
+                        Rectangle()
+                            .fill(Color.clear)
+                            .frame(width: 1.2)
+                            .overlay(
+                                GeometryReader { g in
+                                    Path { path in
+                                        path.move(to: CGPoint(x: 0.6, y: 4))
+                                        path.addLine(to: CGPoint(x: 0.6, y: max(4, g.size.height - 4)))
+                                    }
+                                    .stroke(theme.accent.opacity(0.55), style: StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
+                                }
+                            )
+                        Spacer(minLength: 0)
+                    }
+                }
+
+            case .routeTrackCard:
+                PureSurface(theme: theme, radius: radius, border: border, surface: surface) {
+                    HStack(spacing: 0) {
+                        VStack(spacing: 3) {
+                            Circle()
+                                .fill(Color(studioHex: "#40E894"))
+                                .frame(width: 10, height: 10)
+                            Rectangle()
+                                .fill(Color.clear)
+                                .frame(width: 1.5, height: max(14, height * 0.34))
+                                .overlay(
+                                    GeometryReader { g in
+                                        Path { path in
+                                            path.move(to: CGPoint(x: 0.75, y: 0))
+                                            path.addLine(to: CGPoint(x: 0.75, y: g.size.height))
+                                        }
+                                        .stroke(theme.mutedText.opacity(0.55), style: StrokeStyle(lineWidth: 1.4, dash: [3, 3]))
+                                    }
+                                )
+                            Circle()
+                                .fill(Color(studioHex: "#F8525E"))
+                                .frame(width: 10, height: 10)
+                        }
+                        .padding(.leading, 14)
+                        .padding(.trailing, 10)
+
+                        VStack(spacing: 0) {
+                            Spacer()
+                            Rectangle()
+                                .fill(theme.border.opacity(0.65))
+                                .frame(height: 0.8)
+                                .padding(.trailing, 12)
+                            Spacer()
+                        }
+                    }
+                }
+
+            case .pinCodeRow:
+                let gap: CGFloat = max(4, min(8, width * 0.025))
+                let cellW = max(18, (width - gap * 5) / 6.0)
+                let cellH = max(24, height)
+                let filled = isPreviewMode ? pinCount : 2
+                let rowView = HStack(spacing: gap) {
+                    ForEach(0..<6, id: \.self) { idx in
+                        let isFilled = idx < filled
+                        RoundedRectangle(cornerRadius: max(6, min(radius, 12)), style: .continuous)
+                            .fill(theme.sunken)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: max(6, min(radius, 12)), style: .continuous)
+                                    .stroke(isFilled ? theme.accent : theme.border, lineWidth: isFilled ? 1.4 : 1.0)
+                            )
+                            .overlay(
+                                Circle()
+                                    .fill(theme.accent)
+                                    .frame(width: min(10, cellH * 0.24), height: min(10, cellH * 0.24))
+                                    .opacity(isFilled ? 1.0 : 0.0)
+                            )
+                            .frame(width: cellW, height: cellH)
+                    }
+                }
+                .contentShape(Rectangle())
+
+                if isPreviewMode && !isDisabled, let onTap = onTapPin {
+                    Button(action: onTap) { rowView }
+                        .buttonStyle(.plain)
+                } else {
+                    rowView
+                }
+
+            case .bankCard:
+                PureSurface(theme: theme, radius: max(radius, 14), border: border, surface: surface, isAccent: accentOn) {
+                    ZStack {
+                        LinearGradient(
+                            colors: [
+                                (accentOn ? Color.white.opacity(0.18) : theme.accent.opacity(theme.isLight ? 0.08 : 0.14)),
+                                .clear
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                        HStack {
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .fill(Color(studioHex: "#F8C040").opacity(0.82))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                        .stroke(Color.white.opacity(0.35), lineWidth: 0.7)
+                                )
+                                .frame(width: min(30, width * 0.11), height: min(20, height * 0.28))
+                            Spacer()
+                        }
+                        .padding(.horizontal, 14)
+                    }
                 }
 
             case .richRow:
@@ -230,22 +558,55 @@ struct PurePieceView: View {
                     .padding(.horizontal, 12)
                 }
 
-            case .inputField, .textArea:
+            case .inputField:
                 PureSurface(theme: theme, radius: innerR, border: border, surface: surface, isSunken: true) {
-                    EmptyView()
+                    if isPreviewMode && !isDisabled, let onChange = onChangeInput {
+                        TextField("Nhập nội dung...", text: Binding(get: { inputText }, set: onChange))
+                            .font(.system(size: min(14, max(11, height * 0.32))))
+                            .foregroundColor(theme.primaryText)
+                            .padding(.horizontal, 12)
+                    } else {
+                        EmptyView()
+                    }
+                }
+
+            case .textArea:
+                PureSurface(theme: theme, radius: innerR, border: border, surface: surface, isSunken: true) {
+                    if isPreviewMode && !isDisabled, let onChange = onChangeInput {
+                        TextField("Gõ ghi chú...", text: Binding(get: { inputText }, set: onChange))
+                            .font(.system(size: 13))
+                            .foregroundColor(theme.primaryText)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    } else {
+                        EmptyView()
+                    }
                 }
 
             case .segmentedBar:
                 PureSurface(theme: theme, radius: innerR, border: border, surface: surface, isSunken: true) {
                     HStack(spacing: 4) {
-                        RoundedRectangle(cornerRadius: max(0, innerR - 4), style: .continuous)
-                            .fill(theme.accent.opacity(0.24))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: max(0, innerR - 4), style: .continuous)
-                                    .stroke(theme.accent.opacity(0.55), lineWidth: 0.9)
-                            )
-                        Color.clear
-                        Color.clear
+                        ForEach(0..<3, id: \.self) { idx in
+                            let on = (isPreviewMode ? segmentIndex : 0) == idx
+                            let cell = RoundedRectangle(cornerRadius: max(0, innerR - 4), style: .continuous)
+                                .fill(on ? theme.accent.opacity(0.26) : Color.clear)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: max(0, innerR - 4), style: .continuous)
+                                        .stroke(on ? theme.accent.opacity(0.60) : Color.clear, lineWidth: 0.9)
+                                )
+                                .overlay(
+                                    Text("Mục \(idx + 1)")
+                                        .font(.system(size: max(9.5, min(12, height * 0.28)), weight: on ? .bold : .medium))
+                                        .foregroundColor(on ? theme.accent : theme.mutedText)
+                                        .opacity(isPreviewMode ? 1.0 : 0.0)
+                                )
+                            if isPreviewMode && !isDisabled, let onSel = onSelectSegment {
+                                Button(action: { onSel(idx) }) { cell.contentShape(Rectangle()) }
+                                    .buttonStyle(.plain)
+                            } else {
+                                cell
+                            }
+                        }
                     }
                     .padding(4)
                 }
@@ -266,11 +627,16 @@ struct PurePieceView: View {
 
             case .searchBar:
                 PureSurface(theme: theme, radius: 999, border: border, surface: surface, isSunken: true, isPill: true) {
-                    HStack {
+                    HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: min(14, height * 0.36), weight: .semibold))
                             .foregroundColor(theme.mutedText)
-                        Spacer()
+                        if isPreviewMode && !isDisabled, let onChange = onChangeInput {
+                            TextField("Tìm kiếm...", text: Binding(get: { inputText }, set: onChange))
+                                .font(.system(size: min(13.5, max(11, height * 0.34))))
+                                .foregroundColor(theme.primaryText)
+                        }
+                        Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 14)
                 }
@@ -286,7 +652,7 @@ struct PurePieceView: View {
                     .padding(.horizontal, 10)
                 }
 
-            // ===== 3. Ô NHỎ & LINH KIỆN LẺ (20) =====
+            // ===== 3. Ô NHỎ & LINH KIỆN LẺ (22) =====
             case .pillSingle:
                 PureSurface(theme: theme, radius: 999, border: border, surface: surface, isAccent: accentOn, isPill: true) {
                     EmptyView()
@@ -299,6 +665,7 @@ struct PurePieceView: View {
                             .fill(accentOn ? theme.accent : theme.second)
                             .frame(width: max(6, min(10, height * 0.28)), height: max(6, min(10, height * 0.28)))
                             .shadow(color: (accentOn ? theme.accent : theme.second).opacity(0.75), radius: 4)
+                            .modifier(StudioPulseModifier(active: isPreviewMode && motionEffect == .pulse))
                         Spacer()
                     }
                     .padding(.horizontal, 10)
@@ -333,6 +700,7 @@ struct PurePieceView: View {
                         .fill(accentOn ? theme.accent : theme.second)
                         .frame(width: d, height: d)
                         .shadow(color: (accentOn ? theme.accent : theme.second).opacity(0.85), radius: 5)
+                        .modifier(StudioPulseModifier(active: isPreviewMode && motionEffect == .pulse))
                 }
 
             case .iconBoxSmall, .iconBoxLarge:
@@ -343,6 +711,28 @@ struct PurePieceView: View {
             case .circleIcon, .avatarSmall, .avatarLarge:
                 PureSurface(theme: theme, radius: 999, border: border, surface: surface, isAccent: accentOn, isSunken: !accentOn, isCircle: true) {
                     EmptyView()
+                }
+
+            case .avatarStory:
+                let d = min(width, height)
+                ZStack {
+                    Circle()
+                        .stroke(
+                            LinearGradient(
+                                colors: [theme.accent, theme.second],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 2.2
+                        )
+                    Circle()
+                        .fill(theme.sunken)
+                        .padding(3.5)
+                        .overlay(
+                            Image(systemName: "person.fill")
+                                .font(.system(size: max(11, d * 0.34), weight: .medium))
+                                .foregroundColor(theme.mutedText.opacity(0.55))
+                        )
                 }
 
             case .qrMiniBox:
@@ -377,40 +767,69 @@ struct PurePieceView: View {
             case .stepperBox:
                 PureSurface(theme: theme, radius: innerR, border: border, surface: surface, isSunken: true) {
                     HStack(spacing: 0) {
-                        Image(systemName: "minus")
+                        let minusBtn = Image(systemName: "minus")
                             .font(.system(size: max(9, height * 0.30), weight: .bold))
                             .foregroundColor(theme.mutedText)
-                            .frame(maxWidth: .infinity)
-                        Rectangle().fill(theme.border).frame(width: 1, height: height * 0.46)
-                        Image(systemName: "plus")
-                            .font(.system(size: max(9, height * 0.30), weight: .bold))
-                            .foregroundColor(theme.accent)
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .contentShape(Rectangle())
+
+                        if isPreviewMode && !isDisabled, let onStep = onStepChange {
+                            Button(action: { onStep(-1) }) { minusBtn }.buttonStyle(.plain)
+                            Text("\(stepperValue)")
+                                .font(.system(size: max(10, height * 0.36), weight: .bold, design: .monospaced))
+                                .foregroundColor(theme.primaryText)
+                                .frame(minWidth: 22)
+                            Button(action: { onStep(1) }) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: max(9, height * 0.30), weight: .bold))
+                                    .foregroundColor(theme.accent)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .contentShape(Rectangle())
+                            }.buttonStyle(.plain)
+                        } else {
+                            minusBtn
+                            Rectangle().fill(theme.border).frame(width: 1, height: height * 0.46)
+                            Image(systemName: "plus")
+                                .font(.system(size: max(9, height * 0.30), weight: .bold))
+                                .foregroundColor(theme.accent)
+                                .frame(maxWidth: .infinity)
+                        }
                     }
                 }
 
             case .progressThin:
-                let bh = max(6, min(12, height * 0.45))
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(theme.sunken)
-                        .overlay(Capsule().stroke(theme.border.opacity(0.6), lineWidth: 0.7))
-                        .frame(height: bh)
-                    Capsule()
-                        .fill(LinearGradient(colors: [theme.accent, theme.second], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: max(18, width * 0.62), height: bh)
-                }
+                AnimatedProgressTrack(
+                    theme: theme,
+                    trackWidth: max(20, width),
+                    barHeight: max(6, min(12, height * 0.48)),
+                    animate: isPreviewMode && motionEffect == .progressRun
+                )
 
             case .sliderThin:
                 let knob = max(14, min(22, height * 0.62))
-                ZStack(alignment: .leading) {
+                let ratio = CGFloat(max(0.0, min(1.0, isPreviewMode ? sliderValue : 0.54)))
+                let fillW = max(knob / 2, width * ratio)
+                let trackView = ZStack(alignment: .leading) {
                     Capsule().fill(theme.sunken).frame(height: 5)
-                    Capsule().fill(theme.accent).frame(width: max(16, width * 0.54), height: 5)
+                    Capsule().fill(theme.accent).frame(width: fillW, height: 5)
                     Circle()
                         .fill(theme.isLight ? theme.primaryText : Color.white)
                         .frame(width: knob, height: knob)
                         .shadow(color: theme.accent.opacity(0.55), radius: 4)
-                        .offset(x: max(0, width * 0.54 - knob / 2))
+                        .offset(x: max(0, min(width - knob, width * ratio - knob / 2)))
+                }
+                .contentShape(Rectangle())
+
+                if isPreviewMode && !isDisabled, let onCh = onChangeSlider {
+                    trackView.gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { val in
+                                let pct = max(0.0, min(1.0, Double(val.location.x / max(1, width))))
+                                onCh(pct)
+                            }
+                    )
+                } else {
+                    trackView
                 }
 
             case .dividerLine:
@@ -418,17 +837,79 @@ struct PurePieceView: View {
                     .fill(accentOn ? theme.accent.opacity(0.65) : theme.border)
                     .frame(height: 1.2)
 
+            case .branchLine:
+                Capsule()
+                    .fill(accentOn ? theme.accent.opacity(0.65) : theme.mutedText.opacity(0.42))
+                    .frame(height: 1.5)
+
             case .dashedBox:
                 RoundedRectangle(cornerRadius: max(6, min(radius, 16)), style: .continuous)
                     .stroke(accentOn ? theme.accent.opacity(0.75) : theme.border, style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
             }
         }
         .frame(width: width, height: height)
+        .opacity(isDisabled ? 0.38 : 1.0)
+    }
+
+    @ViewBuilder
+    private var numPadGridView: some View {
+        let rows: [[String]] = [
+            ["1", "2", "3"],
+            ["4", "5", "6"],
+            ["7", "8", "9"],
+            ["faceid", "0", "del"]
+        ]
+        let gap: CGFloat = max(4, min(8, width * 0.024))
+        let keyW = max(24, (width - gap * 2) / 3.0)
+        let keyH = max(18, (height - gap * 3) / 4.0)
+        let fontSz = max(11, min(20, keyH * 0.44))
+        VStack(spacing: gap) {
+            ForEach(0..<rows.count, id: \.self) { r in
+                HStack(spacing: gap) {
+                    ForEach(rows[r], id: \.self) { key in
+                        if isPreviewMode && !isDisabled, let onKey = onNumPadKey {
+                            Button(action: { onKey(key) }) {
+                                numPadKeyCell(key: key, keyW: keyW, keyH: keyH, fontSz: fontSz)
+                            }
+                            .buttonStyle(StudioTapScaleStyle(scale: 0.92))
+                        } else {
+                            numPadKeyCell(key: key, keyW: keyW, keyH: keyH, fontSz: fontSz)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func numPadKeyCell(key: String, keyW: CGFloat, keyH: CGFloat, fontSz: CGFloat) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: max(8, min(radius, 14)), style: .continuous)
+                .fill(key == "faceid" || key == "del" ? theme.sunken : theme.card)
+                .overlay(
+                    RoundedRectangle(cornerRadius: max(8, min(radius, 14)), style: .continuous)
+                        .stroke(theme.border.opacity(0.85), lineWidth: 0.9)
+                )
+            if key == "faceid" {
+                Image(systemName: "faceid")
+                    .font(.system(size: fontSz * 0.95, weight: .semibold))
+                    .foregroundColor(theme.accent)
+            } else if key == "del" {
+                Image(systemName: "delete.left.fill")
+                    .font(.system(size: fontSz * 0.88, weight: .semibold))
+                    .foregroundColor(theme.mutedText)
+            } else {
+                Text(key)
+                    .font(.system(size: fontSz, weight: .bold, design: .rounded))
+                    .foregroundColor(theme.primaryText)
+            }
+        }
+        .frame(width: keyW, height: keyH)
+        .contentShape(Rectangle())
     }
 }
 
-
-// MARK: - Standalone Icon Piece Renderer (Zero Unwanted Outer Box!)
+// MARK: - Standalone Icon Piece Renderer (Supports Spin, Pulse & Disabled!)
 
 struct PureIconPieceView: View {
     let symbol: String
@@ -436,17 +917,73 @@ struct PureIconPieceView: View {
     let width: CGFloat
     let height: CGFloat
     let tone: StudioSemanticTone
+    var motionEffect: StudioMotionEffect = .none
+    var isPreviewMode: Bool = false
+    var isDisabled: Bool = false
 
     var body: some View {
         let iconSize = max(12, min(width, height) * 0.86)
         Image(systemName: symbol.isEmpty ? "sparkles" : symbol)
             .font(.system(size: iconSize, weight: .semibold))
             .foregroundColor(tone.color(theme: theme))
+            .modifier(StudioSpinModifier(active: isPreviewMode && motionEffect == .spin))
+            .modifier(StudioPulseModifier(active: isPreviewMode && motionEffect == .pulse))
             .frame(width: width, height: height)
+            .opacity(isDisabled ? 0.38 : 1.0)
     }
 }
 
-// MARK: - Standalone Badge / Label Piece Renderer (6 Styles: Soft Pill, Dot, Solid, Icon, Outline, Plain Text!)
+// MARK: - Live Ticking Flash Sale Countdown Helper
+
+struct StudioCountdownLabelView: View {
+    let initialText: String
+    let startDate: Date
+    let isLive: Bool
+    let fontSize: CGFloat
+    let tint: Color
+    let onTint: Color
+
+    private var baseSeconds: Int {
+        let parts = initialText.split(separator: ":").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+        if parts.count == 3 { return parts[0] * 3600 + parts[1] * 60 + parts[2] }
+        if parts.count == 2 { return parts[0] * 60 + parts[1] }
+        return 3600
+    }
+
+    private func format(_ total: Int) -> String {
+        let clamped = max(0, total)
+        let h = clamped / 3600
+        let m = (clamped % 3600) / 60
+        let s = clamped % 60
+        if initialText.split(separator: ":").count == 2 && h == 0 {
+            return String(format: "%02d:%02d", m, s)
+        }
+        return String(format: "%02d:%02d:%02d", h, m, s)
+    }
+
+    var body: some View {
+        if isLive {
+            TimelineView(.periodic(from: startDate, by: 1.0)) { ctx in
+                let elapsed = max(0, Int(ctx.date.timeIntervalSince(startDate)))
+                let remaining = max(0, baseSeconds - elapsed)
+                badgeText(format(remaining))
+            }
+        } else {
+            badgeText(initialText.isEmpty ? "00:00:00" : initialText)
+        }
+    }
+
+    private func badgeText(_ str: String) -> some View {
+        Text(str)
+            .font(.system(size: fontSize, weight: .bold, design: .monospaced))
+            .foregroundColor(onTint)
+            .lineLimit(1)
+            .minimumScaleFactor(0.65)
+            .padding(.horizontal, 8)
+    }
+}
+
+// MARK: - Standalone Badge / Label Piece Renderer (ALL 10 Styles + Live Motion!)
 
 struct PureBadgePieceView: View {
     let text: String
@@ -456,6 +993,10 @@ struct PureBadgePieceView: View {
     let theme: StudioThemePack
     let width: CGFloat
     let height: CGFloat
+    var motionEffect: StudioMotionEffect = .none
+    var isPreviewMode: Bool = false
+    var isDisabled: Bool = false
+    var previewStartDate: Date = Date()
 
     private var tint: Color { tone.color(theme: theme) }
     private var fontSize: CGFloat { max(9.5, min(16, height * 0.44)) }
@@ -483,6 +1024,7 @@ struct PureBadgePieceView: View {
                         .fill(tint)
                         .frame(width: max(6, height * 0.26), height: max(6, height * 0.26))
                         .shadow(color: tint.opacity(0.7), radius: 3)
+                        .modifier(StudioPulseModifier(active: isPreviewMode && motionEffect == .pulse))
                     Text(display)
                         .font(.system(size: fontSize, weight: .bold, design: .monospaced))
                         .foregroundColor(tint)
@@ -511,6 +1053,8 @@ struct PureBadgePieceView: View {
                     Image(systemName: symbol.isEmpty ? "checkmark.circle.fill" : symbol)
                         .font(.system(size: max(9.5, height * 0.44), weight: .bold))
                         .foregroundColor(tint)
+                        .modifier(StudioSpinModifier(active: isPreviewMode && motionEffect == .spin))
+                        .modifier(StudioPulseModifier(active: isPreviewMode && motionEffect == .pulse))
                     Text(display)
                         .font(.system(size: fontSize, weight: .semibold))
                         .foregroundColor(tint)
@@ -542,8 +1086,62 @@ struct PureBadgePieceView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
                     .frame(width: width, height: height)
+
+            case .counterDot:
+                Text(display)
+                    .font(.system(size: max(9, min(13, height * 0.52)), weight: .heavy, design: .rounded))
+                    .foregroundColor(tone.onSolidColor(theme: theme))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                    .padding(.horizontal, 4)
+                    .frame(width: width, height: height)
+                    .background(tint)
+                    .clipShape(Capsule())
+                    .shadow(color: tint.opacity(0.45), radius: 4)
+
+            case .strikePrice:
+                Text(display)
+                    .font(.system(size: max(10, min(16, height * 0.52)), weight: .medium, design: .monospaced))
+                    .strikethrough(true, color: theme.mutedText)
+                    .foregroundColor(theme.mutedText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(width: width, height: height)
+
+            case .starRating:
+                HStack(spacing: 2) {
+                    ForEach(0..<5, id: \.self) { _ in
+                        Image(systemName: "star.fill")
+                            .font(.system(size: max(8.5, height * 0.34), weight: .bold))
+                            .foregroundColor(Color(studioHex: "#F8C040"))
+                    }
+                    Text(display)
+                        .font(.system(size: max(9.5, height * 0.42), weight: .bold, design: .monospaced))
+                        .foregroundColor(theme.primaryText)
+                        .lineLimit(1)
+                        .padding(.leading, 3)
+                }
+                .padding(.horizontal, 8)
+                .frame(width: width, height: height)
+                .background(Color(studioHex: "#F8C040").opacity(theme.isLight ? 0.14 : 0.15))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(Color(studioHex: "#F8C040").opacity(0.42), lineWidth: 0.8))
+
+            case .countdown:
+                StudioCountdownLabelView(
+                    initialText: display,
+                    startDate: previewStartDate,
+                    isLive: isPreviewMode && !isDisabled,
+                    fontSize: max(9.5, min(14, height * 0.45)),
+                    tint: tint,
+                    onTint: tone.onSolidColor(theme: theme)
+                )
+                .frame(width: width, height: height)
+                .background(tint)
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
         }
+        .opacity(isDisabled ? 0.38 : 1.0)
     }
 }
 
@@ -555,6 +1153,19 @@ struct CanvasPieceBodyView: View {
     let globalRadius: Double
     let globalBorder: StudioBorderStyle
     let globalSurface: StudioSurfaceStyle
+    var isPreviewMode: Bool = false
+    var previewStartDate: Date = Date()
+    var segmentIndex: Int = 0
+    var onSelectSegment: ((Int) -> Void)? = nil
+    var sliderValue: Double = 0.54
+    var onChangeSlider: ((Double) -> Void)? = nil
+    var stepperValue: Int = 1
+    var onStepChange: ((Int) -> Void)? = nil
+    var inputText: String = ""
+    var onChangeInput: ((String) -> Void)? = nil
+    var pinCount: Int = 0
+    var onTapPin: (() -> Void)? = nil
+    var onNumPadKey: ((String) -> Void)? = nil
 
     var body: some View {
         switch piece.pieceType {
@@ -568,7 +1179,21 @@ struct CanvasPieceBodyView: View {
                 border: piece.effectiveBorder(global: globalBorder),
                 surface: piece.effectiveSurface(global: globalSurface),
                 accentOn: piece.accentOn,
-                isToggledOn: piece.isToggledOn
+                isToggledOn: piece.isToggledOn,
+                motionEffect: piece.motionEffect,
+                isPreviewMode: isPreviewMode,
+                isDisabled: piece.isDisabled,
+                segmentIndex: segmentIndex,
+                onSelectSegment: onSelectSegment,
+                sliderValue: sliderValue,
+                onChangeSlider: onChangeSlider,
+                stepperValue: stepperValue,
+                onStepChange: onStepChange,
+                inputText: inputText,
+                onChangeInput: onChangeInput,
+                pinCount: pinCount,
+                onTapPin: onTapPin,
+                onNumPadKey: onNumPadKey
             )
         case .icon:
             PureIconPieceView(
@@ -576,7 +1201,10 @@ struct CanvasPieceBodyView: View {
                 theme: theme,
                 width: CGFloat(piece.width),
                 height: CGFloat(piece.height),
-                tone: piece.semanticTone
+                tone: piece.semanticTone,
+                motionEffect: piece.motionEffect,
+                isPreviewMode: isPreviewMode,
+                isDisabled: piece.isDisabled
             )
         case .badge:
             PureBadgePieceView(
@@ -586,7 +1214,11 @@ struct CanvasPieceBodyView: View {
                 tone: piece.semanticTone,
                 theme: theme,
                 width: CGFloat(piece.width),
-                height: CGFloat(piece.height)
+                height: CGFloat(piece.height),
+                motionEffect: piece.motionEffect,
+                isPreviewMode: isPreviewMode,
+                isDisabled: piece.isDisabled,
+                previewStartDate: previewStartDate
             )
         }
     }

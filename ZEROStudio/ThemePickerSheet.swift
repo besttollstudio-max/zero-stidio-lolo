@@ -98,7 +98,10 @@ struct ThemePickerSheet: View {
                         Text("100 PHONG CÁCH")
                             .font(.system(size: 11.5, weight: .bold, design: .monospaced))
                             .foregroundColor(store.theme.primaryText)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
+                    .fixedSize(horizontal: true, vertical: false)
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Xong") {

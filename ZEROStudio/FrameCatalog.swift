@@ -9,9 +9,9 @@ enum PieceCategory: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .large:  return "Khung Lớn (10)"
-        case .medium: return "Khung Vừa (14)"
-        case .small:  return "Ô Nhỏ (20)"
+        case .large:  return "Khung Lớn (\(StudioPieceKind.allCases.filter { $0.category == .large }.count))"
+        case .medium: return "Khung Vừa (\(StudioPieceKind.allCases.filter { $0.category == .medium }.count))"
+        case .small:  return "Ô Nhỏ (\(StudioPieceKind.allCases.filter { $0.category == .small }.count))"
         }
     }
 
@@ -24,10 +24,10 @@ enum PieceCategory: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-// MARK: - 44 Pure Standalone Frames (No Forced Outer Wrapper!)
+// MARK: - 54 Pure Standalone Frames (No Forced Outer Wrapper · Cross-App Reusable!)
 
 enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
-    // 1. KHUNG LỚN (10)
+    // 1. KHUNG LỚN (14)
     case heroCard       = "hero_card"
     case mediumBanner   = "medium_banner"
     case tallContainer  = "tall_container"
@@ -35,14 +35,24 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     case media16x9      = "media_16x9"
     case sheetCard      = "sheet_card"
     case topBar         = "top_bar"
+    case headerBar      = "header_bar"
     case floatingDock   = "floating_dock"
+    case dockCenterFAB  = "dock_center_fab"
     case progressCard   = "progress_card"
     case sunkenPanel    = "sunken_panel"
+    case mapCanvas      = "map_canvas"
+    case receiptCard    = "receipt_card"
+    case numPadGrid     = "num_pad_grid"
 
-    // 2. KHUNG VỪA & THANH (14)
+    // 2. KHUNG VỪA & THANH (18)
     case bentoSquare    = "bento_square"
     case bentoTall      = "bento_tall"
     case bentoWide      = "bento_wide"
+    case productCard    = "product_card"
+    case voucherTicket  = "voucher_ticket"
+    case routeTrackCard = "route_track_card"
+    case pinCodeRow     = "pin_code_row"
+    case bankCard       = "bank_card"
     case kpiThirdTile   = "kpi_third_tile"
     case shortcutTile   = "shortcut_tile"
     case singleRow      = "single_row"
@@ -55,7 +65,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     case searchBar      = "search_bar"
     case alertStrip     = "alert_strip"
 
-    // 3. Ô NHỎ & LINH KIỆN LẺ (20)
+    // 3. Ô NHỎ & LINH KIỆN LẺ (22)
     case pillSingle     = "pill_single"
     case statusPill     = "status_pill"
     case vipBadge       = "vip_badge"
@@ -66,6 +76,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     case iconBoxLarge   = "icon_box_large"
     case circleIcon     = "circle_icon"
     case avatarSmall    = "avatar_small"
+    case avatarStory    = "avatar_story"
     case avatarLarge    = "avatar_large"
     case qrMiniBox      = "qr_mini_box"
     case miniBtnPrimary = "mini_btn_primary"
@@ -75,6 +86,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     case progressThin   = "progress_thin"
     case sliderThin     = "slider_thin"
     case dividerLine    = "divider_line"
+    case branchLine     = "branch_line"
     case dashedBox      = "dashed_box"
 
     var id: String { rawValue }
@@ -82,9 +94,11 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     var category: PieceCategory {
         switch self {
         case .heroCard, .mediumBanner, .tallContainer, .largeSquare, .media16x9,
-             .sheetCard, .topBar, .floatingDock, .progressCard, .sunkenPanel:
+             .sheetCard, .topBar, .headerBar, .floatingDock, .dockCenterFAB,
+             .progressCard, .sunkenPanel, .mapCanvas, .receiptCard, .numPadGrid:
             return .large
-        case .bentoSquare, .bentoTall, .bentoWide, .kpiThirdTile, .shortcutTile,
+        case .bentoSquare, .bentoTall, .bentoWide, .productCard, .voucherTicket,
+             .routeTrackCard, .pinCodeRow, .bankCard, .kpiThirdTile, .shortcutTile,
              .singleRow, .richRow, .inputField, .textArea, .segmentedBar,
              .primaryBtnWide, .outlineBtnWide, .searchBar, .alertStrip:
             return .medium
@@ -104,16 +118,26 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .mediumBanner:   return "Khung Banner Vừa"
         case .tallContainer:  return "Khung Cao"
         case .largeSquare:    return "Khung Vuông Lớn"
-        case .media16x9:      return "Khung Ảnh / QR"
+        case .media16x9:      return "Khung Ảnh / Video"
         case .sheetCard:      return "Khung Bảng Trượt"
         case .topBar:         return "Thanh Đầu Trang"
+        case .headerBar:      return "Đầu Trang Màu"
         case .floatingDock:   return "Dock Đáy"
+        case .dockCenterFAB:  return "Dock 5 Nút Giữa"
         case .progressCard:   return "Thẻ Tiến Độ"
         case .sunkenPanel:    return "Khung Nền Chìm"
+        case .mapCanvas:      return "Khung Bản Đồ"
+        case .receiptCard:    return "Khung Biên Lai"
+        case .numPadGrid:     return "Bàn Phím Số 0–9"
 
         case .bentoSquare:    return "Ô Vuông Bento"
         case .bentoTall:      return "Ô Chữ Nhật Đứng"
         case .bentoWide:      return "Ô Chữ Nhật Ngang"
+        case .productCard:    return "Khung Sản Phẩm"
+        case .voucherTicket:  return "Khung Vé Voucher"
+        case .routeTrackCard: return "Khung Lộ Trình A→B"
+        case .pinCodeRow:     return "Dãy 6 Ô PIN / OTP"
+        case .bankCard:       return "Thẻ Ngân Hàng"
         case .kpiThirdTile:   return "Ô Chỉ Số (1/3)"
         case .shortcutTile:   return "Ô Lối Tắt (1/4)"
         case .singleRow:      return "Thanh Dòng Đơn"
@@ -127,17 +151,18 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .alertStrip:     return "Dải Cảnh Báo"
 
         case .pillSingle:     return "Viên Thuốc"
-        case .statusPill:     return "Viên Chấm Xanh"
-        case .vipBadge:       return "Nhãn VIP"
+        case .statusPill:     return "Viên Chấm Màu"
+        case .vipBadge:       return "Khung VIP"
         case .compactTag:     return "Thẻ Nhãn Góc"
         case .countBubble:    return "Bong Bóng Số"
         case .pulseDot:       return "Chấm Tín Hiệu"
         case .iconBoxSmall:   return "Hộp Icon Nhỏ"
         case .iconBoxLarge:   return "Hộp Icon Vừa"
         case .circleIcon:     return "Nút Icon Tròn"
-        case .avatarSmall:    return "Khung Tròn Nhỏ"
-        case .avatarLarge:    return "Khung Tròn Lớn"
-        case .qrMiniBox:      return "Ô QR Nhỏ"
+        case .avatarSmall:    return "Avatar Tròn Nhỏ"
+        case .avatarStory:    return "Avatar Viền Màu"
+        case .avatarLarge:    return "Avatar Tròn Lớn"
+        case .qrMiniBox:      return "Khung Mã QR"
         case .miniBtnPrimary: return "Nút Chính Nhỏ"
         case .miniBtnSub:     return "Nút Phụ Nhỏ"
         case .switchToggle:   return "Công Tắc Gạt"
@@ -145,6 +170,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .progressThin:   return "Rãnh Tiến Độ"
         case .sliderThin:     return "Thanh Trượt"
         case .dividerLine:    return "Đường Ngăn"
+        case .branchLine:     return "Gạch Nối Nhánh"
         case .dashedBox:      return "Ô Viền Nét Đứt"
         }
     }
@@ -158,13 +184,23 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .media16x9:      return CGSize(width: 344, height: 156)
         case .sheetCard:      return CGSize(width: 344, height: 170)
         case .topBar:         return CGSize(width: 344, height: 48)
-        case .floatingDock:   return CGSize(width: 324, height: 58)
+        case .headerBar:      return CGSize(width: 358, height: 86)
+        case .floatingDock:   return CGSize(width: 344, height: 58)
+        case .dockCenterFAB:  return CGSize(width: 354, height: 64)
         case .progressCard:   return CGSize(width: 344, height: 64)
         case .sunkenPanel:    return CGSize(width: 344, height: 136)
+        case .mapCanvas:      return CGSize(width: 354, height: 240)
+        case .receiptCard:    return CGSize(width: 344, height: 210)
+        case .numPadGrid:     return CGSize(width: 330, height: 224)
 
         case .bentoSquare:    return CGSize(width: 166, height: 120)
         case .bentoTall:      return CGSize(width: 166, height: 184)
         case .bentoWide:      return CGSize(width: 240, height: 84)
+        case .productCard:    return CGSize(width: 166, height: 176)
+        case .voucherTicket:  return CGSize(width: 344, height: 76)
+        case .routeTrackCard: return CGSize(width: 344, height: 108)
+        case .pinCodeRow:     return CGSize(width: 300, height: 48)
+        case .bankCard:       return CGSize(width: 344, height: 84)
         case .kpiThirdTile:   return CGSize(width: 108, height: 80)
         case .shortcutTile:   return CGSize(width: 80,  height: 80)
         case .singleRow:      return CGSize(width: 344, height: 50)
@@ -187,8 +223,9 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .iconBoxLarge:   return CGSize(width: 56,  height: 56)
         case .circleIcon:     return CGSize(width: 42,  height: 42)
         case .avatarSmall:    return CGSize(width: 38,  height: 38)
+        case .avatarStory:    return CGSize(width: 46,  height: 46)
         case .avatarLarge:    return CGSize(width: 60,  height: 60)
-        case .qrMiniBox:      return CGSize(width: 72,  height: 72)
+        case .qrMiniBox:      return CGSize(width: 120, height: 120)
         case .miniBtnPrimary: return CGSize(width: 124, height: 38)
         case .miniBtnSub:     return CGSize(width: 96,  height: 38)
         case .switchToggle:   return CGSize(width: 50,  height: 28)
@@ -196,6 +233,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .progressThin:   return CGSize(width: 200, height: 18)
         case .sliderThin:     return CGSize(width: 200, height: 26)
         case .dividerLine:    return CGSize(width: 260, height: 12)
+        case .branchLine:     return CGSize(width: 36,  height: 12)
         case .dashedBox:      return CGSize(width: 128, height: 64)
         }
     }
@@ -203,7 +241,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     var minSize: CGSize {
         switch self {
         case .pulseDot, .countBubble: return CGSize(width: 22, height: 22)
-        case .dividerLine:            return CGSize(width: 40, height: 10)
+        case .dividerLine, .branchLine: return CGSize(width: 18, height: 8)
         case .progressThin:           return CGSize(width: 60, height: 12)
         default:                      return CGSize(width: 28, height: 24)
         }
@@ -211,8 +249,71 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
 
     var defaultAccent: Bool {
         switch self {
-        case .primaryBtnWide, .miniBtnPrimary, .vipBadge: return true
+        case .primaryBtnWide, .miniBtnPrimary, .vipBadge, .headerBar: return true
         default: return false
+        }
+    }
+
+    // Per-App Curated Recommended Frames (100% Synced with AppTemplateBuilder!)
+    static func recommended(for theme: StudioThemePack) -> [StudioPieceKind] {
+        switch theme.id {
+        case "service_pro":
+            return [
+                .headerBar, .heroCard, .shortcutTile, .bentoSquare,
+                .singleRow, .richRow, .segmentedBar, .inputField,
+                .stepperBox, .sliderThin, .switchToggle, .progressThin,
+                .receiptCard, .qrMiniBox, .sunkenPanel, .avatarLarge,
+                .primaryBtnWide, .miniBtnPrimary, .miniBtnSub, .circleIcon,
+                .dividerLine, .floatingDock
+            ]
+        case "momo_pink":
+            return [
+                .headerBar, .searchBar, .heroCard, .bankCard,
+                .shortcutTile, .bentoSquare, .voucherTicket, .dockCenterFAB,
+                .singleRow, .richRow, .segmentedBar, .qrMiniBox,
+                .media16x9, .inputField, .pinCodeRow, .numPadGrid,
+                .receiptCard, .sunkenPanel, .progressThin, .switchToggle,
+                .avatarSmall, .avatarStory, .avatarLarge, .circleIcon,
+                .primaryBtnWide, .outlineBtnWide, .miniBtnPrimary, .dividerLine,
+                .alertStrip, .sheetCard
+            ]
+        case "super_green":
+            return [
+                .headerBar, .searchBar, .shortcutTile, .mapCanvas,
+                .routeTrackCard, .voucherTicket, .productCard, .singleRow,
+                .richRow, .inputField, .bentoSquare, .avatarSmall,
+                .circleIcon, .primaryBtnWide, .outlineBtnWide, .miniBtnPrimary,
+                .miniBtnSub, .dividerLine, .floatingDock, .sheetCard
+            ]
+        case "ecom_orange":
+            return [
+                .headerBar, .searchBar, .heroCard, .media16x9, .shortcutTile,
+                .productCard, .voucherTicket, .singleRow, .richRow,
+                .stepperBox, .avatarSmall, .avatarStory, .iconBoxLarge,
+                .circleIcon, .primaryBtnWide, .outlineBtnWide, .miniBtnPrimary,
+                .miniBtnSub, .progressThin, .dividerLine, .floatingDock,
+                .sheetCard
+            ]
+        case "tiktok_live":
+            return [
+                .tallContainer, .singleRow, .richRow, .avatarSmall,
+                .avatarStory, .avatarLarge, .media16x9, .bentoTall,
+                .bentoSquare, .inputField, .circleIcon, .miniBtnPrimary,
+                .branchLine, .dividerLine, .sheetCard
+            ]
+        default:
+            switch theme.group {
+            case .service:
+                return [.headerBar, .heroCard, .searchBar, .shortcutTile, .bentoSquare, .productCard, .voucherTicket, .singleRow, .richRow, .inputField, .qrMiniBox, .receiptCard, .primaryBtnWide, .floatingDock]
+            case .social:
+                return [.tallContainer, .media16x9, .avatarSmall, .avatarStory, .avatarLarge, .singleRow, .richRow, .inputField, .circleIcon, .branchLine, .sheetCard, .floatingDock]
+            case .finance:
+                return [.heroCard, .mediumBanner, .singleRow, .segmentedBar, .sliderThin, .qrMiniBox, .pinCodeRow, .receiptCard, .primaryBtnWide, .outlineBtnWide, .floatingDock]
+            case .admin:
+                return [.topBar, .tallContainer, .heroCard, .sunkenPanel, .shortcutTile, .singleRow, .inputField, .switchToggle, .progressThin, .miniBtnSub, .alertStrip, .dividerLine]
+            default:
+                return [.heroCard, .bentoTall, .bentoSquare, .singleRow, .media16x9, .avatarLarge, .switchToggle, .progressThin, .primaryBtnWide, .floatingDock]
+            }
         }
     }
 }
@@ -241,7 +342,7 @@ enum StudioSeparateSet: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Canvas Piece Model & Store (Supports Standalone Frames, Standalone Icons & Standalone Badges!)
+// MARK: - Canvas Piece Model & Multi-Page Interactive Store
 
 enum CanvasPieceType: String, Codable {
     case frame = "frame"
@@ -264,16 +365,33 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var accentOn: Bool = false
     var isToggledOn: Bool = true
 
-    // v2.3: Standalone Icon & Standalone Badge Properties
+    // Standalone Icon & Badge Properties
     var iconSymbol: String = ""
     var badgeText: String = ""
     var badgeStyle: StudioBadgeStyle = .softPill
     var semanticTone: StudioSemanticTone = .accent
 
+    // Live Interactive Prototyping & Multi-Page Chaining
+    var tapAction: StudioTapActionType = .none
+    var targetPageId: String = ""
+    var targetPieceId: String = ""
+    var altText: String = ""
+    var altSymbol: String = ""
+    var altTone: StudioSemanticTone? = nil
+    var actionToast: String = ""
+    var isHiddenByDefault: Bool = false
+
+    // Live Motion Effects, Sticky Pinning & Disabled State
+    var motionEffect: StudioMotionEffect = .none
+    var pinMode: StudioPinMode = .none
+    var isDisabled: Bool = false
+
     enum CodingKeys: String, CodingKey {
         case id, pieceType, kind, x, y, width, height, zIndex
         case customRadius, customBorder, customSurface, accentOn, isToggledOn
         case iconSymbol, badgeText, badgeStyle, semanticTone
+        case tapAction, targetPageId, targetPieceId, altText, altSymbol, altTone, actionToast, isHiddenByDefault
+        case motionEffect, pinMode, isDisabled
     }
 
     init(
@@ -293,7 +411,18 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         iconSymbol: String = "",
         badgeText: String = "",
         badgeStyle: StudioBadgeStyle = .softPill,
-        semanticTone: StudioSemanticTone = .accent
+        semanticTone: StudioSemanticTone = .accent,
+        tapAction: StudioTapActionType = .none,
+        targetPageId: String = "",
+        targetPieceId: String = "",
+        altText: String = "",
+        altSymbol: String = "",
+        altTone: StudioSemanticTone? = nil,
+        actionToast: String = "",
+        isHiddenByDefault: Bool = false,
+        motionEffect: StudioMotionEffect = .none,
+        pinMode: StudioPinMode = .none,
+        isDisabled: Bool = false
     ) {
         self.id = id
         self.pieceType = pieceType
@@ -312,6 +441,17 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.badgeText = badgeText
         self.badgeStyle = badgeStyle
         self.semanticTone = semanticTone
+        self.tapAction = tapAction
+        self.targetPageId = targetPageId
+        self.targetPieceId = targetPieceId
+        self.altText = altText
+        self.altSymbol = altSymbol
+        self.altTone = altTone
+        self.actionToast = actionToast
+        self.isHiddenByDefault = isHiddenByDefault
+        self.motionEffect = motionEffect
+        self.pinMode = pinMode
+        self.isDisabled = isDisabled
     }
 
     init(from decoder: Decoder) throws {
@@ -333,6 +473,17 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         badgeText = try c.decodeIfPresent(String.self, forKey: .badgeText) ?? ""
         badgeStyle = try c.decodeIfPresent(StudioBadgeStyle.self, forKey: .badgeStyle) ?? .softPill
         semanticTone = try c.decodeIfPresent(StudioSemanticTone.self, forKey: .semanticTone) ?? .accent
+        tapAction = try c.decodeIfPresent(StudioTapActionType.self, forKey: .tapAction) ?? .none
+        targetPageId = try c.decodeIfPresent(String.self, forKey: .targetPageId) ?? ""
+        targetPieceId = try c.decodeIfPresent(String.self, forKey: .targetPieceId) ?? ""
+        altText = try c.decodeIfPresent(String.self, forKey: .altText) ?? ""
+        altSymbol = try c.decodeIfPresent(String.self, forKey: .altSymbol) ?? ""
+        altTone = try c.decodeIfPresent(StudioSemanticTone.self, forKey: .altTone)
+        actionToast = try c.decodeIfPresent(String.self, forKey: .actionToast) ?? ""
+        isHiddenByDefault = try c.decodeIfPresent(Bool.self, forKey: .isHiddenByDefault) ?? false
+        motionEffect = try c.decodeIfPresent(StudioMotionEffect.self, forKey: .motionEffect) ?? .none
+        pinMode = try c.decodeIfPresent(StudioPinMode.self, forKey: .pinMode) ?? .none
+        isDisabled = try c.decodeIfPresent(Bool.self, forKey: .isDisabled) ?? false
     }
 
     var displayTitle: String {
@@ -343,11 +494,30 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         }
     }
 
+    var isLiveControlFrame: Bool {
+        guard pieceType == .frame else { return false }
+        switch kind {
+        case .segmentedBar, .sliderThin, .stepperBox, .inputField, .searchBar, .textArea, .pinCodeRow, .numPadGrid:
+            return true
+        default:
+            return false
+        }
+    }
+
+    var isInteractive: Bool {
+        if isDisabled { return false }
+        if tapAction != .none { return true }
+        if pieceType == .frame && kind == .switchToggle { return true }
+        return false
+    }
+
     var minSize: CGSize {
         switch pieceType {
         case .frame: return kind.minSize
-        case .icon:  return CGSize(width: 18, height: 18)
-        case .badge: return CGSize(width: 40, height: 22)
+        case .icon:  return CGSize(width: 14, height: 14)
+        case .badge:
+            if badgeStyle == .counterDot { return CGSize(width: 16, height: 16) }
+            return CGSize(width: 34, height: 20)
         }
     }
 
@@ -374,28 +544,436 @@ struct PureWorkspaceSnapshot: Codable {
     var pieces: [CanvasPiece]
 }
 
+struct MultiPageWorkspaceSnapshot: Codable {
+    var themeId: String
+    var globalRadius: Double
+    var globalBorder: StudioBorderStyle
+    var globalSurface: StudioSurfaceStyle
+    var currentPageId: String
+    var pages: [StudioPage]
+}
+
 @MainActor
 final class CanvasStore: ObservableObject {
     @Published var themeId: String = "zero_admin"
     @Published var globalRadius: Double = 14
     @Published var globalBorder: StudioBorderStyle = .thin
     @Published var globalSurface: StudioSurfaceStyle = .flat
-    @Published var pieces: [CanvasPiece] = []
+
+    @Published var pages: [StudioPage] = [StudioPage(id: "pg_main", name: "Trang 1", kind: .screen, pieces: [])]
+    @Published var currentPageId: String = "pg_main"
     @Published var selectedId: String? = nil
     @Published var canvasSize: CGSize = CGSize(width: 390, height: 740)
     @Published var toastText: String? = nil
 
-    private let storageKey = "zero_studio_v2_pure_canvas"
+    // Full-Screen Live Preview Runtime
+    @Published var isPreviewMode: Bool = false
+    @Published var previewPageId: String = "pg_main"
+    @Published var previewNavStack: [String] = []
+    @Published var previewSheetStack: [String] = []
+    @Published var previewAltStateIds: Set<String> = []
+    @Published var previewToggledVisibilityIds: Set<String> = []
+    @Published var previewAlert: StudioAlertPayload? = nil
+    @Published var previewSegmentIndex: [String: Int] = [:]
+    @Published var previewSliderValue: [String: Double] = [:]
+    @Published var previewStepperValue: [String: Int] = [:]
+    @Published var previewInputText: [String: String] = [:]
+    @Published var previewPinCount: [String: Int] = [:]
+    @Published var previewPagePinCount: [String: Int] = [:]
+    @Published var previewEnteredAt: Date = Date()
+
+    private let storageKey = "zero_studio_v2_4_app_workspace"
+    private let legacyKey  = "zero_studio_v2_pure_canvas"
     private var toastTask: Task<Void, Never>? = nil
 
     var theme: StudioThemePack { StudioThemeCatalog.pack(id: themeId) }
-    var sortedPieces: [CanvasPiece] { pieces.sorted { $0.zIndex < $1.zIndex } }
+
+    var currentPageIndex: Int {
+        pages.firstIndex(where: { $0.id == currentPageId }) ?? 0
+    }
+
+    var currentPage: StudioPage {
+        pages.indices.contains(currentPageIndex) ? pages[currentPageIndex] : StudioPage(id: "pg_main", name: "Trang 1")
+    }
+
+    var screenPages: [StudioPage] {
+        pages.filter { $0.kind == .screen }
+    }
+
+    var sheetPages: [StudioPage] {
+        pages.filter { $0.kind == .sheet }
+    }
+
+    var pieces: [CanvasPiece] {
+        get { currentPage.pieces }
+        set {
+            guard pages.indices.contains(currentPageIndex) else { return }
+            pages[currentPageIndex].pieces = newValue
+        }
+    }
+
+    var sortedPieces: [CanvasPiece] {
+        pieces.sorted { $0.zIndex < $1.zIndex }
+    }
+
     var selectedPiece: CanvasPiece? {
         guard let sid = selectedId else { return nil }
         return pieces.first(where: { $0.id == sid })
     }
 
-    init() { load() }
+    var activePreviewPage: StudioPage {
+        if let p = pages.first(where: { $0.id == previewPageId }) { return p }
+        return screenPages.first ?? currentPage
+    }
+
+    var activePreviewSheet: StudioPage? {
+        guard let topId = previewSheetStack.last else { return nil }
+        return pages.first(where: { $0.id == topId })
+    }
+
+    init() {
+        load()
+        if pages.isEmpty {
+            pages = [StudioPage(id: "pg_main", name: "Trang 1", kind: .screen, pieces: [])]
+        }
+        if !pages.contains(where: { $0.id == currentPageId }) {
+            currentPageId = pages[0].id
+        }
+        previewPageId = screenPages.first?.id ?? pages[0].id
+    }
+
+    // MARK: - Preview Mode Runtime
+
+    func enterPreview() {
+        StudioHaptics.medium()
+        selectedId = nil
+        let startPage: String = {
+            if currentPage.kind == .screen { return currentPage.id }
+            return screenPages.first?.id ?? pages[0].id
+        }()
+        previewPageId = startPage
+        previewNavStack = []
+        previewSheetStack = currentPage.kind == .sheet ? [currentPage.id] : []
+        previewAltStateIds = []
+        previewToggledVisibilityIds = []
+        previewAlert = nil
+        previewSegmentIndex = [:]
+        previewSliderValue = [:]
+        previewStepperValue = [:]
+        previewInputText = [:]
+        previewPinCount = [:]
+        previewPagePinCount = [:]
+        previewEnteredAt = Date()
+        withAnimation(.easeInOut(duration: 0.22)) {
+            isPreviewMode = true
+        }
+    }
+
+    func exitPreview() {
+        StudioHaptics.light()
+        withAnimation(.easeInOut(duration: 0.20)) {
+            isPreviewMode = false
+            previewSheetStack = []
+            previewNavStack = []
+            previewAlert = nil
+        }
+    }
+
+    func dismissTopPreviewSheet() {
+        guard !previewSheetStack.isEmpty else { return }
+        StudioHaptics.soft()
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+            _ = previewSheetStack.popLast()
+        }
+    }
+
+    func dismissPreviewAlert() {
+        StudioHaptics.soft()
+        withAnimation(.easeOut(duration: 0.16)) {
+            previewAlert = nil
+        }
+    }
+
+    func confirmPreviewAlert() {
+        guard let alert = previewAlert else { return }
+        StudioHaptics.medium()
+        withAnimation(.easeOut(duration: 0.16)) {
+            previewAlert = nil
+        }
+        if !alert.targetPageId.isEmpty, let dest = pages.first(where: { $0.id == alert.targetPageId }) {
+            if dest.kind == .sheet {
+                withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+                    previewSheetStack.append(dest.id)
+                }
+            } else {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    previewSheetStack = []
+                    if previewPageId != dest.id {
+                        previewNavStack.append(previewPageId)
+                        previewPageId = dest.id
+                    }
+                }
+            }
+        }
+        if !alert.confirmToast.isEmpty {
+            showToast(alert.confirmToast)
+        }
+    }
+
+    func isPieceVisibleInPreview(_ piece: CanvasPiece) -> Bool {
+        let flipped = previewToggledVisibilityIds.contains(piece.id)
+        return piece.isHiddenByDefault ? flipped : !flipped
+    }
+
+    func resolvedPieceForPreview(_ piece: CanvasPiece) -> CanvasPiece {
+        guard previewAltStateIds.contains(piece.id) else { return piece }
+        var p = piece
+        switch piece.pieceType {
+        case .frame:
+            if p.kind == .switchToggle {
+                p.isToggledOn.toggle()
+            } else {
+                p.accentOn.toggle()
+            }
+        case .icon:
+            if !p.altSymbol.isEmpty { p.iconSymbol = p.altSymbol }
+            if let at = p.altTone { p.semanticTone = at }
+        case .badge:
+            if !p.altText.isEmpty { p.badgeText = p.altText }
+            if let at = p.altTone { p.semanticTone = at }
+        }
+        return p
+    }
+
+    func currentPinCount(pageId: String, pieceId: String) -> Int {
+        if let pCount = previewPagePinCount[pageId] { return pCount }
+        return previewPinCount[pieceId] ?? 0
+    }
+
+    func handleNumPadKey(_ key: String, onPageId pageId: String, sourcePiece: CanvasPiece) {
+        let cur = previewPagePinCount[pageId] ?? 0
+        var next = cur
+        if key == "del" {
+            StudioHaptics.soft()
+            next = max(0, cur - 1)
+        } else if key == "faceid" {
+            StudioHaptics.medium()
+            next = 6
+        } else {
+            StudioHaptics.light()
+            next = min(6, cur + 1)
+        }
+        withAnimation(.spring(response: 0.18, dampingFraction: 0.76)) {
+            previewPagePinCount[pageId] = next
+        }
+        if next >= 6 && sourcePiece.tapAction != .none {
+            let captured = sourcePiece
+            let pid = pageId
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { [weak self] in
+                guard let self = self, self.isPreviewMode else { return }
+                self.previewPagePinCount[pid] = 0
+                self.handlePreviewTap(captured)
+            }
+        }
+    }
+
+    func handlePreviewTap(_ piece: CanvasPiece) {
+        guard !piece.isDisabled else { return }
+
+        let effAction: StudioTapActionType = {
+            if piece.tapAction != .none { return piece.tapAction }
+            if piece.pieceType == .frame && piece.kind == .switchToggle { return .toggleState }
+            return .none
+        }()
+
+        guard effAction != .none else { return }
+
+        switch effAction {
+        case .none:
+            break
+
+        case .toggleState:
+            StudioHaptics.selection()
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.72)) {
+                if previewAltStateIds.contains(piece.id) {
+                    previewAltStateIds.remove(piece.id)
+                } else {
+                    previewAltStateIds.insert(piece.id)
+                }
+                if !piece.targetPieceId.isEmpty {
+                    if previewAltStateIds.contains(piece.targetPieceId) {
+                        previewAltStateIds.remove(piece.targetPieceId)
+                    } else {
+                        previewAltStateIds.insert(piece.targetPieceId)
+                    }
+                }
+            }
+            if !piece.actionToast.isEmpty { showToast(piece.actionToast) }
+
+        case .navigatePage:
+            guard let dest = pages.first(where: { $0.id == piece.targetPageId }) else {
+                if !piece.actionToast.isEmpty { showToast(piece.actionToast) }
+                return
+            }
+            StudioHaptics.light()
+            if dest.kind == .sheet {
+                withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+                    if previewSheetStack.last != dest.id {
+                        previewSheetStack.append(dest.id)
+                    }
+                }
+            } else {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    previewSheetStack = []
+                    if previewPageId != dest.id {
+                        previewNavStack.append(previewPageId)
+                        previewPageId = dest.id
+                    }
+                }
+            }
+            if !piece.actionToast.isEmpty { showToast(piece.actionToast) }
+
+        case .openSheet:
+            guard let dest = pages.first(where: { $0.id == piece.targetPageId }) else {
+                if !piece.actionToast.isEmpty { showToast(piece.actionToast) }
+                return
+            }
+            StudioHaptics.medium()
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+                if previewSheetStack.last != dest.id {
+                    previewSheetStack.append(dest.id)
+                }
+            }
+            if !piece.actionToast.isEmpty { showToast(piece.actionToast) }
+
+        case .openAlert:
+            StudioHaptics.medium()
+            let t = piece.altText.isEmpty ? "Xác nhận thao tác?" : piece.altText
+            let msg = piece.actionToast.isEmpty ? "Bạn có chắc chắn muốn thực hiện hành động này không?" : piece.actionToast
+            withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+                previewAlert = StudioAlertPayload(
+                    title: t,
+                    message: msg,
+                    confirmLabel: "Xác nhận",
+                    targetPageId: piece.targetPageId,
+                    confirmToast: "Đã xác nhận ✓"
+                )
+            }
+
+        case .toggleVisibility:
+            StudioHaptics.selection()
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.80)) {
+                if !piece.targetPieceId.isEmpty {
+                    if previewToggledVisibilityIds.contains(piece.targetPieceId) {
+                        previewToggledVisibilityIds.remove(piece.targetPieceId)
+                    } else {
+                        previewToggledVisibilityIds.insert(piece.targetPieceId)
+                    }
+                }
+                if !piece.altSymbol.isEmpty || !piece.altText.isEmpty || piece.altTone != nil {
+                    if previewAltStateIds.contains(piece.id) {
+                        previewAltStateIds.remove(piece.id)
+                    } else {
+                        previewAltStateIds.insert(piece.id)
+                    }
+                }
+            }
+            if !piece.actionToast.isEmpty { showToast(piece.actionToast) }
+
+        case .goBack:
+            StudioHaptics.light()
+            if !previewSheetStack.isEmpty {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                    _ = previewSheetStack.popLast()
+                }
+            } else if let prev = previewNavStack.popLast() {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    previewPageId = prev
+                }
+            }
+            if !piece.actionToast.isEmpty { showToast(piece.actionToast) }
+
+        case .showToast:
+            StudioHaptics.light()
+            showToast(piece.actionToast.isEmpty ? "Đã thực hiện ✓" : piece.actionToast)
+        }
+    }
+
+    // MARK: - Page & Sheet CRUD (Edit Mode)
+
+    @discardableResult
+    func addPage(name: String? = nil, kind: StudioPageKind = .screen, switchToIt: Bool = true) -> StudioPage {
+        StudioHaptics.medium()
+        let countOfKind = pages.filter { $0.kind == kind }.count + 1
+        let defaultName = kind == .screen ? "Trang \(countOfKind)" : "Bảng \(countOfKind)"
+        let pg = StudioPage(name: (name?.isEmpty == false ? name! : defaultName), kind: kind, sheetHeight: 360, pieces: [])
+        pages.append(pg)
+        if switchToIt {
+            currentPageId = pg.id
+            selectedId = nil
+        }
+        save()
+        showToast("+ \(pg.name)")
+        return pg
+    }
+
+    func switchEditPage(_ id: String) {
+        guard pages.contains(where: { $0.id == id }) else { return }
+        StudioHaptics.selection()
+        currentPageId = id
+        selectedId = nil
+        save()
+    }
+
+    func renamePage(_ id: String, name: String) {
+        guard let idx = pages.firstIndex(where: { $0.id == id }) else { return }
+        let cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return }
+        pages[idx].name = cleaned
+        save()
+    }
+
+    func updateSheetHeight(_ id: String, height: Double) {
+        guard let idx = pages.firstIndex(where: { $0.id == id }) else { return }
+        pages[idx].sheetHeight = max(220, min(560, height))
+        save()
+    }
+
+    func duplicatePage(_ id: String) {
+        guard let orig = pages.first(where: { $0.id == id }) else { return }
+        StudioHaptics.medium()
+        var copy = orig
+        copy.id = "pg_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
+        copy.name = "\(orig.name) (2)"
+        copy.pieces = orig.pieces.map { p in
+            var np = p
+            np.id = "pc_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
+            return np
+        }
+        pages.append(copy)
+        currentPageId = copy.id
+        selectedId = nil
+        save()
+        showToast("Đã nhân đôi \(orig.name)")
+    }
+
+    func deletePage(_ id: String) {
+        guard let idx = pages.firstIndex(where: { $0.id == id }) else { return }
+        if pages[idx].kind == .screen && screenPages.count <= 1 {
+            showToast("Cần giữ lại ít nhất 1 trang chính")
+            return
+        }
+        StudioHaptics.light()
+        pages.remove(at: idx)
+        if currentPageId == id {
+            currentPageId = pages.first?.id ?? "pg_main"
+            selectedId = nil
+        }
+        save()
+        showToast("Đã xóa trang")
+    }
+
+    // MARK: - Theme & Global Style
 
     func selectTheme(_ pack: StudioThemePack) {
         StudioHaptics.selection()
@@ -426,13 +1004,15 @@ final class CanvasStore: ObservableObject {
         save()
     }
 
+    // MARK: - Piece Spawning & Manipulation (Current Page)
+
     private func nextZ(for cat: PieceCategory) -> Int {
         switch cat {
         case .large:
-            let maxL = pieces.filter { $0.kind.category == .large }.map(\.zIndex).max() ?? 10
+            let maxL = pieces.filter { $0.pieceType == .frame && $0.kind.category == .large }.map(\.zIndex).max() ?? 10
             return min(90, maxL + 1)
         case .medium:
-            let maxM = pieces.filter { $0.kind.category != .small }.map(\.zIndex).max() ?? 100
+            let maxM = pieces.filter { $0.pieceType == .frame && $0.kind.category != .small }.map(\.zIndex).max() ?? 100
             return max(100, min(190, maxM + 1))
         case .small:
             let maxAll = pieces.map(\.zIndex).max() ?? 200
@@ -443,14 +1023,22 @@ final class CanvasStore: ObservableObject {
     func addPiece(_ kind: StudioPieceKind) {
         StudioHaptics.medium()
         let cw = max(320, Double(canvasSize.width))
-        let ch = max(560, Double(canvasSize.height))
+        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(560, max(Double(canvasSize.height), currentPage.contentHeight))
         let sz = kind.defaultSize
         let w = min(Double(sz.width), cw - 28)
-        let h = Double(sz.height)
+        let h = min(Double(sz.height), ch - 32)
 
         let step = Double(pieces.count % 6) * 14.0
         let cx = min(cw - w / 2 - 10, max(w / 2 + 10, cw / 2 + (kind.category == .small ? step - 28 : 0)))
-        let cy = min(ch - h / 2 - 80, max(h / 2 + 16, ch * 0.34 + step))
+        let cy = min(ch - h / 2 - 20, max(h / 2 + 16, ch * 0.36 + step))
+
+        let defMotion: StudioMotionEffect = {
+            switch kind {
+            case .pulseDot:                   return .pulse
+            case .progressThin, .progressCard: return .progressRun
+            default:                          return .none
+            }
+        }()
 
         let p = CanvasPiece(
             kind: kind,
@@ -459,7 +1047,8 @@ final class CanvasStore: ObservableObject {
             width: w,
             height: h,
             zIndex: nextZ(for: kind.category),
-            accentOn: kind.defaultAccent
+            accentOn: kind.defaultAccent,
+            motionEffect: defMotion
         )
         pieces.append(p)
         selectedId = p.id
@@ -470,10 +1059,10 @@ final class CanvasStore: ObservableObject {
     func addIcon(_ preset: StudioIconPreset) {
         StudioHaptics.medium()
         let cw = max(320, Double(canvasSize.width))
-        let ch = max(560, Double(canvasSize.height))
+        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(560, max(Double(canvasSize.height), currentPage.contentHeight))
         let step = Double(pieces.count % 7) * 14.0
         let cx = min(cw - 32, max(32, cw / 2 + step - 42))
-        let cy = min(ch - 96, max(44, ch * 0.36 + step - 20))
+        let cy = min(ch - 32, max(32, ch * 0.38 + step - 20))
         let maxZ = pieces.map(\.zIndex).max() ?? 300
 
         let p = CanvasPiece(
@@ -481,11 +1070,12 @@ final class CanvasStore: ObservableObject {
             kind: .iconBoxSmall,
             x: cx,
             y: cy,
-            width: 34,
-            height: 34,
+            width: 32,
+            height: 32,
             zIndex: max(300, maxZ + 1),
             iconSymbol: preset.symbol,
-            semanticTone: preset.tone
+            semanticTone: preset.tone,
+            motionEffect: preset.defaultMotion
         )
         pieces.append(p)
         selectedId = p.id
@@ -496,11 +1086,31 @@ final class CanvasStore: ObservableObject {
     func addBadge(_ preset: StudioBadgePreset) {
         StudioHaptics.medium()
         let cw = max(320, Double(canvasSize.width))
-        let ch = max(560, Double(canvasSize.height))
+        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(560, max(Double(canvasSize.height), currentPage.contentHeight))
         let step = Double(pieces.count % 7) * 14.0
-        let estW = max(56.0, min(190.0, Double(preset.text.count) * 8.4 + (preset.style == .iconPill || preset.style == .dotPill ? 40.0 : 26.0)))
+
+        let estW: Double
+        let estH: Double
+        switch preset.style {
+        case .counterDot:
+            estW = preset.text.count <= 1 ? 20.0 : (preset.text.count == 2 ? 28.0 : 36.0)
+            estH = 20.0
+        case .starRating:
+            estW = 112.0
+            estH = 26.0
+        case .countdown:
+            estW = 92.0
+            estH = 26.0
+        case .strikePrice:
+            estW = max(62.0, Double(preset.text.count) * 8.2 + 12.0)
+            estH = 22.0
+        default:
+            estW = max(56.0, min(190.0, Double(preset.text.count) * 8.4 + (preset.style == .iconPill || preset.style == .dotPill ? 40.0 : 26.0)))
+            estH = 28.0
+        }
+
         let cx = min(cw - estW / 2 - 12, max(estW / 2 + 12, cw / 2 + step - 36))
-        let cy = min(ch - 96, max(44, ch * 0.36 + step - 10))
+        let cy = min(ch - 32, max(32, ch * 0.38 + step - 10))
         let maxZ = pieces.map(\.zIndex).max() ?? 320
 
         let p = CanvasPiece(
@@ -509,12 +1119,13 @@ final class CanvasStore: ObservableObject {
             x: cx,
             y: cy,
             width: estW,
-            height: 28,
+            height: estH,
             zIndex: max(320, maxZ + 1),
             iconSymbol: preset.symbol,
             badgeText: preset.text,
             badgeStyle: preset.style,
-            semanticTone: preset.tone
+            semanticTone: preset.tone,
+            motionEffect: preset.defaultMotion
         )
         pieces.append(p)
         selectedId = p.id
@@ -522,28 +1133,13 @@ final class CanvasStore: ObservableObject {
         showToast("+ Nhãn: \(preset.text)")
     }
 
-    func applyAppBlueprint(for pack: StudioThemePack) {
-        StudioHaptics.medium()
-        withAnimation(.easeInOut(duration: 0.2)) {
-            themeId = pack.id
-            globalRadius = pack.defaultRadius
-            globalBorder = pack.defaultBorder
-            globalSurface = pack.defaultSurface
-            pieces = AppTemplateBuilder.build(for: pack, canvasSize: canvasSize)
-            selectedId = nil
-        }
-        save()
-        showToast("Đã dựng mẫu: \(pack.name)")
-    }
-
-    // Spawns COMPLETELY SEPARATE movable pieces arranged cleanly — NO outer wrapper box!
     func addSeparateSet(_ set: StudioSeparateSet) {
         StudioHaptics.medium()
         let cw = max(320, Double(canvasSize.width))
-        let ch = max(560, Double(canvasSize.height))
+        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(560, max(Double(canvasSize.height), currentPage.contentHeight))
         let fullW = cw - 32
         let left = 16.0
-        let baseY = min(ch - 220, max(120, ch * 0.32 + Double((pieces.count % 3) * 20)))
+        let baseY = min(ch - 140, max(90, ch * 0.32 + Double((pieces.count % 3) * 20)))
         let gap = 10.0
         var z = nextZ(for: .medium)
 
@@ -560,24 +1156,20 @@ final class CanvasStore: ObservableObject {
             push(.bentoSquare, x: left + tw + gap + tw / 2, y: baseY, w: tw, h: th)
             push(.bentoSquare, x: left + tw / 2, y: baseY + th + gap, w: tw, h: th)
             push(.bentoSquare, x: left + tw + gap + tw / 2, y: baseY + th + gap, w: tw, h: th)
-
         case .pair1x2:
             let tw = (fullW - gap) / 2
             push(.bentoSquare, x: left + tw / 2, y: baseY, w: tw, h: 106)
             push(.bentoSquare, x: left + tw + gap + tw / 2, y: baseY, w: tw, h: 106)
-
         case .cols1x3:
             let tw = (fullW - gap * 2) / 3
             for i in 0..<3 {
                 push(.kpiThirdTile, x: left + Double(i) * (tw + gap) + tw / 2, y: baseY, w: tw, h: 82)
             }
-
         case .shortcuts1x4:
             let tw = (fullW - gap * 3) / 4
             for i in 0..<4 {
                 push(.shortcutTile, x: left + Double(i) * (tw + gap) + tw / 2, y: baseY, w: tw, h: tw)
             }
-
         case .bentoAsym:
             let tw = (fullW - gap) / 2
             let smallH = 82.0
@@ -585,7 +1177,6 @@ final class CanvasStore: ObservableObject {
             push(.bentoTall, x: left + tw / 2, y: baseY + bigH / 2 - smallH / 2, w: tw, h: bigH)
             push(.bentoSquare, x: left + tw + gap + tw / 2, y: baseY, w: tw, h: smallH)
             push(.bentoSquare, x: left + tw + gap + tw / 2, y: baseY + smallH + gap, w: tw, h: smallH)
-
         case .dualButtons:
             let w1 = (fullW - gap) * 0.64
             let w2 = (fullW - gap) * 0.36
@@ -595,13 +1186,39 @@ final class CanvasStore: ObservableObject {
 
         selectedId = pieces.last?.id
         save()
-        showToast("+ \(set.title) — kéo từng ô riêng!")
+        showToast("+ \(set.title)")
+    }
+
+    func applyAppBlueprint(for pack: StudioThemePack, openPreviewImmediately: Bool = true) {
+        StudioHaptics.medium()
+        let builtPages = AppTemplateBuilder.buildApp(for: pack, canvasSize: canvasSize)
+        guard !builtPages.isEmpty else { return }
+
+        withAnimation(.easeInOut(duration: 0.2)) {
+            themeId = pack.id
+            globalRadius = pack.defaultRadius
+            globalBorder = pack.defaultBorder
+            globalSurface = pack.defaultSurface
+            pages = builtPages
+            currentPageId = builtPages[0].id
+            selectedId = nil
+        }
+        save()
+
+        let scrCount = builtPages.filter { $0.kind == .screen }.count
+        let shtCount = builtPages.filter { $0.kind == .sheet }.count
+        if openPreviewImmediately {
+            enterPreview()
+            showToast("App \(pack.name) (\(scrCount) trang · \(shtCount) bảng)")
+        } else {
+            showToast("Đã dựng \(pack.name) (\(scrCount) trang · \(shtCount) bảng)")
+        }
     }
 
     func commitPosition(id: String, dx: Double, dy: Double) {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
         let cw = max(320, Double(canvasSize.width))
-        let ch = max(560, Double(canvasSize.height))
+        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(560, max(Double(canvasSize.height), currentPage.contentHeight))
         let hw = pieces[idx].width / 2
         let hh = pieces[idx].height / 2
         pieces[idx].x = max(hw, min(cw - hw, pieces[idx].x + dx))
@@ -618,9 +1235,9 @@ final class CanvasStore: ObservableObject {
     func setSize(id: String, width: Double, height: Double) {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
         let cw = max(320, Double(canvasSize.width))
-        let ch = max(560, Double(canvasSize.height))
+        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(560, max(Double(canvasSize.height), currentPage.contentHeight))
         pieces[idx].width = max(Double(pieces[idx].minSize.width), min(cw - 8, width))
-        pieces[idx].height = max(Double(pieces[idx].minSize.height), min(ch - 24, height))
+        pieces[idx].height = max(Double(pieces[idx].minSize.height), min(ch - 16, height))
         save()
     }
 
@@ -646,11 +1263,11 @@ final class CanvasStore: ObservableObject {
         guard let orig = pieces.first(where: { $0.id == id }) else { return }
         StudioHaptics.medium()
         let cw = max(320, Double(canvasSize.width))
-        let ch = max(560, Double(canvasSize.height))
+        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(560, max(Double(canvasSize.height), currentPage.contentHeight))
         var copy = orig
         copy.id = "pc_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
         copy.x = min(cw - copy.width / 2 - 6, orig.x + 16)
-        copy.y = min(ch - copy.height / 2 - 20, orig.y + 16)
+        copy.y = min(ch - copy.height / 2 - 16, orig.y + 16)
         copy.zIndex = (pieces.map(\.zIndex).max() ?? 200) + 1
         pieces.append(copy)
         selectedId = copy.id
@@ -666,19 +1283,28 @@ final class CanvasStore: ObservableObject {
         save()
     }
 
-    func clearAll() {
+    func clearCurrentPage() {
         StudioHaptics.medium()
         pieces.removeAll()
         selectedId = nil
         save()
-        showToast("Đã xóa sạch màn hình")
+        showToast("Đã xóa sạch trang này")
+    }
+
+    func clearAllPages() {
+        StudioHaptics.medium()
+        pages = [StudioPage(id: "pg_main", name: "Trang 1", kind: .screen, pieces: [])]
+        currentPageId = "pg_main"
+        selectedId = nil
+        save()
+        showToast("Đã làm trống toàn bộ dự án")
     }
 
     func showToast(_ msg: String) {
         toastTask?.cancel()
         withAnimation(.easeOut(duration: 0.18)) { toastText = msg }
         toastTask = Task {
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            try? await Task.sleep(nanoseconds: 1_900_000_000)
             if !Task.isCancelled {
                 withAnimation(.easeOut(duration: 0.2)) { toastText = nil }
             }
@@ -686,12 +1312,13 @@ final class CanvasStore: ObservableObject {
     }
 
     private func save() {
-        let snap = PureWorkspaceSnapshot(
+        let snap = MultiPageWorkspaceSnapshot(
             themeId: themeId,
             globalRadius: globalRadius,
             globalBorder: globalBorder,
             globalSurface: globalSurface,
-            pieces: pieces
+            currentPageId: currentPageId,
+            pages: pages
         )
         if let data = try? JSONEncoder().encode(snap) {
             UserDefaults.standard.set(data, forKey: storageKey)
@@ -699,12 +1326,25 @@ final class CanvasStore: ObservableObject {
     }
 
     private func load() {
-        guard let data = UserDefaults.standard.data(forKey: storageKey),
-              let snap = try? JSONDecoder().decode(PureWorkspaceSnapshot.self, from: data) else { return }
-        themeId = snap.themeId
-        globalRadius = snap.globalRadius
-        globalBorder = snap.globalBorder
-        globalSurface = snap.globalSurface
-        pieces = snap.pieces
+        if let data = UserDefaults.standard.data(forKey: storageKey),
+           let snap = try? JSONDecoder().decode(MultiPageWorkspaceSnapshot.self, from: data),
+           !snap.pages.isEmpty {
+            themeId = snap.themeId
+            globalRadius = snap.globalRadius
+            globalBorder = snap.globalBorder
+            globalSurface = snap.globalSurface
+            pages = snap.pages
+            currentPageId = snap.currentPageId
+            return
+        }
+        if let data = UserDefaults.standard.data(forKey: legacyKey),
+           let old = try? JSONDecoder().decode(PureWorkspaceSnapshot.self, from: data) {
+            themeId = old.themeId
+            globalRadius = old.globalRadius
+            globalBorder = old.globalBorder
+            globalSurface = old.globalSurface
+            pages = [StudioPage(id: "pg_main", name: "Trang 1", kind: .screen, pieces: old.pieces)]
+            currentPageId = "pg_main"
+        }
     }
 }
