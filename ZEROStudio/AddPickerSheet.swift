@@ -99,12 +99,31 @@ struct AddPickerSheet: View {
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Xong") {
-                        StudioHaptics.light()
-                        dismiss()
+                    HStack(spacing: 10) {
+                        Button(action: {
+                            _ = store.addText()
+                            dismiss()
+                        }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "textformat")
+                                    .font(.system(size: 11, weight: .bold))
+                                Text("Text")
+                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            }
+                            .foregroundColor(ZeroTheme.green)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .background(ZeroTheme.badgeGreenBg)
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+
+                        Button("Xong") {
+                            StudioHaptics.light()
+                            dismiss()
+                        }
+                        .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.cyan)
                     }
-                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
-                    .foregroundColor(ZeroTheme.cyan)
                 }
             }
         }

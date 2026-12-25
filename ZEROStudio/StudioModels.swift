@@ -201,6 +201,60 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+// MARK: - Text Alignment & Precision Snap Guide Models
+
+enum StudioTextAlign: String, CaseIterable, Identifiable, Codable {
+    case leading  = "leading"
+    case center   = "center"
+    case trailing = "trailing"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .leading:  return "Trái"
+        case .center:   return "Giữa"
+        case .trailing: return "Phải"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .leading:  return "text.alignleft"
+        case .center:   return "text.aligncenter"
+        case .trailing: return "text.alignright"
+        }
+    }
+
+    var swiftUIAlignment: Alignment {
+        switch self {
+        case .leading:  return .leading
+        case .center:   return .center
+        case .trailing: return .trailing
+        }
+    }
+
+    var multilineAlignment: TextAlignment {
+        switch self {
+        case .leading:  return .leading
+        case .center:   return .center
+        case .trailing: return .trailing
+        }
+    }
+}
+
+enum StudioAlignAxis {
+    case left, centerX, right
+    case top, centerY, bottom
+}
+
+struct SnapGuideLine: Identifiable, Equatable {
+    let id: String
+    let isVertical: Bool
+    let position: CGFloat
+    let isCenter: Bool
+}
+
 // MARK: - Interactive Actions & Motion
 
 enum StudioTapActionType: String, CaseIterable, Identifiable, Codable {
@@ -296,6 +350,7 @@ enum CanvasPieceType: String, Codable {
     case frame = "frame"
     case icon  = "icon"
     case badge = "badge"
+    case text  = "text"
 }
 
 struct CanvasPiece: Identifiable, Equatable, Codable {
@@ -319,6 +374,12 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var isToggledOn: Bool = true
     var isCleanEmptyFrame: Bool = false
 
+    // Standalone Text Styling
+    var fontSize: Double = 14
+    var isBoldText: Bool = true
+    var textAlign: StudioTextAlign = .leading
+    var useMonoFont: Bool = true
+
     // Interactive wiring
     var tapAction: StudioTapActionType = .none
     var targetPageId: String = ""
@@ -332,10 +393,122 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var isDisabled: Bool = false
     var isLocked: Bool = false
 
+    enum CodingKeys: String, CodingKey {
+        case id, pieceType, frameKind, x, y, width, height, zIndex, cornerRadius
+        case titleText, subText, iconSymbol, badgeStyle, tone, fxBadge, isToggledOn, isCleanEmptyFrame
+        case fontSize, isBoldText, textAlign, useMonoFont
+        case tapAction, targetPageId, targetPieceId, altText, altSymbol, altTone, actionToast, isHiddenByDefault, motionEffect, isDisabled, isLocked
+    }
+
+    init(
+        id: String = "pc_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))",
+        pieceType: CanvasPieceType = .frame,
+        frameKind: StudioFrameKind = .accentBarRow,
+        x: Double,
+        y: Double,
+        width: Double,
+        height: Double,
+        zIndex: Int,
+        cornerRadius: Double = 11,
+        titleText: String = "",
+        subText: String = "",
+        iconSymbol: String = "",
+        badgeStyle: StudioBadgeStyle = .softPill,
+        tone: StudioSemanticTone = .cyan,
+        fxBadge: ZeroBadgeSpec? = nil,
+        isToggledOn: Bool = true,
+        isCleanEmptyFrame: Bool = false,
+        fontSize: Double = 14,
+        isBoldText: Bool = true,
+        textAlign: StudioTextAlign = .leading,
+        useMonoFont: Bool = true,
+        tapAction: StudioTapActionType = .none,
+        targetPageId: String = "",
+        targetPieceId: String = "",
+        altText: String = "",
+        altSymbol: String = "",
+        altTone: StudioSemanticTone? = nil,
+        actionToast: String = "",
+        isHiddenByDefault: Bool = false,
+        motionEffect: StudioMotionEffect = .none,
+        isDisabled: Bool = false,
+        isLocked: Bool = false
+    ) {
+        self.id = id
+        self.pieceType = pieceType
+        self.frameKind = frameKind
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+        self.zIndex = zIndex
+        self.cornerRadius = cornerRadius
+        self.titleText = titleText
+        self.subText = subText
+        self.iconSymbol = iconSymbol
+        self.badgeStyle = badgeStyle
+        self.tone = tone
+        self.fxBadge = fxBadge
+        self.isToggledOn = isToggledOn
+        self.isCleanEmptyFrame = isCleanEmptyFrame
+        self.fontSize = fontSize
+        self.isBoldText = isBoldText
+        self.textAlign = textAlign
+        self.useMonoFont = useMonoFont
+        self.tapAction = tapAction
+        self.targetPageId = targetPageId
+        self.targetPieceId = targetPieceId
+        self.altText = altText
+        self.altSymbol = altSymbol
+        self.altTone = altTone
+        self.actionToast = actionToast
+        self.isHiddenByDefault = isHiddenByDefault
+        self.motionEffect = motionEffect
+        self.isDisabled = isDisabled
+        self.isLocked = isLocked
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? "pc_\(Int.random(in: 1000...9999))"
+        pieceType = try c.decodeIfPresent(CanvasPieceType.self, forKey: .pieceType) ?? .frame
+        frameKind = try c.decodeIfPresent(StudioFrameKind.self, forKey: .frameKind) ?? .accentBarRow
+        x = try c.decodeIfPresent(Double.self, forKey: .x) ?? 180
+        y = try c.decodeIfPresent(Double.self, forKey: .y) ?? 180
+        width = try c.decodeIfPresent(Double.self, forKey: .width) ?? 160
+        height = try c.decodeIfPresent(Double.self, forKey: .height) ?? 46
+        zIndex = try c.decodeIfPresent(Int.self, forKey: .zIndex) ?? 100
+        cornerRadius = try c.decodeIfPresent(Double.self, forKey: .cornerRadius) ?? 11
+        titleText = try c.decodeIfPresent(String.self, forKey: .titleText) ?? ""
+        subText = try c.decodeIfPresent(String.self, forKey: .subText) ?? ""
+        iconSymbol = try c.decodeIfPresent(String.self, forKey: .iconSymbol) ?? ""
+        badgeStyle = try c.decodeIfPresent(StudioBadgeStyle.self, forKey: .badgeStyle) ?? .softPill
+        tone = try c.decodeIfPresent(StudioSemanticTone.self, forKey: .tone) ?? .cyan
+        fxBadge = try c.decodeIfPresent(ZeroBadgeSpec.self, forKey: .fxBadge)
+        isToggledOn = try c.decodeIfPresent(Bool.self, forKey: .isToggledOn) ?? true
+        isCleanEmptyFrame = try c.decodeIfPresent(Bool.self, forKey: .isCleanEmptyFrame) ?? false
+        fontSize = try c.decodeIfPresent(Double.self, forKey: .fontSize) ?? 14
+        isBoldText = try c.decodeIfPresent(Bool.self, forKey: .isBoldText) ?? true
+        textAlign = try c.decodeIfPresent(StudioTextAlign.self, forKey: .textAlign) ?? .leading
+        useMonoFont = try c.decodeIfPresent(Bool.self, forKey: .useMonoFont) ?? true
+        tapAction = try c.decodeIfPresent(StudioTapActionType.self, forKey: .tapAction) ?? .none
+        targetPageId = try c.decodeIfPresent(String.self, forKey: .targetPageId) ?? ""
+        targetPieceId = try c.decodeIfPresent(String.self, forKey: .targetPieceId) ?? ""
+        altText = try c.decodeIfPresent(String.self, forKey: .altText) ?? ""
+        altSymbol = try c.decodeIfPresent(String.self, forKey: .altSymbol) ?? ""
+        altTone = try c.decodeIfPresent(StudioSemanticTone.self, forKey: .altTone)
+        actionToast = try c.decodeIfPresent(String.self, forKey: .actionToast) ?? ""
+        isHiddenByDefault = try c.decodeIfPresent(Bool.self, forKey: .isHiddenByDefault) ?? false
+        motionEffect = try c.decodeIfPresent(StudioMotionEffect.self, forKey: .motionEffect) ?? .none
+        isDisabled = try c.decodeIfPresent(Bool.self, forKey: .isDisabled) ?? false
+        isLocked = try c.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
+    }
+
     var displayTitle: String {
         switch pieceType {
         case .frame: return frameKind.title
         case .icon:  return "Icon"
+        case .text:  return titleText.isEmpty ? "Chữ" : titleText
         case .badge:
             if let fx = fxBadge { return fx.text.isEmpty ? fx.name : fx.text }
             return titleText.isEmpty ? "Nhãn" : titleText
@@ -346,6 +519,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         switch pieceType {
         case .frame: return frameKind.minSize
         case .icon:  return CGSize(width: 14, height: 14)
+        case .text:  return CGSize(width: 28, height: 18)
         case .badge:
             if badgeStyle == .counterDot { return CGSize(width: 16, height: 16) }
             return CGSize(width: 32, height: 20)

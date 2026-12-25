@@ -48,6 +48,26 @@ struct PagesSheet: View {
                             .buttonStyle(ZeroScaleButtonStyle())
                         }
 
+                        // VISUAL FLOW MAP: SƠ ĐỒ NỐI TRANG
+                        let allEdges = store.allNavigationEdges
+                        if !allEdges.isEmpty {
+                            flowMapCard(edges: allEdges)
+                        } else {
+                            HStack(spacing: 8) {
+                                Image(systemName: "point.topleft.down.curvedto.point.bottomright.up")
+                                    .font(.system(size: 13))
+                                    .foregroundColor(ZeroTheme.cyan)
+                                Text("Chưa nối trang nào · Chạm 1 ô trên màn hình → bấm Bấm → chọn trang muốn mở.")
+                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.textMuted)
+                            }
+                            .padding(11)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(ZeroTheme.bgInner)
+                            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(ZeroTheme.hairline, lineWidth: 1))
+                        }
+
                         sectionTitle("TRANG MÀN HÌNH (\(store.screenPages.count))")
                         VStack(spacing: 8) {
                             ForEach(store.screenPages) { pg in pageRow(pg) }
@@ -69,8 +89,8 @@ struct PagesSheet: View {
                 ToolbarItem(placement: .navigationBarLeading) {
                     HStack(spacing: 6) {
                         Circle().fill(ZeroTheme.cyan).frame(width: 7.5, height: 7.5)
-                        Text("TRANG & BẢNG (\(store.pages.count))")
-                            .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                        Text("TRANG & SƠ ĐỒ NỐI (\(store.pages.count))")
+                            .font(.system(size: 11.2, weight: .bold, design: .monospaced))
                             .foregroundColor(ZeroTheme.textWhite)
                     }
                 }
@@ -87,6 +107,89 @@ struct PagesSheet: View {
         .preferredColorScheme(.dark)
     }
 
+    private func flowMapCard(edges: [PageLinkEdge]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "point.topleft.down.curvedto.point.bottomright.up")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(ZeroTheme.green)
+                Text("SƠ ĐỒ NỐI TRANG (\(edges.count))")
+                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                    .foregroundColor(ZeroTheme.green)
+                Spacer()
+                Text("Chạm để nhảy tới")
+                    .font(.system(size: 9.5, design: .monospaced))
+                    .foregroundColor(ZeroTheme.textMuted)
+            }
+
+            VStack(spacing: 6) {
+                ForEach(edges) { edge in
+                    HStack(spacing: 6) {
+                        Button(action: {
+                            store.switchEditPage(edge.fromPage.id)
+                            store.selectedId = edge.piece.id
+                            dismiss()
+                        }) {
+                            HStack(spacing: 4) {
+                                Text(edge.fromPage.name)
+                                    .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.textWhite)
+                                Text("[\(store.pieceDisplayName(edge.piece))]")
+                                    .font(.system(size: 9.5, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.cyan)
+                                    .lineLimit(1)
+                            }
+                        }
+                        .buttonStyle(.plain)
+
+                        Spacer(minLength: 4)
+
+                        if edge.isBroken {
+                            Button(action: {
+                                store.unlinkPieceOnAnyPage(pageId: edge.fromPage.id, pieceId: edge.piece.id)
+                            }) {
+                                Text("⚠ Gỡ lỗi")
+                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.red)
+                                    .padding(.horizontal, 7).padding(.vertical, 3)
+                                    .background(ZeroTheme.badgeRedBg)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        } else if let target = edge.targetPage {
+                            Button(action: {
+                                store.switchEditPage(target.id)
+                                dismiss()
+                            }) {
+                                Text(edge.actionLabel)
+                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                    .foregroundColor(target.kind == .sheet ? ZeroTheme.cyan : ZeroTheme.green)
+                                    .padding(.horizontal, 8).padding(.vertical, 3)
+                                    .background(target.kind == .sheet ? ZeroTheme.badgeCyanBg : ZeroTheme.badgeGreenBg)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            Text(edge.actionLabel)
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.amber)
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(ZeroTheme.badgeAmberBg)
+                                .clipShape(Capsule())
+                        }
+                    }
+                    .padding(.horizontal, 9).padding(.vertical, 7)
+                    .background(ZeroTheme.bgInput)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+            }
+        }
+        .padding(11)
+        .background(ZeroTheme.bgInner)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(ZeroTheme.green.opacity(0.35), lineWidth: 1))
+    }
+
     private func sectionTitle(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 10, weight: .bold, design: .monospaced))
@@ -96,8 +199,10 @@ struct PagesSheet: View {
     private func pageRow(_ pg: StudioPage) -> some View {
         let isCurrent = store.currentPageId == pg.id
         let isEditing = editingPageId == pg.id
+        let incoming = store.incomingNavEdges(to: pg.id)
+        let outgoing = store.outgoingNavEdges(from: pg)
 
-        return VStack(spacing: 8) {
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Button(action: {
                     store.switchEditPage(pg.id)
@@ -110,10 +215,20 @@ struct PagesSheet: View {
                             .frame(width: 22)
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(pg.name)
-                                .font(.system(size: 13, weight: isCurrent ? .bold : .semibold, design: .monospaced))
-                                .foregroundColor(ZeroTheme.textWhite)
-                                .lineLimit(1)
+                            HStack(spacing: 6) {
+                                Text(pg.name)
+                                    .font(.system(size: 13, weight: isCurrent ? .bold : .semibold, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.textWhite)
+                                    .lineLimit(1)
+                                if isCurrent {
+                                    Text("Đang mở")
+                                        .font(.system(size: 8.8, weight: .bold, design: .monospaced))
+                                        .foregroundColor(ZeroTheme.cyan)
+                                        .padding(.horizontal, 6).padding(.vertical, 1.5)
+                                        .background(ZeroTheme.badgeCyanBg)
+                                        .clipShape(Capsule())
+                                }
+                            }
                             Text("\(pg.pieces.count) phần tử" + (pg.kind == .sheet ? " · Cao \(Int(pg.sheetHeight))pt" : ""))
                                 .font(.system(size: 10, design: .monospaced))
                                 .foregroundColor(ZeroTheme.textMuted)
@@ -161,6 +276,64 @@ struct PagesSheet: View {
                             .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
+                }
+            }
+
+            // Show clear Incoming & Outgoing link chips right inside each Page card!
+            if !incoming.isEmpty || !outgoing.isEmpty {
+                Rectangle().fill(ZeroTheme.hairline).frame(height: 1)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    if !incoming.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 5) {
+                                Text("Mở từ:")
+                                    .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.textMuted)
+                                ForEach(incoming) { inc in
+                                    Button(action: {
+                                        store.switchEditPage(inc.fromPage.id)
+                                        store.selectedId = inc.piece.id
+                                        dismiss()
+                                    }) {
+                                        Text("\(inc.fromPage.name) · \(store.pieceDisplayName(inc.piece))")
+                                            .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
+                                            .foregroundColor(ZeroTheme.cyan)
+                                            .padding(.horizontal, 7).padding(.vertical, 3)
+                                            .background(ZeroTheme.badgeCyanBg)
+                                            .clipShape(Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+
+                    if !outgoing.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 5) {
+                                Text("Nối đi:")
+                                    .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.textMuted)
+                                ForEach(outgoing) { out in
+                                    Button(action: {
+                                        if let target = out.targetPage {
+                                            store.switchEditPage(target.id)
+                                            dismiss()
+                                        }
+                                    }) {
+                                        Text("\(store.pieceDisplayName(out.piece)) \(out.actionLabel)")
+                                            .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
+                                            .foregroundColor(out.isBroken ? ZeroTheme.red : (out.isBack ? ZeroTheme.amber : ZeroTheme.green))
+                                            .padding(.horizontal, 7).padding(.vertical, 3)
+                                            .background(out.isBroken ? ZeroTheme.badgeRedBg : (out.isBack ? ZeroTheme.badgeAmberBg : ZeroTheme.badgeGreenBg))
+                                            .clipShape(Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

@@ -1,30 +1,56 @@
 import SwiftUI
 
-// MARK: - Silky 120Hz Draggable Piece (Edit Mode — Zero Outer Box!)
+// MARK: - Silky 120Hz Draggable Piece With 100% Precision Live Smart Snapping
 
 struct DraggableCanvasPieceView: View {
     let piece: CanvasPiece
+    let linkBadge: PieceLinkBadge?
+    let showLinkTag: Bool
     let isSelected: Bool
     let isLocked: Bool
     let onSelect: () -> Void
-    let onCommitDrag: (CGSize) -> Void
+    let onLiveSnap: (Double, Double) -> (x: Double, y: Double, guides: [SnapGuideLine])
+    let onLiveGuides: ([SnapGuideLine], Double?, Double?) -> Void
+    let onCommitExact: (Double, Double) -> Void
 
-    @State private var dragDelta: CGSize = .zero
+    @State private var livePos: CGPoint? = nil
     @State private var isDragging: Bool = false
+
+    private var displayX: CGFloat {
+        livePos?.x ?? CGFloat(piece.x)
+    }
+
+    private var displayY: CGFloat {
+        livePos?.y ?? CGFloat(piece.y)
+    }
 
     var body: some View {
         CanvasPieceBodyView(piece: piece, isPreviewMode: false)
             .opacity(piece.isHiddenByDefault ? 0.42 : 1.0)
-            .scaleEffect(isDragging ? 1.03 : 1.0)
+            .overlay(alignment: .topTrailing) {
+                if showLinkTag, let badge = linkBadge {
+                    HStack(spacing: 3) {
+                        Text(badge.text)
+                            .font(.system(size: 8.8, weight: .bold, design: .monospaced))
+                            .lineLimit(1)
+                    }
+                    .foregroundColor(badge.isBroken ? .white : ZeroTheme.bgOuter)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2.5)
+                    .background(badge.color)
+                    .clipShape(Capsule())
+                    .shadow(color: Color.black.opacity(0.48), radius: 4, y: 1.5)
+                    .offset(x: 4, y: -10)
+                    .allowsHitTesting(false)
+                }
+            }
+            .scaleEffect(isDragging ? 1.02 : 1.0)
             .shadow(
                 color: isDragging ? ZeroTheme.cyan.opacity(0.32) : (isSelected ? ZeroTheme.cyan.opacity(0.24) : .clear),
                 radius: isDragging ? 12 : (isSelected ? 7 : 0)
             )
             .contentShape(Rectangle())
-            .position(
-                x: CGFloat(piece.x) + dragDelta.width,
-                y: CGFloat(piece.y) + dragDelta.height
-            )
+            .position(x: displayX, y: displayY)
             .zIndex(Double(piece.zIndex) + (isDragging ? 1000 : 0))
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -34,22 +60,31 @@ struct DraggableCanvasPieceView: View {
                             onSelect()
                         }
                         if !isLocked {
-                            dragDelta = val.translation
+                            let propX = piece.x + Double(val.translation.width)
+                            let propY = piece.y + Double(val.translation.height)
+                            let snap = onLiveSnap(propX, propY)
+                            livePos = CGPoint(x: CGFloat(snap.x), y: CGFloat(snap.y))
+                            onLiveGuides(snap.guides, snap.x, snap.y)
                         }
                     }
                     .onEnded { val in
-                        let finalDelta = val.translation
-                        dragDelta = .zero
+                        let finalPos = livePos
+                        livePos = nil
                         isDragging = false
-                        if !isLocked && (abs(finalDelta.width) > 0.5 || abs(finalDelta.height) > 0.5) {
-                            onCommitDrag(finalDelta)
+                        onLiveGuides([], nil, nil)
+                        if !isLocked && (abs(val.translation.width) > 0.5 || abs(val.translation.height) > 0.5) {
+                            if let fp = finalPos {
+                                onCommitExact(Double(fp.x), Double(fp.y))
+                            } else {
+                                onCommitExact(piece.x + Double(val.translation.width), piece.y + Double(val.translation.height))
+                            }
                         }
                     }
             )
     }
 }
 
-// MARK: - Live Interactive Preview Piece
+// MARK: - Live Interactive Preview Piece (Zero Edit Badges — Pure Real App!)
 
 struct InteractivePreviewPieceView: View {
     let resolvedPiece: CanvasPiece
@@ -101,7 +136,7 @@ private enum EditPopoverMode {
     case action
 }
 
-// MARK: - Main Blank Edge-to-Edge Canvas + Full-Screen Live Preview
+// MARK: - Main Blank Edge-to-Edge Canvas + Precision Guides + Floating MOBA Pad + Live Preview
 
 struct ContentView: View {
     @StateObject private var store = CanvasStore()
@@ -112,6 +147,11 @@ struct ContentView: View {
     @State private var showClearAlert: Bool = false
     @State private var assistivePos: CGPoint? = nil
     @State private var isDraggingAssistive: Bool = false
+
+    // Floating Draggable MOBA 4-Way Precision Pad State (Remembers Position Across Selections!)
+    @State private var nudgePadPos: CGPoint? = nil
+    @State private var nudgePadCollapsed: Bool = false
+    @State private var nudgeStepIndex: Int = 1 // 1 = 1px micro-step default
 
     var body: some View {
         ZStack {
@@ -159,7 +199,7 @@ struct ContentView: View {
     }
 
     // =========================================================================
-    // MARK: - EDIT MODE (100% BLANK ON LAUNCH WITH ONLY "+" BUTTON!)
+    // MARK: - EDIT MODE (BLANK CANVAS WITH "+" & "T" · 100% PRECISION SNAP · MOBA PAD)
     // =========================================================================
 
     private var isTotallyBlank: Bool {
@@ -210,6 +250,8 @@ struct ContentView: View {
                                         draggableView(piece)
                                     }
                                 }
+
+                                snapGuidesOverlay(size: CGSize(width: geo.size.width, height: shH))
                             }
                             .frame(width: geo.size.width, height: shH)
                             .clipped()
@@ -218,6 +260,38 @@ struct ContentView: View {
                         } else {
                             ForEach(store.sortedPieces) { piece in
                                 draggableView(piece)
+                            }
+                            snapGuidesOverlay(size: geo.size)
+                        }
+
+                        // Live Drag Coordinate Pill (X / Y)
+                        if let coord = store.dragCoordLabel {
+                            HStack {
+                                Spacer()
+                                Text(coord)
+                                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundColor(ZeroTheme.bgOuter)
+                                    .padding(.horizontal, 10).padding(.vertical, 4)
+                                    .background(ZeroTheme.cyan)
+                                    .clipShape(Capsule())
+                                    .padding(.top, 8)
+                                Spacer()
+                            }
+                            .allowsHitTesting(false)
+                            .zIndex(2400)
+                        }
+
+                        // Standalone Floating Draggable MOBA 4-Way Micro-Nudge Pad (AssistiveTouch Style!)
+                        if let sel = store.selectedPiece {
+                            FloatingMobaNudgePad(
+                                piece: sel,
+                                canvasSize: geo.size,
+                                position: $nudgePadPos,
+                                isCollapsed: $nudgePadCollapsed,
+                                stepIndex: $nudgeStepIndex
+                            ) { dx, dy, recordUndo in
+                                store.nudgePiece(id: sel.id, dx: dx, dy: dy, recordUndo: recordUndo)
                             }
                         }
                     }
@@ -245,27 +319,71 @@ struct ContentView: View {
         }
     }
 
-    private var blankPlusCenter: some View {
-        Button(action: {
-            StudioHaptics.medium()
-            showAddSheet = true
-        }) {
-            Image(systemName: "plus")
-                .font(.system(size: 26, weight: .bold))
-                .foregroundColor(ZeroTheme.cyan)
-                .frame(width: 62, height: 62)
-                .background(ZeroTheme.bgInner)
-                .clipShape(Circle())
-                .overlay(Circle().stroke(ZeroTheme.cyan.opacity(0.55), lineWidth: 1.2))
-                .shadow(color: ZeroTheme.cyan.opacity(0.18), radius: 14, y: 4)
+    @ViewBuilder
+    private func snapGuidesOverlay(size: CGSize) -> some View {
+        if !store.activeGuides.isEmpty {
+            ZStack(alignment: .topLeading) {
+                ForEach(store.activeGuides) { guide in
+                    let color = guide.isCenter ? ZeroTheme.amber : ZeroTheme.cyan
+                    if guide.isVertical {
+                        Rectangle()
+                            .fill(color.opacity(0.88))
+                            .frame(width: 1, height: size.height)
+                            .position(x: guide.position, y: size.height / 2.0)
+                    } else {
+                        Rectangle()
+                            .fill(color.opacity(0.88))
+                            .frame(width: size.width, height: 1)
+                            .position(x: size.width / 2.0, y: guide.position)
+                    }
+                }
+            }
+            .frame(width: size.width, height: size.height)
+            .allowsHitTesting(false)
+            .zIndex(2200)
         }
-        .buttonStyle(ZeroScaleButtonStyle(scale: 0.93))
+    }
+
+    private var blankPlusCenter: some View {
+        HStack(spacing: 16) {
+            Button(action: {
+                StudioHaptics.medium()
+                showAddSheet = true
+            }) {
+                Image(systemName: "plus")
+                    .font(.system(size: 26, weight: .bold))
+                    .foregroundColor(ZeroTheme.cyan)
+                    .frame(width: 62, height: 62)
+                    .background(ZeroTheme.bgInner)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(ZeroTheme.cyan.opacity(0.55), lineWidth: 1.2))
+                    .shadow(color: ZeroTheme.cyan.opacity(0.18), radius: 14, y: 4)
+            }
+            .buttonStyle(ZeroScaleButtonStyle(scale: 0.93))
+
+            Button(action: {
+                _ = store.addText()
+                popoverMode = .adjust
+            }) {
+                Text("T")
+                    .font(.system(size: 23, weight: .bold, design: .monospaced))
+                    .foregroundColor(ZeroTheme.green)
+                    .frame(width: 62, height: 62)
+                    .background(ZeroTheme.bgInner)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(ZeroTheme.green.opacity(0.5), lineWidth: 1.2))
+                    .shadow(color: ZeroTheme.green.opacity(0.14), radius: 14, y: 4)
+            }
+            .buttonStyle(ZeroScaleButtonStyle(scale: 0.93))
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func draggableView(_ piece: CanvasPiece) -> some View {
         DraggableCanvasPieceView(
             piece: piece,
+            linkBadge: store.linkBadge(for: piece),
+            showLinkTag: store.showLinkTagsInEdit,
             isSelected: store.selectedId == piece.id,
             isLocked: isCanvasLocked || piece.isLocked,
             onSelect: {
@@ -274,46 +392,113 @@ struct ContentView: View {
                     store.selectedId = piece.id
                 }
             },
-            onCommitDrag: { delta in
-                store.commitPosition(id: piece.id, dx: Double(delta.width), dy: Double(delta.height))
+            onLiveSnap: { px, py in
+                store.computeSnappedPosition(pieceId: piece.id, proposedX: px, proposedY: py)
+            },
+            onLiveGuides: { guides, sx, sy in
+                store.updateLiveGuides(guides, x: sx, y: sy)
+            },
+            onCommitExact: { fx, fy in
+                store.commitExactPosition(id: piece.id, x: fx, y: fy)
             }
         )
     }
 
     private var minimalTopBar: some View {
-        HStack(spacing: 7) {
+        let incoming = store.incomingNavEdges(to: store.currentPage.id)
+        let totalLinks = store.allNavigationEdges.count
+
+        return HStack(spacing: 5) {
             Button(action: {
                 StudioHaptics.light()
                 showPagesSheet = true
             }) {
-                HStack(spacing: 5) {
+                HStack(spacing: 4.5) {
                     Circle()
                         .fill(store.currentPage.kind == .sheet ? ZeroTheme.green : ZeroTheme.cyan)
-                        .frame(width: 7, height: 7)
+                        .frame(width: 6.5, height: 6.5)
                     Text(store.currentPage.name)
-                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
                         .foregroundColor(ZeroTheme.textWhite)
                         .lineLimit(1)
-                    if store.pages.count > 1 {
+                    if totalLinks > 0 {
+                        Text("\(totalLinks)")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .foregroundColor(ZeroTheme.green)
+                            .padding(.horizontal, 4.5).padding(.vertical, 1)
+                            .background(ZeroTheme.badgeGreenBg)
+                            .clipShape(Capsule())
+                    } else if store.pages.count > 1 {
                         Text("\(store.pages.count)")
-                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
                             .foregroundColor(ZeroTheme.textMuted)
-                            .padding(.horizontal, 5).padding(.vertical, 1.5)
-                            .background(ZeroTheme.bgInner)
+                            .padding(.horizontal, 4.5).padding(.vertical, 1)
+                            .background(ZeroTheme.bgInput)
                             .clipShape(Capsule())
                     }
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 8.5, weight: .bold))
+                        .font(.system(size: 8, weight: .bold))
                         .foregroundColor(ZeroTheme.textMuted)
                 }
-                .padding(.horizontal, 10).frame(height: 30)
+                .padding(.horizontal, 8.5).frame(height: 29)
                 .background(ZeroTheme.bgInner)
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(ZeroTheme.hairline, lineWidth: 1))
             }
             .buttonStyle(.plain)
 
-            Spacer()
+            if let firstParent = incoming.first {
+                Button(action: {
+                    store.switchEditPage(firstParent.fromPage.id)
+                }) {
+                    HStack(spacing: 2.5) {
+                        Image(systemName: "arrow.uturn.left")
+                            .font(.system(size: 8.5, weight: .bold))
+                        Text(firstParent.fromPage.name)
+                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                            .lineLimit(1)
+                    }
+                    .foregroundColor(ZeroTheme.cyan)
+                    .padding(.horizontal, 7).frame(height: 27)
+                    .background(ZeroTheme.badgeCyanBg)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
+            Spacer(minLength: 2)
+
+            if store.canUndo {
+                Button(action: { store.undo() }) {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundColor(ZeroTheme.textPrimary)
+                        .frame(width: 28, height: 28)
+                        .background(ZeroTheme.bgInner)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(ZeroTheme.hairline, lineWidth: 1))
+                }
+                .buttonStyle(ZeroScaleButtonStyle())
+            }
+
+            if totalLinks > 0 {
+                Button(action: {
+                    StudioHaptics.selection()
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        store.showLinkTagsInEdit.toggle()
+                    }
+                    store.showToast(store.showLinkTagsInEdit ? "Đang hiện thẻ nối" : "Đã ẩn thẻ nối")
+                }) {
+                    Image(systemName: "link")
+                        .font(.system(size: 10.2, weight: .bold))
+                        .foregroundColor(store.showLinkTagsInEdit ? ZeroTheme.green : ZeroTheme.textMuted)
+                        .frame(width: 28, height: 28)
+                        .background(store.showLinkTagsInEdit ? ZeroTheme.badgeGreenBg : ZeroTheme.bgInner)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(store.showLinkTagsInEdit ? ZeroTheme.green.opacity(0.45) : ZeroTheme.hairline, lineWidth: 1))
+                }
+                .buttonStyle(ZeroScaleButtonStyle())
+            }
 
             Button(action: {
                 StudioHaptics.medium()
@@ -321,9 +506,9 @@ struct ContentView: View {
                 store.showToast(isCanvasLocked ? "🔒 Đã khóa kéo thả" : "🔓 Đã mở kéo thả")
             }) {
                 Image(systemName: isCanvasLocked ? "lock.fill" : "lock.open")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 10.2, weight: .bold))
                     .foregroundColor(isCanvasLocked ? ZeroTheme.bgOuter : ZeroTheme.textMuted)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 28, height: 28)
                     .background(isCanvasLocked ? ZeroTheme.amber : ZeroTheme.bgInner)
                     .clipShape(Circle())
                     .overlay(Circle().stroke(isCanvasLocked ? ZeroTheme.amber : ZeroTheme.hairline, lineWidth: 1))
@@ -335,9 +520,9 @@ struct ContentView: View {
                 showClearAlert = true
             }) {
                 Image(systemName: "trash")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 10.2, weight: .semibold))
                     .foregroundColor(ZeroTheme.textMuted)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 28, height: 28)
                     .background(ZeroTheme.bgInner)
                     .clipShape(Circle())
                     .overlay(Circle().stroke(ZeroTheme.hairline, lineWidth: 1))
@@ -345,15 +530,32 @@ struct ContentView: View {
             .buttonStyle(ZeroScaleButtonStyle())
 
             Button(action: { store.enterPreview() }) {
-                HStack(spacing: 4) {
-                    Image(systemName: "eye.fill").font(.system(size: 10.5, weight: .bold))
-                    Text("Xem").font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                HStack(spacing: 3.5) {
+                    Image(systemName: "eye.fill").font(.system(size: 9.8, weight: .bold))
+                    Text("Xem").font(.system(size: 10.8, weight: .bold, design: .monospaced))
                 }
                 .foregroundColor(ZeroTheme.textWhite)
-                .padding(.horizontal, 11).frame(height: 30)
+                .padding(.horizontal, 9).frame(height: 29)
                 .background(ZeroTheme.bgInner)
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(ZeroTheme.hairline, lineWidth: 1))
+            }
+            .buttonStyle(ZeroScaleButtonStyle())
+
+            // Dedicated 1-Tap Text ("T") Button
+            Button(action: {
+                _ = store.addText()
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.84)) {
+                    popoverMode = .adjust
+                }
+            }) {
+                Text("T")
+                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                    .foregroundColor(ZeroTheme.green)
+                    .frame(width: 29, height: 29)
+                    .background(ZeroTheme.badgeGreenBg)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(ZeroTheme.green.opacity(0.5), lineWidth: 1))
             }
             .buttonStyle(ZeroScaleButtonStyle())
 
@@ -362,15 +564,15 @@ struct ContentView: View {
                 showAddSheet = true
             }) {
                 Image(systemName: "plus")
-                    .font(.system(size: 13.5, weight: .bold))
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundColor(ZeroTheme.bgOuter)
-                    .frame(width: 32, height: 30)
+                    .frame(width: 30, height: 29)
                     .background(ZeroTheme.cyan)
                     .clipShape(Capsule())
             }
             .buttonStyle(ZeroScaleButtonStyle())
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 10)
         .padding(.top, 8)
         .padding(.bottom, 6)
     }
@@ -400,7 +602,6 @@ struct ContentView: View {
                 .frame(width: geo.size.width, height: geo.size.height)
                 .clipped()
 
-                // Interactive Bottom Sheet
                 if let sheetPage = store.activePreviewSheet {
                     Color.black.opacity(0.55)
                         .ignoresSafeArea()
@@ -438,7 +639,6 @@ struct ContentView: View {
                     .zIndex(2001)
                 }
 
-                // Centered iOS Alert Popup
                 if let alert = store.previewAlert {
                     ZStack {
                         Color.black.opacity(0.58)
@@ -492,7 +692,6 @@ struct ContentView: View {
                     .zIndex(2500)
                 }
 
-                // Floating Draggable Assistive Exit Button
                 let curPos = assistivePos ?? CGPoint(x: geo.size.width - 30, y: max(96, min(geo.size.height - 96, geo.size.height * 0.78)))
                 ZStack {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -530,15 +729,15 @@ struct ContentView: View {
     }
 
     // =========================================================================
-    // MARK: - SELECTED MICRO-BAR & INLINE EDIT POPOVERS
+    // MARK: - SELECTED MICRO-BAR
     // =========================================================================
 
     private func selectedMicroBar(_ sel: CanvasPiece) -> some View {
-        let hasAction = sel.tapAction != .none
+        let link = store.linkBadge(for: sel)
 
         return HStack(spacing: 5) {
-            Text(sel.displayTitle)
-                .font(.system(size: 10.2, weight: .semibold, design: .monospaced))
+            Text(store.pieceDisplayName(sel))
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .foregroundColor(ZeroTheme.textWhite)
                 .lineLimit(1)
                 .padding(.leading, 5)
@@ -552,11 +751,11 @@ struct ContentView: View {
                 }
             }) {
                 HStack(spacing: 3) {
-                    Image(systemName: "slider.horizontal.3").font(.system(size: 9.5, weight: .bold))
+                    Image(systemName: sel.pieceType == .text ? "textformat" : "slider.horizontal.3").font(.system(size: 9.5, weight: .bold))
                     Text("Sửa").font(.system(size: 10, weight: .bold, design: .monospaced))
                 }
                 .foregroundColor(popoverMode == .adjust ? ZeroTheme.bgOuter : ZeroTheme.cyan)
-                .padding(.horizontal, 8.5).frame(height: 28)
+                .padding(.horizontal, 8).frame(height: 28)
                 .background(popoverMode == .adjust ? ZeroTheme.cyan : ZeroTheme.bgInput)
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(ZeroTheme.cyan.opacity(0.45), lineWidth: 0.8))
@@ -570,12 +769,22 @@ struct ContentView: View {
                 }
             }) {
                 HStack(spacing: 3) {
-                    Image(systemName: "bolt.fill").font(.system(size: 9.5, weight: .bold))
-                    Text("Bấm").font(.system(size: 10, weight: .bold, design: .monospaced))
+                    if let l = link {
+                        Text(l.text)
+                            .font(.system(size: 9.8, weight: .bold, design: .monospaced))
+                            .lineLimit(1)
+                    } else {
+                        Image(systemName: "bolt.fill").font(.system(size: 9.2, weight: .bold))
+                        Text("Bấm").font(.system(size: 10, weight: .bold, design: .monospaced))
+                    }
                 }
-                .foregroundColor((popoverMode == .action || hasAction) ? ZeroTheme.bgOuter : ZeroTheme.textMuted)
+                .foregroundColor((popoverMode == .action || link != nil) ? ((link?.isBroken == true) ? .white : ZeroTheme.bgOuter) : ZeroTheme.textMuted)
                 .padding(.horizontal, 8.5).frame(height: 28)
-                .background((popoverMode == .action || hasAction) ? ZeroTheme.green : ZeroTheme.bgInput)
+                .background(
+                    (link != nil)
+                        ? link!.color
+                        : (popoverMode == .action ? ZeroTheme.green : ZeroTheme.bgInput)
+                )
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke(ZeroTheme.green.opacity(0.45), lineWidth: 0.8))
             }
@@ -585,7 +794,7 @@ struct ContentView: View {
                 Image(systemName: sel.isLocked ? "lock.fill" : "lock.open")
                     .font(.system(size: 10.5, weight: .bold))
                     .foregroundColor(sel.isLocked ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
-                    .frame(width: 27, height: 27)
+                    .frame(width: 26, height: 26)
                     .background(sel.isLocked ? ZeroTheme.amber : ZeroTheme.bgInput)
                     .clipShape(Circle())
             }
@@ -610,22 +819,102 @@ struct ContentView: View {
     private func microBtn(_ icon: String, tint: Color = ZeroTheme.textPrimary, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 10.8, weight: .semibold))
+                .font(.system(size: 10.5, weight: .semibold))
                 .foregroundColor(tint)
-                .frame(width: 27, height: 27)
+                .frame(width: 26, height: 26)
                 .background(ZeroTheme.bgInput)
                 .clipShape(Circle())
         }
         .buttonStyle(ZeroScaleButtonStyle())
     }
 
-    // MARK: - Adjust Popover (Text, Size, Radius, Tone, Motion, Empty Shell, Lock/Disable)
+    // =========================================================================
+    // MARK: - ADJUST POPOVER (FULL TEXT EDITOR + 100% PRECISION QUICK ALIGNMENT!)
+    // =========================================================================
 
     private func adjustPopover(_ sel: CanvasPiece) -> some View {
         let maxW = Double(max(320, store.canvasSize.width) - 4)
 
         return VStack(spacing: 9) {
-            if sel.pieceType == .badge {
+            if sel.pieceType == .text {
+                TextField("Gõ nội dung chữ...", text: Binding(
+                    get: { sel.titleText },
+                    set: { v in store.updatePiece(sel.id) { $0.titleText = v } }
+                ), axis: .vertical)
+                .lineLimit(1...3)
+                .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                .foregroundColor(ZeroTheme.textWhite)
+                .tint(ZeroTheme.cyan)
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .background(ZeroTheme.bgInputActive)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(ZeroTheme.cyan.opacity(0.45), lineWidth: 0.9))
+
+                sizeSliderRow("Cỡ", value: sel.fontSize, range: 9...36, step: 1, tint: ZeroTheme.cyan) { fs in
+                    store.updatePiece(sel.id) {
+                        $0.fontSize = fs
+                        let minH = max(20.0, fs * 1.45)
+                        if $0.height < minH { $0.height = minH }
+                    }
+                }
+                sizeSliderRow("Rộng", value: sel.width, range: 36...maxW, step: 2, tint: ZeroTheme.green) {
+                    store.setSize(id: sel.id, width: $0, height: sel.height)
+                }
+                sizeSliderRow("Cao", value: sel.height, range: 18...240, step: 2, tint: ZeroTheme.amber) {
+                    store.setSize(id: sel.id, width: sel.width, height: $0)
+                }
+
+                HStack(spacing: 5) {
+                    Button(action: {
+                        StudioHaptics.selection()
+                        store.updatePiece(sel.id) { $0.isBoldText.toggle() }
+                    }) {
+                        Text(sel.isBoldText ? "Đậm" : "Thường")
+                            .font(.system(size: 9.8, weight: sel.isBoldText ? .bold : .medium, design: .monospaced))
+                            .foregroundColor(sel.isBoldText ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                            .padding(.horizontal, 9).frame(height: 26)
+                            .background(sel.isBoldText ? ZeroTheme.cyan : ZeroTheme.bgInput)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Button(action: {
+                        StudioHaptics.selection()
+                        store.updatePiece(sel.id) { $0.useMonoFont.toggle() }
+                    }) {
+                        Text(sel.useMonoFont ? "Mono" : "Chuẩn")
+                            .font(.system(size: 9.8, weight: .bold, design: sel.useMonoFont ? .monospaced : .default))
+                            .foregroundColor(sel.useMonoFont ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                            .padding(.horizontal, 9).frame(height: 26)
+                            .background(sel.useMonoFont ? ZeroTheme.green : ZeroTheme.bgInput)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Spacer(minLength: 2)
+
+                    ForEach(StudioTextAlign.allCases) { al in
+                        let on = sel.textAlign == al
+                        Button(action: {
+                            StudioHaptics.selection()
+                            store.updatePiece(sel.id) { $0.textAlign = al }
+                        }) {
+                            Image(systemName: al.icon)
+                                .font(.system(size: 10.5, weight: .bold))
+                                .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                                .frame(width: 28, height: 26)
+                                .background(on ? ZeroTheme.cyan : ZeroTheme.bgInput)
+                                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                tonePickerRow(selected: sel.tone) { t in store.updatePiece(sel.id) { $0.tone = t } }
+                precisionAlignRow(for: sel, includeFullWidth: true)
+                motionPickerRow(for: sel, options: [.none, .pulse])
+
+            } else if sel.pieceType == .badge {
                 if let fx = sel.fxBadge {
                     TextField("Gõ chữ nhãn động...", text: Binding(
                         get: { fx.text },
@@ -688,22 +977,23 @@ struct ContentView: View {
                     motionPickerRow(for: sel, options: [.none, .pulse, .spin])
                 }
 
-                sizeSliderRow("Rộng", value: sel.width, range: Double(sel.minSize.width)...280, tint: ZeroTheme.cyan) {
+                sizeSliderRow("Rộng", value: sel.width, range: Double(sel.minSize.width)...280, step: 2, tint: ZeroTheme.cyan) {
                     store.setSize(id: sel.id, width: $0, height: sel.height)
                 }
-                sizeSliderRow("Cao", value: sel.height, range: Double(sel.minSize.height)...52, tint: ZeroTheme.green) {
+                sizeSliderRow("Cao", value: sel.height, range: Double(sel.minSize.height)...52, step: 1, tint: ZeroTheme.green) {
                     store.setSize(id: sel.id, width: sel.width, height: $0)
                 }
+                precisionAlignRow(for: sel, includeFullWidth: false)
 
             } else if sel.pieceType == .icon {
-                sizeSliderRow("Cỡ", value: sel.width, range: 14...96, tint: ZeroTheme.cyan) {
+                sizeSliderRow("Cỡ", value: sel.width, range: 14...96, step: 2, tint: ZeroTheme.cyan) {
                     store.setSize(id: sel.id, width: $0, height: $0)
                 }
                 tonePickerRow(selected: sel.tone) { t in store.updatePiece(sel.id) { $0.tone = t } }
+                precisionAlignRow(for: sel, includeFullWidth: false)
                 motionPickerRow(for: sel, options: [.none, .spin, .pulse])
 
             } else {
-                // Frame Editing
                 if sel.frameKind != .dividerLine {
                     HStack(spacing: 7) {
                         TextField(sel.frameKind == .chipFilterRow ? "Chip 1|Chip 2|Chip 3" : "Chữ chính trên khung...", text: Binding(
@@ -728,17 +1018,18 @@ struct ContentView: View {
                     }
                 }
 
-                sizeSliderRow("Rộng", value: sel.width, range: Double(sel.minSize.width)...maxW, tint: ZeroTheme.cyan) {
+                sizeSliderRow("Rộng", value: sel.width, range: Double(sel.minSize.width)...maxW, step: 2, tint: ZeroTheme.cyan) {
                     store.setSize(id: sel.id, width: $0, height: sel.height)
                 }
-                sizeSliderRow("Cao", value: sel.height, range: Double(sel.minSize.height)...620, tint: ZeroTheme.green) {
+                sizeSliderRow("Cao", value: sel.height, range: Double(sel.minSize.height)...620, step: 2, tint: ZeroTheme.green) {
                     store.setSize(id: sel.id, width: sel.width, height: $0)
                 }
-                sizeSliderRow("Bo", value: sel.cornerRadius, range: 0...28, tint: ZeroTheme.amber) { v in
+                sizeSliderRow("Bo", value: sel.cornerRadius, range: 0...28, step: 1, tint: ZeroTheme.amber) { v in
                     store.updatePiece(sel.id) { $0.cornerRadius = v }
                 }
 
                 tonePickerRow(selected: sel.tone) { t in store.updatePiece(sel.id) { $0.tone = t } }
+                precisionAlignRow(for: sel, includeFullWidth: true)
 
                 HStack(spacing: 6) {
                     Button(action: {
@@ -794,25 +1085,201 @@ struct ContentView: View {
         .padding(.horizontal, 10)
     }
 
-    // MARK: - Action Popover ("⚡ Bấm")
+    private func precisionAlignRow(for sel: CanvasPiece, includeFullWidth: Bool) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 5) {
+                Text("Căn")
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundColor(ZeroTheme.textMuted)
+
+                alignBtn("Trái", icon: "align.horizontal.left.fill") { store.alignPiece(id: sel.id, axis: .left) }
+                alignBtn("Giữa", icon: "align.horizontal.center.fill") { store.alignPiece(id: sel.id, axis: .centerX) }
+                alignBtn("Phải", icon: "align.horizontal.right.fill") { store.alignPiece(id: sel.id, axis: .right) }
+                alignBtn("Đỉnh", icon: "align.vertical.top.fill") { store.alignPiece(id: sel.id, axis: .top) }
+                alignBtn("Tâm", icon: "align.vertical.center.fill") { store.alignPiece(id: sel.id, axis: .centerY) }
+                alignBtn("Đáy", icon: "align.vertical.bottom.fill") { store.alignPiece(id: sel.id, axis: .bottom) }
+
+                if includeFullWidth {
+                    Button(action: { store.matchCanvasWidth(id: sel.id) }) {
+                        HStack(spacing: 3) {
+                            Image(systemName: "arrow.left.and.right").font(.system(size: 9, weight: .bold))
+                            Text("Full").font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                        }
+                        .foregroundColor(ZeroTheme.cyan)
+                        .padding(.horizontal, 8).frame(height: 25)
+                        .background(ZeroTheme.badgeCyanBg)
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func alignBtn(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 3) {
+                Image(systemName: icon).font(.system(size: 9, weight: .bold))
+                Text(title).font(.system(size: 9.4, weight: .semibold, design: .monospaced))
+            }
+            .foregroundColor(ZeroTheme.textPrimary)
+            .padding(.horizontal, 8).frame(height: 25)
+            .background(ZeroTheme.bgInput)
+            .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // =========================================================================
+    // MARK: - 1-TAP VISUAL ACTION POPOVER ("BẤM → MỞ TRANG NÀO?")
+    // =========================================================================
 
     private func actionPopover(_ sel: CanvasPiece) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text("KHI BẤM Ở CHẾ ĐỘ XEM")
-                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                    .foregroundColor(ZeroTheme.green)
-                Spacer()
+        let otherPages = store.pages.filter { $0.id != store.currentPageId }
+        let linkedDest = (sel.tapAction == .navigatePage || sel.tapAction == .openSheet) ? store.page(by: sel.targetPageId) : nil
+        let badge = store.linkBadge(for: sel)
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                if let b = badge {
+                    Text("\(store.currentPage.name) \(b.text)")
+                        .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                        .foregroundColor(b.isBroken ? ZeroTheme.red : b.color)
+                        .lineLimit(1)
+                } else {
+                    Text("CHỌN TRANG MUỐN MỞ KHI BẤM")
+                        .font(.system(size: 9.8, weight: .bold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textMuted)
+                }
+
+                Spacer(minLength: 4)
+
+                if let dest = linkedDest {
+                    Button(action: {
+                        popoverMode = .none
+                        store.switchEditPage(dest.id)
+                    }) {
+                        HStack(spacing: 3) {
+                            Text("Qua sửa")
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 9, weight: .bold))
+                        }
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.bgOuter)
+                        .padding(.horizontal, 8.5).frame(height: 24)
+                        .background(ZeroTheme.cyan)
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if sel.tapAction != .none {
+                    Button(action: { store.unlinkPiece(sel.id) }) {
+                        Text("Hủy nối")
+                            .font(.system(size: 9.8, weight: .bold, design: .monospaced))
+                            .foregroundColor(ZeroTheme.red)
+                            .padding(.horizontal, 8).frame(height: 24)
+                            .background(ZeroTheme.badgeRedBg)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 Button("Đóng") {
                     withAnimation(.easeOut(duration: 0.16)) { popoverMode = .none }
                 }
-                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                .font(.system(size: 10.2, weight: .semibold, design: .monospaced))
                 .foregroundColor(ZeroTheme.textMuted)
             }
 
+            VStack(alignment: .leading, spacing: 6) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(otherPages) { pg in
+                            let isLinked = (sel.tapAction == .navigatePage || sel.tapAction == .openSheet) && sel.targetPageId == pg.id
+                            let tint = pg.kind == .sheet ? ZeroTheme.cyan : ZeroTheme.green
+                            Button(action: {
+                                store.linkPiece(sel.id, toPage: pg)
+                            }) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: pg.kind == .sheet ? "arrow.up.square.fill" : "arrow.right.circle.fill")
+                                        .font(.system(size: 10, weight: .bold))
+                                    Text(pg.name)
+                                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                }
+                                .foregroundColor(isLinked ? ZeroTheme.bgOuter : tint)
+                                .padding(.horizontal, 10).frame(height: 31)
+                                .background(isLinked ? tint : (pg.kind == .sheet ? ZeroTheme.badgeCyanBg : ZeroTheme.badgeGreenBg))
+                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(tint.opacity(isLinked ? 1.0 : 0.45), lineWidth: 1))
+                            }
+                            .buttonStyle(ZeroScaleButtonStyle(scale: 0.95))
+                        }
+
+                        let isBack = sel.tapAction == .goBack
+                        Button(action: {
+                            StudioHaptics.selection()
+                            store.updatePiece(sel.id) {
+                                $0.tapAction = .goBack
+                                $0.targetPageId = ""
+                            }
+                            store.showToast("✓ Đã đặt nút ← Quay lại trang trước")
+                        }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "chevron.left.circle.fill").font(.system(size: 10, weight: .bold))
+                                Text("Quay lại").font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                            }
+                            .foregroundColor(isBack ? ZeroTheme.bgOuter : ZeroTheme.amber)
+                            .padding(.horizontal, 10).frame(height: 31)
+                            .background(isBack ? ZeroTheme.amber : ZeroTheme.badgeAmberBg)
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(ZeroTheme.amber.opacity(0.5), lineWidth: 1))
+                        }
+                        .buttonStyle(ZeroScaleButtonStyle(scale: 0.95))
+                    }
+                }
+
+                HStack(spacing: 7) {
+                    Button(action: {
+                        popoverMode = .none
+                        store.createAndLinkPage(from: sel.id, kind: .screen, jumpToNewPage: true)
+                    }) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "plus.rectangle.fill").font(.system(size: 10.5, weight: .bold))
+                            Text("Tạo Trang Mới & Nối").font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                        }
+                        .foregroundColor(ZeroTheme.green)
+                        .frame(maxWidth: .infinity).frame(height: 33)
+                        .background(ZeroTheme.badgeGreenBg)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(ZeroTheme.green.opacity(0.5), lineWidth: 1))
+                    }
+                    .buttonStyle(ZeroScaleButtonStyle())
+
+                    Button(action: {
+                        popoverMode = .none
+                        store.createAndLinkPage(from: sel.id, kind: .sheet, jumpToNewPage: true)
+                    }) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "rectangle.bottomhalf.inset.filled").font(.system(size: 10.5, weight: .bold))
+                            Text("Tạo Bảng & Nối").font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                        }
+                        .foregroundColor(ZeroTheme.cyan)
+                        .frame(maxWidth: .infinity).frame(height: 33)
+                        .background(ZeroTheme.badgeCyanBg)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(ZeroTheme.cyan.opacity(0.5), lineWidth: 1))
+                    }
+                    .buttonStyle(ZeroScaleButtonStyle())
+                }
+            }
+
+            Rectangle().fill(ZeroTheme.hairline).frame(height: 1)
+
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 5) {
-                    ForEach(StudioTapActionType.allCases) { act in
+                    let extras: [StudioTapActionType] = [.toggleState, .toggleVisibility, .openAlert, .showToast]
+                    ForEach(extras) { act in
                         let on = sel.tapAction == act
                         Button(action: {
                             StudioHaptics.selection()
@@ -823,50 +1290,32 @@ struct ContentView: View {
                                 }
                             }
                         }) {
-                            HStack(spacing: 4) {
-                                Image(systemName: act.icon).font(.system(size: 9.5, weight: .bold))
-                                Text(act.title).font(.system(size: 9.8, weight: on ? .bold : .medium, design: .monospaced))
+                            HStack(spacing: 3.5) {
+                                Image(systemName: act.icon).font(.system(size: 9.2, weight: .bold))
+                                Text(act.title).font(.system(size: 9.6, weight: on ? .bold : .medium, design: .monospaced))
                             }
-                            .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
-                            .padding(.horizontal, 9).frame(height: 27)
-                            .background(on ? ZeroTheme.green : ZeroTheme.bgInput)
+                            .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textMuted)
+                            .padding(.horizontal, 9).frame(height: 26)
+                            .background(on ? ZeroTheme.purple : ZeroTheme.bgInput)
                             .clipShape(Capsule())
                         }
                         .buttonStyle(.plain)
                     }
-                }
-            }
 
-            if sel.tapAction == .navigatePage || sel.tapAction == .openSheet {
-                let wantSheet = (sel.tapAction == .openSheet)
-                let list = wantSheet ? store.sheetPages : store.screenPages
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(list) { pg in
-                            let on = sel.targetPageId == pg.id
-                            Button(pg.name) {
-                                StudioHaptics.selection()
-                                store.updatePiece(sel.id) { $0.targetPageId = pg.id }
-                            }
-                            .font(.system(size: 10.2, weight: on ? .bold : .medium, design: .monospaced))
-                            .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
-                            .padding(.horizontal, 10).frame(height: 27)
-                            .background(on ? ZeroTheme.cyan : ZeroTheme.bgInput)
-                            .clipShape(Capsule())
+                    Button(action: {
+                        StudioHaptics.selection()
+                        store.updatePiece(sel.id) { $0.isHiddenByDefault.toggle() }
+                    }) {
+                        HStack(spacing: 3.5) {
+                            Image(systemName: sel.isHiddenByDefault ? "eye.slash.fill" : "eye.fill").font(.system(size: 9))
+                            Text(sel.isHiddenByDefault ? "Ẩn sẵn" : "Hiện sẵn").font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                         }
-                        Button(action: {
-                            let newPg = store.addPage(kind: wantSheet ? .sheet : .screen, switchToIt: false)
-                            store.updatePiece(sel.id) { $0.targetPageId = newPg.id }
-                        }) {
-                            Text(wantSheet ? "+ Tạo bảng" : "+ Tạo trang")
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                .foregroundColor(ZeroTheme.cyan)
-                                .padding(.horizontal, 10).frame(height: 27)
-                                .background(ZeroTheme.badgeCyanBg)
-                                .clipShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
+                        .foregroundColor(sel.isHiddenByDefault ? ZeroTheme.bgOuter : ZeroTheme.textMuted)
+                        .padding(.horizontal, 8.5).frame(height: 26)
+                        .background(sel.isHiddenByDefault ? ZeroTheme.amber : ZeroTheme.bgInput)
+                        .clipShape(Capsule())
                     }
+                    .buttonStyle(.plain)
                 }
             }
 
@@ -876,7 +1325,7 @@ struct ContentView: View {
                     HStack(spacing: 6) {
                         ForEach(others) { other in
                             let on = sel.targetPieceId == other.id
-                            Button(other.displayTitle) {
+                            Button(store.pieceDisplayName(other)) {
                                 StudioHaptics.selection()
                                 store.updatePiece(sel.id) { $0.targetPieceId = other.id }
                             }
@@ -940,8 +1389,8 @@ struct ContentView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
 
-            if sel.tapAction != .none {
-                TextField(sel.tapAction == .openAlert ? "Nội dung hộp thoại..." : "Thông báo khi bấm (tùy chọn)...", text: Binding(
+            if sel.tapAction == .openAlert || sel.tapAction == .showToast {
+                TextField(sel.tapAction == .openAlert ? "Nội dung hộp thoại..." : "Nội dung thông báo...", text: Binding(
                     get: { sel.actionToast },
                     set: { v in store.updatePiece(sel.id) { $0.actionToast = v } }
                 ))
@@ -950,24 +1399,6 @@ struct ContentView: View {
                 .padding(.horizontal, 9).frame(height: 32)
                 .background(ZeroTheme.bgInputActive)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            }
-
-            HStack(spacing: 6) {
-                Button(action: {
-                    StudioHaptics.selection()
-                    store.updatePiece(sel.id) { $0.isHiddenByDefault.toggle() }
-                }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: sel.isHiddenByDefault ? "eye.slash.fill" : "eye.fill").font(.system(size: 9.5))
-                        Text(sel.isHiddenByDefault ? "Ẩn lúc đầu" : "Hiện sẵn").font(.system(size: 9.8, weight: .semibold, design: .monospaced))
-                    }
-                    .foregroundColor(sel.isHiddenByDefault ? ZeroTheme.bgOuter : ZeroTheme.textMuted)
-                    .padding(.horizontal, 9).frame(height: 26)
-                    .background(sel.isHiddenByDefault ? ZeroTheme.cyan : ZeroTheme.bgInput)
-                    .clipShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                Spacer()
             }
         }
         .padding(11)
@@ -979,13 +1410,13 @@ struct ContentView: View {
 
     // MARK: - Small UI Helpers
 
-    private func sizeSliderRow(_ label: String, value: Double, range: ClosedRange<Double>, tint: Color, onChange: @escaping (Double) -> Void) -> some View {
+    private func sizeSliderRow(_ label: String, value: Double, range: ClosedRange<Double>, step: Double = 2, tint: Color, onChange: @escaping (Double) -> Void) -> some View {
         HStack(spacing: 8) {
             Text(label)
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .foregroundColor(ZeroTheme.textMuted)
                 .frame(width: 32, alignment: .leading)
-            Slider(value: Binding(get: { value }, set: onChange), in: range, step: 2).tint(tint)
+            Slider(value: Binding(get: { value }, set: onChange), in: range, step: step).tint(tint)
             Text("\(Int(value))")
                 .font(.system(size: 10, design: .monospaced))
                 .foregroundColor(tint)

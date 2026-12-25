@@ -892,6 +892,38 @@ struct PureBadgePieceView: View {
     }
 }
 
+
+// MARK: - Standalone Text Renderer (Full Custom Font, Size, Weight, Align & Color!)
+
+struct PureTextPieceView: View {
+    let text: String
+    let width: CGFloat
+    let height: CGFloat
+    let fontSize: Double
+    let isBold: Bool
+    let align: StudioTextAlign
+    let useMono: Bool
+    let tone: StudioSemanticTone
+    var motionEffect: StudioMotionEffect = .none
+    var isPreviewMode: Bool = false
+    var isDisabled: Bool = false
+
+    var body: some View {
+        let display = text.isEmpty ? "Nhập chữ..." : text
+        Text(display)
+            .font(.system(
+                size: CGFloat(max(8, min(42, fontSize))),
+                weight: isBold ? .bold : .regular,
+                design: useMono ? .monospaced : .default
+            ))
+            .foregroundColor(tone.color)
+            .multilineTextAlignment(align.multilineAlignment)
+            .frame(width: width, height: height, alignment: align.swiftUIAlignment)
+            .modifier(StudioPulseModifier(active: isPreviewMode && motionEffect == .pulse))
+            .opacity(isDisabled ? 0.38 : 1.0)
+    }
+}
+
 // MARK: - Unified Canvas Piece Dispatcher
 
 struct CanvasPieceBodyView: View {
@@ -943,6 +975,20 @@ struct CanvasPieceBodyView: View {
                 isPreviewMode: isPreviewMode,
                 isDisabled: piece.isDisabled,
                 previewStartDate: previewStartDate
+            )
+        case .text:
+            PureTextPieceView(
+                text: piece.titleText,
+                width: CGFloat(piece.width),
+                height: CGFloat(piece.height),
+                fontSize: piece.fontSize,
+                isBold: piece.isBoldText,
+                align: piece.textAlign,
+                useMono: piece.useMonoFont,
+                tone: piece.tone,
+                motionEffect: piece.motionEffect,
+                isPreviewMode: isPreviewMode,
+                isDisabled: piece.isDisabled
             )
         }
     }

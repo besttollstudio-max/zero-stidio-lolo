@@ -1,6 +1,23 @@
 import SwiftUI
 import UIKit
 
+struct PieceLinkBadge: Equatable {
+    let text: String
+    let icon: String
+    let color: Color
+    let isBroken: Bool
+}
+
+struct PageLinkEdge: Identifiable {
+    let id: String
+    let fromPage: StudioPage
+    let piece: CanvasPiece
+    let targetPage: StudioPage?
+    let isBack: Bool
+    let isBroken: Bool
+    let actionLabel: String
+}
+
 @MainActor
 final class CanvasStore: ObservableObject {
     @Published var pages: [StudioPage] = [StudioPage(id: "pg_main", name: "Trang 1", kind: .screen, pieces: [])]
@@ -9,6 +26,16 @@ final class CanvasStore: ObservableObject {
     @Published var canvasSize: CGSize = CGSize(width: 390, height: 780)
     @Published var toastText: String? = nil
     @Published var customBadges: [ZeroBadgeSpec] = []
+    @Published var showLinkTagsInEdit: Bool = true
+
+    // Live 100% Precision Alignment Guides (While Dragging or Nudging)
+    @Published var activeGuides: [SnapGuideLine] = []
+    @Published var dragCoordLabel: String? = nil
+
+    // 20-Step Undo History
+    @Published private(set) var undoCount: Int = 0
+    private var undoStack: [StudioWorkspaceSnapshot] = []
+    private var guideClearTask: Task<Void, Never>? = nil
 
     // Full-Screen Live Preview Runtime
     @Published var isPreviewMode: Bool = false
@@ -26,6 +53,8 @@ final class CanvasStore: ObservableObject {
     private let storageKey = "zero_studio_v3_clean_workspace"
     private let customBadgesKey = "zero_studio_v3_custom_badges"
     private var toastTask: Task<Void, Never>? = nil
+
+    var canUndo: Bool { !undoStack.isEmpty }
 
     var currentPageIndex: Int {
         pages.firstIndex(where: { $0.id == currentPageId }) ?? 0
@@ -82,11 +111,412 @@ final class CanvasStore: ObservableObject {
         previewPageId = screenPages.first?.id ?? pages[0].id
     }
 
+    // MARK: - 20-Step Undo
+
+    func recordUndoCheckpoint() {
+        let snap = StudioWorkspaceSnapshot(currentPageId: currentPageId, pages: pages)
+        if let last = undoStack.last, last.pages == snap.pages && last.currentPageId == snap.currentPageId {
+            return
+        }
+        undoStack.append(snap)
+        if undoStack.count > 20 {
+            undoStack.removeFirst(undoStack.count - 20)
+        }
+        undoCount = undoStack.count
+    }
+
+    func undo() {
+        guard let prev = undoStack.popLast() else { return }
+        StudioHaptics.medium()
+        undoCount = undoStack.count
+        pages = prev.pages
+        currentPageId = prev.currentPageId
+        if let sid = selectedId, !pieces.contains(where: { $0.id == sid }) {
+            selectedId = nil
+        }
+        activeGuides = []
+        save()
+        showToast("↩ Đã hoàn tác")
+    }
+
+    // MARK: - 100% Precision Smart Snap & Alignment Engine
+
+    private var activeCanvasBounds: (w: Double, h: Double) {
+        let cw = max(320, Double(canvasSize.width))
+        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(580, Double(canvasSize.height))
+        return (cw, ch)
+    }
+
+    func computeSnappedPosition(
+        pieceId: String,
+        proposedX: Double,
+        proposedY: Double,
+        threshold: Double = 4.5
+    ) -> (x: Double, y: Double, guides: [SnapGuideLine]) {
+        guard let piece = pieces.first(where: { $0.id == pieceId }) else {
+            return (proposedX, proposedY, [])
+        }
+        let bounds = activeCanvasBounds
+        let hw = piece.width / 2.0
+        let hh = piece.height / 2.0
+
+        let clampedX = max(hw, min(bounds.w - hw, proposedX))
+        let clampedY = max(hh, min(bounds.h - hh, proposedY))
+
+        let margin = 12.0
+        var bestX = clampedX
+        var bestDX = threshold + 1.0
+        var vGuidePos: Double? = nil
+        var vGuideCenter = false
+
+        var xCandidates: [(targetX: Double, guideLine: Double, isCenter: Bool)] = [
+            (bounds.w / 2.0, bounds.w / 2.0, true),
+            (margin + hw, margin, false),
+            (bounds.w - margin - hw, bounds.w - margin, false)
+        ]
+
+        var bestY = clampedY
+        var bestDY = threshold + 1.0
+        var hGuidePos: Double? = nil
+        var hGuideCenter = false
+
+        var yCandidates: [(targetY: Double, guideLine: Double, isCenter: Bool)] = [
+            (bounds.h / 2.0, bounds.h / 2.0, true),
+            (margin + hh, margin, false),
+            (bounds.h - margin - hh, bounds.h - margin, false)
+        ]
+
+        for other in pieces where other.id != pieceId {
+            let oLeft = other.x - other.width / 2.0
+            let oRight = other.x + other.width / 2.0
+            let oTop = other.y - other.height / 2.0
+            let oBottom = other.y + other.height / 2.0
+
+            // X alignments: center-to-center, left-to-left, right-to-right, adjacent flush
+            xCandidates.append((other.x, other.x, true))
+            xCandidates.append((oLeft + hw, oLeft, false))
+            xCandidates.append((oRight - hw, oRight, false))
+            xCandidates.append((oRight + hw, oRight, false))
+            xCandidates.append((oLeft - hw, oLeft, false))
+
+            // Y alignments: center-to-center, top-to-top, bottom-to-bottom, adjacent flush
+            yCandidates.append((other.y, other.y, true))
+            yCandidates.append((oTop + hh, oTop, false))
+            yCandidates.append((oBottom - hh, oBottom, false))
+            yCandidates.append((oBottom + hh, oBottom, false))
+            yCandidates.append((oTop - hh, oTop, false))
+        }
+
+        for cand in xCandidates {
+            let d = abs(clampedX - cand.targetX)
+            if d <= threshold && d < bestDX {
+                bestDX = d
+                bestX = cand.targetX
+                vGuidePos = cand.guideLine
+                vGuideCenter = cand.isCenter
+            }
+        }
+
+        for cand in yCandidates {
+            let d = abs(clampedY - cand.targetY)
+            if d <= threshold && d < bestDY {
+                bestDY = d
+                bestY = cand.targetY
+                hGuidePos = cand.guideLine
+                hGuideCenter = cand.isCenter
+            }
+        }
+
+        var guides: [SnapGuideLine] = []
+        if let vx = vGuidePos {
+            guides.append(SnapGuideLine(id: "v_\(Int(vx * 10))", isVertical: true, position: CGFloat(vx), isCenter: vGuideCenter))
+        }
+        if let hy = hGuidePos {
+            guides.append(SnapGuideLine(id: "h_\(Int(hy * 10))", isVertical: false, position: CGFloat(hy), isCenter: hGuideCenter))
+        }
+
+        // Round to crisp 0.5pt precision
+        let rx = (bestX * 2.0).rounded() / 2.0
+        let ry = (bestY * 2.0).rounded() / 2.0
+        return (rx, ry, guides)
+    }
+
+    func updateLiveGuides(_ guides: [SnapGuideLine], x: Double?, y: Double?) {
+        guideClearTask?.cancel()
+        activeGuides = guides
+        if let x = x, let y = y {
+            dragCoordLabel = "X:\(formatCoord(x))  Y:\(formatCoord(y))"
+        } else {
+            dragCoordLabel = nil
+        }
+    }
+
+    func clearLiveGuides() {
+        guideClearTask?.cancel()
+        activeGuides = []
+        dragCoordLabel = nil
+    }
+
+    func flashMatchingGuides(for pieceId: String) {
+        guard let piece = pieces.first(where: { $0.id == pieceId }) else { return }
+        let snap = computeSnappedPosition(pieceId: pieceId, proposedX: piece.x, proposedY: piece.y, threshold: 0.6)
+        guideClearTask?.cancel()
+        activeGuides = snap.guides
+        if !snap.guides.isEmpty {
+            guideClearTask = Task {
+                try? await Task.sleep(nanoseconds: 750_000_000)
+                if !Task.isCancelled {
+                    withAnimation(.easeOut(duration: 0.18)) {
+                        self.activeGuides = []
+                    }
+                }
+            }
+        }
+    }
+
+    func nudgePiece(id: String, dx: Double, dy: Double, recordUndo: Bool = false) {
+        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        if pieces[idx].isLocked {
+            StudioHaptics.error()
+            showToast("🔒 Ô đang khóa — mở khóa trước khi dịch")
+            return
+        }
+        if recordUndo { recordUndoCheckpoint() }
+        let bounds = activeCanvasBounds
+        let hw = pieces[idx].width / 2.0
+        let hh = pieces[idx].height / 2.0
+        let nextX = max(hw, min(bounds.w - hw, ((pieces[idx].x + dx) * 2.0).rounded() / 2.0))
+        let nextY = max(hh, min(bounds.h - hh, ((pieces[idx].y + dy) * 2.0).rounded() / 2.0))
+        pieces[idx].x = nextX
+        pieces[idx].y = nextY
+        StudioHaptics.selection()
+        flashMatchingGuides(for: id)
+        save()
+    }
+
+    func alignPiece(id: String, axis: StudioAlignAxis) {
+        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        if pieces[idx].isLocked {
+            StudioHaptics.error()
+            showToast("🔒 Ô đang khóa vị trí")
+            return
+        }
+        recordUndoCheckpoint()
+        let bounds = activeCanvasBounds
+        let margin = 12.0
+        let hw = pieces[idx].width / 2.0
+        let hh = pieces[idx].height / 2.0
+
+        withAnimation(.easeOut(duration: 0.14)) {
+            switch axis {
+            case .left:    pieces[idx].x = margin + hw
+            case .centerX: pieces[idx].x = (bounds.w / 2.0 * 2.0).rounded() / 2.0
+            case .right:   pieces[idx].x = bounds.w - margin - hw
+            case .top:     pieces[idx].y = margin + hh
+            case .centerY: pieces[idx].y = (bounds.h / 2.0 * 2.0).rounded() / 2.0
+            case .bottom:  pieces[idx].y = bounds.h - margin - hh
+            }
+        }
+        StudioHaptics.selection()
+        flashMatchingGuides(for: id)
+        save()
+    }
+
+    func matchCanvasWidth(id: String) {
+        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        recordUndoCheckpoint()
+        let bounds = activeCanvasBounds
+        let targetW = max(Double(pieces[idx].minSize.width), bounds.w - 24.0)
+        withAnimation(.easeOut(duration: 0.16)) {
+            pieces[idx].width = targetW
+            pieces[idx].x = bounds.w / 2.0
+        }
+        StudioHaptics.selection()
+        flashMatchingGuides(for: id)
+        save()
+        showToast("↔ Đã căn full chiều ngang")
+    }
+
+    private func formatCoord(_ v: Double) -> String {
+        if v.truncatingRemainder(dividingBy: 1) == 0 { return "\(Int(v))" }
+        return String(format: "%.1f", v)
+    }
+
+    // MARK: - Visual Page-Link Inspection & 1-Tap Linking
+
+    func page(by id: String) -> StudioPage? {
+        guard !id.isEmpty else { return nil }
+        return pages.first(where: { $0.id == id })
+    }
+
+    func pieceDisplayName(_ piece: CanvasPiece) -> String {
+        let raw = piece.titleText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !raw.isEmpty {
+            let clean = raw.replacingOccurrences(of: "|", with: " / ").replacingOccurrences(of: "\n", with: " ")
+            return clean.count > 18 ? String(clean.prefix(17)) + "…" : clean
+        }
+        return piece.displayTitle
+    }
+
+    func linkBadge(for piece: CanvasPiece) -> PieceLinkBadge? {
+        switch piece.tapAction {
+        case .none:
+            return nil
+        case .navigatePage:
+            if let dest = page(by: piece.targetPageId) {
+                return PieceLinkBadge(text: "→ \(dest.name)", icon: "arrow.right", color: ZeroTheme.green, isBroken: false)
+            }
+            return PieceLinkBadge(text: "⚠ Chưa chọn trang", icon: "exclamationmark.triangle.fill", color: ZeroTheme.red, isBroken: true)
+        case .openSheet:
+            if let dest = page(by: piece.targetPageId) {
+                return PieceLinkBadge(text: "↑ \(dest.name)", icon: "arrow.up.square.fill", color: ZeroTheme.cyan, isBroken: false)
+            }
+            return PieceLinkBadge(text: "⚠ Chưa chọn bảng", icon: "exclamationmark.triangle.fill", color: ZeroTheme.red, isBroken: true)
+        case .goBack:
+            return PieceLinkBadge(text: "← Quay lại", icon: "chevron.left", color: ZeroTheme.amber, isBroken: false)
+        case .toggleState:
+            return PieceLinkBadge(text: "⇄ Đổi", icon: "arrow.2.squarepath", color: ZeroTheme.purple, isBroken: false)
+        case .toggleVisibility:
+            if let t = pieces.first(where: { $0.id == piece.targetPieceId }) {
+                return PieceLinkBadge(text: "Hiện/Ẩn \(pieceDisplayName(t))", icon: "eye.fill", color: ZeroTheme.cyan, isBroken: false)
+            }
+            return PieceLinkBadge(text: "Hiện/Ẩn ô", icon: "eye.fill", color: ZeroTheme.cyan, isBroken: false)
+        case .openAlert:
+            return PieceLinkBadge(text: "Hộp thoại", icon: "exclamationmark.bubble.fill", color: ZeroTheme.amber, isBroken: false)
+        case .showToast:
+            return PieceLinkBadge(text: "Thông báo", icon: "bell.fill", color: ZeroTheme.cyan, isBroken: false)
+        }
+    }
+
+    func outgoingNavEdges(from page: StudioPage) -> [PageLinkEdge] {
+        var result: [PageLinkEdge] = []
+        for p in page.pieces {
+            switch p.tapAction {
+            case .navigatePage:
+                let dest = self.page(by: p.targetPageId)
+                result.append(PageLinkEdge(
+                    id: "\(page.id)_\(p.id)",
+                    fromPage: page,
+                    piece: p,
+                    targetPage: dest,
+                    isBack: false,
+                    isBroken: dest == nil,
+                    actionLabel: dest != nil ? "→ \(dest!.name)" : "⚠ Trang đã xóa"
+                ))
+            case .openSheet:
+                let dest = self.page(by: p.targetPageId)
+                result.append(PageLinkEdge(
+                    id: "\(page.id)_\(p.id)",
+                    fromPage: page,
+                    piece: p,
+                    targetPage: dest,
+                    isBack: false,
+                    isBroken: dest == nil,
+                    actionLabel: dest != nil ? "↑ \(dest!.name)" : "⚠ Bảng đã xóa"
+                ))
+            case .goBack:
+                result.append(PageLinkEdge(
+                    id: "\(page.id)_\(p.id)",
+                    fromPage: page,
+                    piece: p,
+                    targetPage: nil,
+                    isBack: true,
+                    isBroken: false,
+                    actionLabel: "← Quay lại"
+                ))
+            default:
+                break
+            }
+        }
+        return result
+    }
+
+    func incomingNavEdges(to pageId: String) -> [PageLinkEdge] {
+        var result: [PageLinkEdge] = []
+        for pg in pages where pg.id != pageId {
+            for p in pg.pieces {
+                if (p.tapAction == .navigatePage || p.tapAction == .openSheet) && p.targetPageId == pageId {
+                    result.append(PageLinkEdge(
+                        id: "in_\(pg.id)_\(p.id)",
+                        fromPage: pg,
+                        piece: p,
+                        targetPage: page(by: pageId),
+                        isBack: false,
+                        isBroken: false,
+                        actionLabel: pg.name
+                    ))
+                }
+            }
+        }
+        return result
+    }
+
+    var allNavigationEdges: [PageLinkEdge] {
+        pages.flatMap { outgoingNavEdges(from: $0) }
+    }
+
+    func linkPiece(_ pieceId: String, toPage dest: StudioPage) {
+        recordUndoCheckpoint()
+        StudioHaptics.success()
+        updatePiece(pieceId) {
+            $0.tapAction = (dest.kind == .sheet) ? .openSheet : .navigatePage
+            $0.targetPageId = dest.id
+        }
+        showToast("✓ Đã nối → \(dest.name)")
+    }
+
+    func createAndLinkPage(from pieceId: String, kind: StudioPageKind, jumpToNewPage: Bool = true) {
+        recordUndoCheckpoint()
+        StudioHaptics.success()
+        let countOfKind = pages.filter { $0.kind == kind }.count + 1
+        let defaultName = kind == .screen ? "Trang \(countOfKind)" : "Bảng \(countOfKind)"
+        let newPg = StudioPage(name: defaultName, kind: kind, sheetHeight: 360, pieces: [])
+        pages.append(newPg)
+
+        if let idx = pieces.firstIndex(where: { $0.id == pieceId }) {
+            pieces[idx].tapAction = (kind == .sheet) ? .openSheet : .navigatePage
+            pieces[idx].targetPageId = newPg.id
+        }
+
+        if jumpToNewPage {
+            currentPageId = newPg.id
+            selectedId = nil
+            showToast("✓ Đã nối → \(newPg.name) · Đang sửa \(newPg.name)")
+        } else {
+            showToast("✓ Đã tạo & nối → \(newPg.name)")
+        }
+        save()
+    }
+
+    func unlinkPiece(_ pieceId: String) {
+        recordUndoCheckpoint()
+        StudioHaptics.light()
+        updatePiece(pieceId) {
+            $0.tapAction = .none
+            $0.targetPageId = ""
+            $0.targetPieceId = ""
+            $0.actionToast = ""
+        }
+        showToast("Đã hủy nối")
+    }
+
+    func unlinkPieceOnAnyPage(pageId: String, pieceId: String) {
+        guard let pgIdx = pages.firstIndex(where: { $0.id == pageId }),
+              let pIdx = pages[pgIdx].pieces.firstIndex(where: { $0.id == pieceId }) else { return }
+        recordUndoCheckpoint()
+        StudioHaptics.light()
+        pages[pgIdx].pieces[pIdx].tapAction = .none
+        pages[pgIdx].pieces[pIdx].targetPageId = ""
+        save()
+        showToast("Đã gỡ liên kết")
+    }
+
     // MARK: - Preview Runtime
 
     func enterPreview() {
         StudioHaptics.medium()
         selectedId = nil
+        clearLiveGuides()
         dismissKeyboard()
         let startPage: String = {
             if currentPage.kind == .screen { return currentPage.id }
@@ -181,6 +611,9 @@ final class CanvasStore: ObservableObject {
                     p.titleText = p.altText
                     p.fxBadge?.text = p.altText
                 }
+                if let at = p.altTone { p.tone = at }
+            case .text:
+                if !p.altText.isEmpty { p.titleText = p.altText }
                 if let at = p.altTone { p.tone = at }
             }
         }
@@ -282,6 +715,7 @@ final class CanvasStore: ObservableObject {
 
     @discardableResult
     func addPage(name: String? = nil, kind: StudioPageKind = .screen, switchToIt: Bool = true) -> StudioPage {
+        recordUndoCheckpoint()
         StudioHaptics.medium()
         let countOfKind = pages.filter { $0.kind == kind }.count + 1
         let defaultName = kind == .screen ? "Trang \(countOfKind)" : "Bảng \(countOfKind)"
@@ -301,6 +735,7 @@ final class CanvasStore: ObservableObject {
         StudioHaptics.selection()
         currentPageId = id
         selectedId = nil
+        clearLiveGuides()
         save()
     }
 
@@ -320,6 +755,7 @@ final class CanvasStore: ObservableObject {
 
     func duplicatePage(_ id: String) {
         guard let orig = pages.first(where: { $0.id == id }) else { return }
+        recordUndoCheckpoint()
         StudioHaptics.medium()
         var copy = orig
         copy.id = "pg_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
@@ -342,6 +778,7 @@ final class CanvasStore: ObservableObject {
             showToast("Cần giữ ít nhất 1 trang chính")
             return
         }
+        recordUndoCheckpoint()
         StudioHaptics.light()
         pages.remove(at: idx)
         if currentPageId == id {
@@ -352,19 +789,52 @@ final class CanvasStore: ObservableObject {
         showToast("Đã xóa trang")
     }
 
-    // MARK: - Spawn 15 Frames, 270+ Icons, Static & FX Badges
+    // MARK: - Spawn Text, 15 Frames, 270+ Icons, Static & FX Badges
+
+    @discardableResult
+    func addText(initialText: String = "Tiêu đề mới") -> String {
+        recordUndoCheckpoint()
+        StudioHaptics.medium()
+        let bounds = activeCanvasBounds
+        let step = Double(pieces.count % 6) * 14.0
+        let w = min(220.0, bounds.w - 32.0)
+        let h = 28.0
+        let cx = bounds.w / 2.0
+        let cy = min(bounds.h - 40, max(40, bounds.h * 0.34 + step))
+        let maxZ = pieces.map(\.zIndex).max() ?? 340
+
+        let p = CanvasPiece(
+            pieceType: .text,
+            x: cx,
+            y: cy,
+            width: w,
+            height: h,
+            zIndex: max(350, maxZ + 1),
+            titleText: initialText,
+            tone: .onColor,
+            fontSize: 15,
+            isBoldText: true,
+            textAlign: .leading,
+            useMonoFont: true
+        )
+        pieces.append(p)
+        selectedId = p.id
+        save()
+        showToast("+ Text · Chạm Sửa để gõ chữ")
+        return p.id
+    }
 
     func addFrame(_ kind: StudioFrameKind) {
+        recordUndoCheckpoint()
         StudioHaptics.medium()
-        let cw = max(320, Double(canvasSize.width))
-        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(580, Double(canvasSize.height))
+        let bounds = activeCanvasBounds
         let sz = kind.defaultSize
-        let w = min(Double(sz.width), cw - 16)
-        let h = min(Double(sz.height), ch - 28)
+        let w = min(Double(sz.width), bounds.w - 16)
+        let h = min(Double(sz.height), bounds.h - 28)
 
         let step = Double(pieces.count % 6) * 14.0
-        let cx = cw / 2.0
-        let cy = min(ch - h / 2 - 20, max(h / 2 + 16, ch * 0.34 + step))
+        let cx = bounds.w / 2.0
+        let cy = min(bounds.h - h / 2 - 20, max(h / 2 + 16, bounds.h * 0.34 + step))
         let zBase = kind.defaultZLayer
         let maxSame = pieces.filter { $0.zIndex >= zBase && $0.zIndex < zBase + 80 }.map(\.zIndex).max() ?? zBase
 
@@ -398,12 +868,12 @@ final class CanvasStore: ObservableObject {
     }
 
     func addIcon(_ preset: StudioIconPreset) {
+        recordUndoCheckpoint()
         StudioHaptics.medium()
-        let cw = max(320, Double(canvasSize.width))
-        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(580, Double(canvasSize.height))
+        let bounds = activeCanvasBounds
         let step = Double(pieces.count % 7) * 14.0
-        let cx = min(cw - 28, max(28, cw / 2.0 + step - 42))
-        let cy = min(ch - 28, max(28, ch * 0.38 + step - 20))
+        let cx = min(bounds.w - 28, max(28, bounds.w / 2.0 + step - 42))
+        let cy = min(bounds.h - 28, max(28, bounds.h * 0.38 + step - 20))
         let maxZ = pieces.map(\.zIndex).max() ?? 300
 
         let p = CanvasPiece(
@@ -424,9 +894,9 @@ final class CanvasStore: ObservableObject {
     }
 
     func addStaticBadge(_ preset: StudioBadgePreset) {
+        recordUndoCheckpoint()
         StudioHaptics.medium()
-        let cw = max(320, Double(canvasSize.width))
-        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(580, Double(canvasSize.height))
+        let bounds = activeCanvasBounds
         let step = Double(pieces.count % 7) * 14.0
 
         let estW: Double
@@ -446,8 +916,8 @@ final class CanvasStore: ObservableObject {
             estH = 28.0
         }
 
-        let cx = min(cw - estW / 2 - 10, max(estW / 2 + 10, cw / 2.0 + step - 36))
-        let cy = min(ch - 32, max(32, ch * 0.38 + step - 10))
+        let cx = min(bounds.w - estW / 2 - 10, max(estW / 2 + 10, bounds.w / 2.0 + step - 36))
+        let cy = min(bounds.h - 32, max(32, bounds.h * 0.38 + step - 10))
         let maxZ = pieces.map(\.zIndex).max() ?? 320
 
         let p = CanvasPiece(
@@ -470,16 +940,16 @@ final class CanvasStore: ObservableObject {
     }
 
     func addFxBadge(_ spec: ZeroBadgeSpec) {
+        recordUndoCheckpoint()
         StudioHaptics.medium()
-        let cw = max(320, Double(canvasSize.width))
-        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(580, Double(canvasSize.height))
+        let bounds = activeCanvasBounds
         let step = Double(pieces.count % 7) * 14.0
 
         let estW: Double = (spec.shape == .iconOnly) ? 34.0 : max(66.0, min(240.0, Double(spec.text.count) * 8.6 + (spec.icon.isEmpty ? 30.0 : 48.0)))
         let estH: Double = (spec.shape == .iconOnly) ? 34.0 : 28.0
 
-        let cx = min(cw - estW / 2 - 10, max(estW / 2 + 10, cw / 2.0 + step - 36))
-        let cy = min(ch - 32, max(32, ch * 0.38 + step - 10))
+        let cx = min(bounds.w - estW / 2 - 10, max(estW / 2 + 10, bounds.w / 2.0 + step - 36))
+        let cy = min(bounds.h - 32, max(32, bounds.h * 0.38 + step - 10))
         let maxZ = pieces.map(\.zIndex).max() ?? 340
 
         let p = CanvasPiece(
@@ -535,14 +1005,15 @@ final class CanvasStore: ObservableObject {
 
     // MARK: - Piece Manipulation
 
-    func commitPosition(id: String, dx: Double, dy: Double) {
+    func commitExactPosition(id: String, x: Double, y: Double) {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
-        let cw = max(320, Double(canvasSize.width))
-        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(580, Double(canvasSize.height))
+        recordUndoCheckpoint()
+        let bounds = activeCanvasBounds
         let hw = pieces[idx].width / 2
         let hh = pieces[idx].height / 2
-        pieces[idx].x = max(hw, min(cw - hw, pieces[idx].x + dx))
-        pieces[idx].y = max(hh, min(ch - hh, pieces[idx].y + dy))
+        pieces[idx].x = max(hw, min(bounds.w - hw, x))
+        pieces[idx].y = max(hh, min(bounds.h - hh, y))
+        clearLiveGuides()
         save()
     }
 
@@ -554,10 +1025,9 @@ final class CanvasStore: ObservableObject {
 
     func setSize(id: String, width: Double, height: Double) {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
-        let cw = max(320, Double(canvasSize.width))
-        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(580, Double(canvasSize.height))
-        pieces[idx].width = max(Double(pieces[idx].minSize.width), min(cw - 4, width))
-        pieces[idx].height = max(Double(pieces[idx].minSize.height), min(ch - 12, height))
+        let bounds = activeCanvasBounds
+        pieces[idx].width = max(Double(pieces[idx].minSize.width), min(bounds.w - 4, width))
+        pieces[idx].height = max(Double(pieces[idx].minSize.height), min(bounds.h - 12, height))
         save()
     }
 
@@ -591,13 +1061,13 @@ final class CanvasStore: ObservableObject {
 
     func duplicate(_ id: String) {
         guard let orig = pieces.first(where: { $0.id == id }) else { return }
+        recordUndoCheckpoint()
         StudioHaptics.medium()
-        let cw = max(320, Double(canvasSize.width))
-        let ch = currentPage.kind == .sheet ? currentPage.sheetHeight : max(580, Double(canvasSize.height))
+        let bounds = activeCanvasBounds
         var copy = orig
         copy.id = "pc_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
-        copy.x = min(cw - copy.width / 2 - 4, orig.x + 14)
-        copy.y = min(ch - copy.height / 2 - 12, orig.y + 14)
+        copy.x = min(bounds.w - copy.width / 2 - 4, orig.x + 14)
+        copy.y = min(bounds.h - copy.height / 2 - 12, orig.y + 14)
         copy.zIndex = (pieces.map(\.zIndex).max() ?? 200) + 1
         pieces.append(copy)
         selectedId = copy.id
@@ -607,25 +1077,31 @@ final class CanvasStore: ObservableObject {
 
     func delete(_ id: String) {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        recordUndoCheckpoint()
         StudioHaptics.light()
         pieces.remove(at: idx)
         if selectedId == id { selectedId = nil }
+        clearLiveGuides()
         save()
     }
 
     func clearCurrentPage() {
+        recordUndoCheckpoint()
         StudioHaptics.medium()
         pieces.removeAll()
         selectedId = nil
+        clearLiveGuides()
         save()
         showToast("Đã xóa sạch trang này")
     }
 
     func clearAllPages() {
+        recordUndoCheckpoint()
         StudioHaptics.medium()
         pages = [StudioPage(id: "pg_main", name: "Trang 1", kind: .screen, pieces: [])]
         currentPageId = "pg_main"
         selectedId = nil
+        clearLiveGuides()
         save()
         showToast("Đã làm trống toàn bộ")
     }
@@ -634,7 +1110,7 @@ final class CanvasStore: ObservableObject {
         toastTask?.cancel()
         withAnimation(.easeOut(duration: 0.18)) { toastText = msg }
         toastTask = Task {
-            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
             if !Task.isCancelled {
                 withAnimation(.easeOut(duration: 0.2)) { toastText = nil }
             }
