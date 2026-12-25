@@ -52,6 +52,7 @@ final class PageCraft {
         targetPage: String = "",
         targetPiece: String = "",
         altText: String = "",
+        altTone: StudioSemanticTone? = nil,
         toast: String = "",
         hidden: Bool = false,
         motion: StudioMotionEffect = .none,
@@ -71,7 +72,7 @@ final class PageCraft {
             accentOn: accent, isToggledOn: toggled,
             badgeText: placeholder,
             tapAction: tap, targetPageId: targetPage, targetPieceId: targetPiece,
-            altText: altText, actionToast: toast, isHiddenByDefault: hidden,
+            altText: altText, altTone: altTone, actionToast: toast, isHiddenByDefault: hidden,
             motionEffect: motion, pinMode: pin, hScrollGroup: hScroll,
             radioGroup: radio, isDefaultSelected: isDefault, syncText: syncText
         ))
@@ -215,46 +216,175 @@ enum AppTemplateBuilder {
         case "be_yellow":
             return buildBeApp(theme: theme, cw: cw, ch: ch)
 
+        // === ĐỢT 5 (v2.17): CỤM 6 APP MXH & GIẢI TRÍ CHUẨN 1-1 TRÀN VIỀN ===
         case "tiktok_live":
-            return buildTikTokApp(theme: theme, cw: cw, ch: ch)
+            return buildTikTokLiveApp(theme: theme, cw: cw, ch: ch)
 
-        // === ĐỢT 4 (v2.15): BỘ 6 APP ADMIN · SERVER · DEV OPS CHUẨN 1-1 TRÀN VIỀN ===
-        case "zero_admin", "crimson", "minimal", "amoled", "titanium", "monochrome", "nord":
-            return buildAdminDarkApp(theme: theme, cw: cw, ch: ch)
+        case "telegram_night":
+            return buildTelegramApp(theme: theme, cw: cw, ch: ch)
 
-        case "github_dark":
-            return buildGitHubDarkApp(theme: theme, cw: cw, ch: ch)
+        case "discord_dark":
+            return buildDiscordApp(theme: theme, cw: cw, ch: ch)
 
-        case "vercel_black":
-            return buildVercelBlackApp(theme: theme, cw: cw, ch: ch)
+        case "spotify_dark":
+            return buildSpotifyApp(theme: theme, cw: cw, ch: ch)
 
-        case "supabase_db":
-            return buildSupabaseDBApp(theme: theme, cw: cw, ch: ch)
+        case "netflix_cine":
+            return buildNetflixApp(theme: theme, cw: cw, ch: ch)
 
-        case "vscode_dark", "dracula", "hacker":
-            return buildVSCodeApp(theme: theme, cw: cw, ch: ch)
+        case "youtube_dark":
+            return buildYouTubeApp(theme: theme, cw: cw, ch: ch)
+
+        // === ĐỢT 8 (v2.20): 14/14 PHONG CÁCH ADMIN SERVER ĐỘC LẬP (0 TRÙNG BỐ CỤC + KHO 120 BẢO MẬT!) ===
+        case "zero_admin":
+            return buildAdminZeroDarkApp(theme: theme, cw: cw, ch: ch)
+
+        case "minimal":
+            return buildAdminMinimalApp(theme: theme, cw: cw, ch: ch)
+
+        case "amoled":
+            return buildAdminAmoledApp(theme: theme, cw: cw, ch: ch)
+
+        case "titanium":
+            return buildAdminTitaniumApp(theme: theme, cw: cw, ch: ch)
+
+        case "monochrome":
+            return buildAdminMonoApp(theme: theme, cw: cw, ch: ch)
+
+        case "hacker":
+            return buildAdminHackerApp(theme: theme, cw: cw, ch: ch)
 
         case "linear":
-            return buildLinearApp(theme: theme, cw: cw, ch: ch)
+            return buildAdminLinearApp(theme: theme, cw: cw, ch: ch)
 
-        case "cashapp_neon", "wise_lime", "black_card":
-            return buildWalletBankApp(theme: theme, cw: cw, ch: ch)
+        case "crimson":
+            return buildAdminCrimsonApp(theme: theme, cw: cw, ch: ch)
 
-        case "binance_gold", "okx_black", "bybit_amber", "coinbase_blue", "metamask_fox",
-             "phantom_sol", "tradingview", "bloomberg_pro", "robinhood_neo", "trust_wallet", "tonkeeper":
-            return buildCryptoTradeApp(theme: theme, cw: cw, ch: ch)
+        case "nord":
+            return buildAdminNordApp(theme: theme, cw: cw, ch: ch)
 
-        case "telegram_night", "discord_dark", "zalo_clean", "whatsapp_dark":
-            return buildChatApp(theme: theme, cw: cw, ch: ch)
+        case "dracula":
+            return buildAdminDraculaApp(theme: theme, cw: cw, ch: ch)
 
-        case "instagram_rose", "threads_x", "facebook_blue", "pinterest_red", "reddit_orange":
-            return buildSocialFeedApp(theme: theme, cw: cw, ch: ch)
+        case "github_dark":
+            return buildAdminGitHubApp(theme: theme, cw: cw, ch: ch)
 
-        case "spotify_dark", "apple_music", "netflix_cine", "youtube_dark", "twitch_purple":
-            return buildMediaStreamApp(theme: theme, cw: cw, ch: ch)
+        case "vercel_black":
+            return buildAdminVercelApp(theme: theme, cw: cw, ch: ch)
 
-        case "esports_rgb", "razer_toxic", "rog_crimson", "playstation", "xbox_green", "nintendo_red", "synthwave", "gameboy_8bit":
-            return buildGamingHubApp(theme: theme, cw: cw, ch: ch)
+        case "vscode_dark":
+            return buildAdminVSCodeApp(theme: theme, cw: cw, ch: ch)
+
+        case "supabase_db":
+            return buildAdminSupabaseApp(theme: theme, cw: cw, ch: ch)
+
+        // === ĐỢT 7 (v2.19): +22 APP CHUẨN 1-1 (TỔNG 55 APP ĐỘC LẬP PHỦ SẠCH 7 NHÓM!) ===
+        case "cashapp_neon":
+            return buildCashApp(theme: theme, cw: cw, ch: ch)
+
+        case "wise_lime":
+            return buildWiseApp(theme: theme, cw: cw, ch: ch)
+
+        case "black_card":
+            return buildBlackCardApp(theme: theme, cw: cw, ch: ch)
+
+        // === ĐỢT 6 (v2.18): CỤM 6 APP CRYPTO · SÀN GIAO DỊCH · VÍ WEB3 CHUẨN 1-1 ===
+        case "binance_gold", "bybit_amber":
+            return buildBinanceApp(theme: theme, cw: cw, ch: ch)
+
+        case "okx_black":
+            return buildOKXApp(theme: theme, cw: cw, ch: ch)
+
+        case "tradingview", "bloomberg_pro":
+            return buildTradingViewApp(theme: theme, cw: cw, ch: ch)
+
+        case "metamask_fox", "trust_wallet":
+            return buildMetaMaskApp(theme: theme, cw: cw, ch: ch)
+
+        case "phantom_sol", "tonkeeper":
+            return buildPhantomApp(theme: theme, cw: cw, ch: ch)
+
+        case "coinbase_blue", "robinhood_neo":
+            return buildCoinbaseApp(theme: theme, cw: cw, ch: ch)
+
+        case "instagram_rose":
+            return buildInstagramApp(theme: theme, cw: cw, ch: ch)
+
+        case "facebook_blue":
+            return buildFacebookApp(theme: theme, cw: cw, ch: ch)
+
+        case "threads_x":
+            return buildThreadsXApp(theme: theme, cw: cw, ch: ch)
+
+        case "zalo_clean":
+            return buildZaloApp(theme: theme, cw: cw, ch: ch)
+
+        case "whatsapp_dark":
+            return buildWhatsApp(theme: theme, cw: cw, ch: ch)
+
+        case "pinterest_red":
+            return buildPinterestApp(theme: theme, cw: cw, ch: ch)
+
+        case "reddit_orange":
+            return buildRedditApp(theme: theme, cw: cw, ch: ch)
+
+        case "apple_music":
+            return buildAppleMusicApp(theme: theme, cw: cw, ch: ch)
+
+        case "twitch_purple":
+            return buildTwitchApp(theme: theme, cw: cw, ch: ch)
+
+        case "playstation":
+            return buildPlayStationApp(theme: theme, cw: cw, ch: ch)
+
+        case "xbox_green":
+            return buildXboxApp(theme: theme, cw: cw, ch: ch)
+
+        case "nintendo_red":
+            return buildNintendoApp(theme: theme, cw: cw, ch: ch)
+
+        case "esports_rgb", "razer_toxic", "rog_crimson", "synthwave", "gameboy_8bit":
+            return buildEsportsApp(theme: theme, cw: cw, ch: ch)
+
+        case "duolingo_fun":
+            return buildDuolingoApp(theme: theme, cw: cw, ch: ch)
+
+        case "notion_paper":
+            return buildNotionApp(theme: theme, cw: cw, ch: ch)
+
+        case "health_med":
+            return buildHealthMedApp(theme: theme, cw: cw, ch: ch)
+
+        case "kindle_sepia", "zen_paper", "milk_cream":
+            return buildKindleApp(theme: theme, cw: cw, ch: ch)
+
+        case "apple_light", "pearl_white", "sky_breeze", "pastel_peach", "pastel_lavender", "pastel_mint", "sakura_bloom":
+            return buildAppleStoreApp(theme: theme, cw: cw, ch: ch)
+
+        case "liquid_glass", "glass", "gold", "cyber", "royal", "emerald_vip", "deep_ocean", "platinum_lux", "ruby_velvet", "sapphire_night", "rose_gold", "aurora_borealis", "obsidian_violet":
+            return buildLiquidGlassApp(theme: theme, cw: cw, ch: ch)
+
+        // === ĐỢT 8 (v2.20): HOÀN TẤT 100/100 KIỂU (8 APP NGHỆ THUẬT & ĐỜI SỐNG CUỐI!) ===
+        case "espresso":
+            return buildCafeOrderApp(theme: theme, cw: cw, ch: ch)
+
+        case "forest_dark":
+            return buildFocusEcoApp(theme: theme, cw: cw, ch: ch)
+
+        case "sunset":
+            return buildTravelSunsetApp(theme: theme, cw: cw, ch: ch)
+
+        case "tet_lunar":
+            return buildTetLunarApp(theme: theme, cw: cw, ch: ch)
+
+        case "neumorph_soft", "clay_3d":
+            return buildWidget3DApp(theme: theme, cw: cw, ch: ch)
+
+        case "blueprint_cad":
+            return buildBlueprintCADApp(theme: theme, cw: cw, ch: ch)
+
+        case "brutal":
+            return buildBrutalistApp(theme: theme, cw: cw, ch: ch)
 
         default:
             return buildLifestyleBentoApp(theme: theme, cw: cw, ch: ch)

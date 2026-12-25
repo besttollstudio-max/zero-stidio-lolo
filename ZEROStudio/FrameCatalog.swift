@@ -50,6 +50,11 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     case offlineErrorCard = "offline_error_card"
     case metricChart      = "metric_chart"
     case codeBlock        = "code_block"
+    case videoPlayer      = "video_player"
+    case candleChart      = "candle_chart"
+    case orderBookCard    = "order_book_card"
+    case swapPairBox        = "swap_pair_box"
+    case securityVaultPanel = "security_vault_panel"
 
     // 2. KHUNG VỪA & THANH (18)
     case bentoSquare    = "bento_square"
@@ -75,6 +80,10 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     case inlineErrorBar = "inline_error_bar"
     case posterCard     = "poster_card"
     case uptimeBars     = "uptime_bars"
+    case miniPlayerBar  = "mini_player_bar"
+    case chatBubble     = "chat_bubble"
+    case mediaSquare    = "media_square"
+    case sparklineChart = "sparkline_chart"
 
     // 3. Ô NHỎ & LINH KIỆN LẺ (22)
     case pillSingle     = "pill_single"
@@ -109,12 +118,12 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .heroCard, .mediumBanner, .tallContainer, .largeSquare, .media16x9,
              .sheetCard, .topBar, .headerBar, .floatingDock, .dockCenterFAB, .tabBarFlush,
-             .progressCard, .sunkenPanel, .mapCanvas, .receiptCard, .numPadGrid, .skeletonCard, .emptyStateCard, .offlineErrorCard, .metricChart, .codeBlock:
+             .progressCard, .sunkenPanel, .mapCanvas, .receiptCard, .numPadGrid, .skeletonCard, .emptyStateCard, .offlineErrorCard, .metricChart, .codeBlock, .videoPlayer, .candleChart, .orderBookCard, .swapPairBox, .securityVaultPanel:
             return .large
         case .bentoSquare, .bentoTall, .bentoWide, .productCard, .voucherTicket,
              .routeTrackCard, .pinCodeRow, .bankCard, .kpiThirdTile, .shortcutTile,
              .singleRow, .richRow, .inputField, .textArea, .segmentedBar,
-             .primaryBtnWide, .outlineBtnWide, .searchBar, .alertStrip, .pushBannerCard, .inlineErrorBar, .posterCard, .uptimeBars:
+             .primaryBtnWide, .outlineBtnWide, .searchBar, .alertStrip, .pushBannerCard, .inlineErrorBar, .posterCard, .uptimeBars, .miniPlayerBar, .chatBubble, .mediaSquare, .sparklineChart:
             return .medium
         default:
             return .small
@@ -149,6 +158,11 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .offlineErrorCard: return "Khung Lỗi / Mất Mạng"
         case .metricChart:      return "Biểu Đồ Cột Live"
         case .codeBlock:        return "Khung Mã / Terminal"
+        case .videoPlayer:      return "Trình Phát 16:9"
+        case .candleChart:      return "Biểu Đồ Nến OHLC"
+        case .orderBookCard:    return "Sổ Lệnh Mua / Bán"
+        case .swapPairBox:      return "Khung Swap 2 Token"
+        case .securityVaultPanel: return "Kho 120 Bảo Mật Server"
 
         case .bentoSquare:    return "Ô Vuông Bento"
         case .bentoTall:      return "Ô Chữ Nhật Đứng"
@@ -173,6 +187,10 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .inlineErrorBar: return "Thanh Lỗi Đỏ Tại Chỗ"
         case .posterCard:     return "Thẻ Poster Phim"
         case .uptimeBars:     return "Vạch Uptime 99.9%"
+        case .miniPlayerBar:  return "Thanh Phát Nhạc Mini"
+        case .chatBubble:     return "Bong Bóng Tin Nhắn"
+        case .mediaSquare:    return "Ảnh Vuông Album"
+        case .sparklineChart: return "Đường Giá Sparkline"
 
         case .pillSingle:     return "Viên Thuốc"
         case .statusPill:     return "Viên Chấm Màu"
@@ -225,6 +243,11 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .offlineErrorCard: return CGSize(width: 328, height: 176)
         case .metricChart:      return CGSize(width: 344, height: 132)
         case .codeBlock:        return CGSize(width: 344, height: 158)
+        case .videoPlayer:      return CGSize(width: 358, height: 202)
+        case .candleChart:      return CGSize(width: 350, height: 196)
+        case .orderBookCard:    return CGSize(width: 170, height: 214)
+        case .swapPairBox:      return CGSize(width: 344, height: 168)
+        case .securityVaultPanel: return CGSize(width: 356, height: 520)
 
         case .bentoSquare:    return CGSize(width: 166, height: 120)
         case .bentoTall:      return CGSize(width: 166, height: 184)
@@ -249,6 +272,10 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .inlineErrorBar: return CGSize(width: 340, height: 38)
         case .posterCard:     return CGSize(width: 146, height: 196)
         case .uptimeBars:     return CGSize(width: 344, height: 42)
+        case .miniPlayerBar:  return CGSize(width: 346, height: 54)
+        case .chatBubble:     return CGSize(width: 244, height: 54)
+        case .mediaSquare:    return CGSize(width: 146, height: 146)
+        case .sparklineChart: return CGSize(width: 344, height: 108)
 
         case .pillSingle:     return CGSize(width: 86,  height: 28)
         case .statusPill:     return CGSize(width: 96,  height: 28)
@@ -447,32 +474,90 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
                 .sunkenPanel, .stepperBox, .switchToggle, .bentoSquare,
                 .avatarSmall, .avatarStory, .circleIcon, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
-        case "tiktok_live":
+        case "tiktok_live", "telegram_night", "discord_dark", "spotify_dark", "netflix_cine", "youtube_dark":
             return [
-                .tallContainer, .singleRow, .richRow, .avatarSmall,
-                .avatarStory, .avatarLarge, .media16x9, .bentoTall,
-                .bentoSquare, .inputField, .circleIcon, .miniBtnPrimary,
-                .branchLine, .dividerLine, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
+                .headerBar, .tabBarFlush, .tallContainer, .heroCard, .mediumBanner,
+                .videoPlayer, .posterCard, .mediaSquare, .media16x9, .miniPlayerBar,
+                .chatBubble, .singleRow, .richRow, .searchBar, .segmentedBar,
+                .bentoSquare, .bentoTall, .shortcutTile, .sunkenPanel,
+                .avatarSmall, .avatarStory, .avatarLarge, .iconBoxSmall, .circleIcon,
+                .inputField, .switchToggle, .progressThin, .sliderThin,
+                .pillSingle, .miniBtnPrimary, .pagerDots, .branchLine, .dividerLine,
+                .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard,
+                .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
         default:
             switch theme.group {
             case .service:
                 return [.headerBar, .heroCard, .searchBar, .shortcutTile, .bentoSquare, .productCard, .voucherTicket, .singleRow, .richRow, .inputField, .qrMiniBox, .receiptCard, .primaryBtnWide, .floatingDock]
             case .social:
-                return [.tallContainer, .media16x9, .avatarSmall, .avatarStory, .avatarLarge, .singleRow, .richRow, .inputField, .circleIcon, .branchLine, .sheetCard, .floatingDock]
+                return [
+                    .headerBar, .tabBarFlush, .tallContainer, .heroCard, .mediumBanner,
+                    .videoPlayer, .posterCard, .mediaSquare, .media16x9, .miniPlayerBar,
+                    .chatBubble, .singleRow, .richRow, .searchBar, .segmentedBar,
+                    .bentoSquare, .bentoTall, .shortcutTile, .sunkenPanel,
+                    .avatarSmall, .avatarStory, .avatarLarge, .iconBoxSmall, .circleIcon,
+                    .inputField, .switchToggle, .progressThin, .sliderThin,
+                    .pillSingle, .miniBtnPrimary, .pagerDots, .branchLine, .dividerLine,
+                    .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard,
+                    .emptyStateCard, .offlineErrorCard, .loadingHudBox
+                ]
             case .finance:
-                return [.heroCard, .mediumBanner, .singleRow, .segmentedBar, .sliderThin, .qrMiniBox, .pinCodeRow, .receiptCard, .primaryBtnWide, .outlineBtnWide, .floatingDock]
+                return [
+                    .headerBar, .tabBarFlush, .heroCard, .bankCard, .mediumBanner, .tallContainer,
+                    .sunkenPanel, .candleChart, .orderBookCard, .sparklineChart, .swapPairBox,
+                    .metricChart, .ringGauge, .bentoSquare, .kpiThirdTile, .shortcutTile, .mediaSquare,
+                    .singleRow, .richRow, .searchBar, .segmentedBar, .inputField,
+                    .sliderThin, .progressThin, .switchToggle, .qrMiniBox, .numPadGrid,
+                    .pinCodeRow, .receiptCard, .avatarSmall, .avatarStory, .iconBoxSmall,
+                    .circleIcon, .pillSingle, .primaryBtnWide, .outlineBtnWide, .dividerLine,
+                    .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard,
+                    .emptyStateCard, .offlineErrorCard, .loadingHudBox
+                ]
             case .admin:
                 return [
                     .headerBar, .tabBarFlush, .topBar, .heroCard, .mediumBanner,
                     .tallContainer, .sunkenPanel, .metricChart, .codeBlock,
-                    .uptimeBars, .ringGauge, .kpiThirdTile, .bentoSquare,
+                    .uptimeBars, .ringGauge, .sparklineChart, .securityVaultPanel, .dockCenterFAB, .kpiThirdTile, .bentoSquare, .bentoTall, .branchLine,
                     .shortcutTile, .singleRow, .richRow, .searchBar, .segmentedBar,
                     .inputField, .textArea, .switchToggle, .progressThin, .sliderThin,
                     .avatarSmall, .avatarStory, .avatarLarge, .iconBoxSmall, .circleIcon,
                     .pillSingle, .statusPill, .alertStrip, .dividerLine, .sheetCard,
                     .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard,
                     .offlineErrorCard, .loadingHudBox
+                ]
+            case .game:
+                return [
+                    .headerBar, .tabBarFlush, .heroCard, .mediumBanner, .tallContainer,
+                    .posterCard, .videoPlayer, .mediaSquare, .media16x9, .bentoSquare,
+                    .bentoTall, .kpiThirdTile, .shortcutTile, .singleRow, .richRow,
+                    .searchBar, .segmentedBar, .avatarSmall, .avatarStory, .avatarLarge,
+                    .iconBoxSmall, .circleIcon, .progressCard, .progressThin, .ringGauge,
+                    .sliderThin, .metricChart, .sparklineChart, .codeBlock, .uptimeBars, .miniPlayerBar, .voucherTicket, .switchToggle, .inputField, .vipBadge,
+                    .pulseDot, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard,
+                    .emptyStateCard, .offlineErrorCard, .loadingHudBox
+                ]
+            case .light:
+                return [
+                    .headerBar, .tabBarFlush, .topBar, .heroCard, .mediumBanner,
+                    .tallContainer, .sunkenPanel, .posterCard, .mediaSquare, .media16x9,
+                    .bentoSquare, .kpiThirdTile, .shortcutTile, .singleRow, .richRow,
+                    .searchBar, .segmentedBar, .inputField, .textArea, .switchToggle,
+                    .progressThin, .sliderThin, .ringGauge, .sparklineChart, .metricChart,
+                    .avatarSmall, .avatarStory, .avatarLarge, .iconBoxSmall, .circleIcon,
+                    .primaryBtnWide, .outlineBtnWide, .pillSingle, .voucherTicket, .qrMiniBox, .bankCard, .dividerLine, .sheetCard,
+                    .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard,
+                    .offlineErrorCard, .loadingHudBox
+                ]
+            case .luxury:
+                return [
+                    .headerBar, .tabBarFlush, .heroCard, .mediumBanner, .tallContainer,
+                    .sunkenPanel, .bankCard, .miniPlayerBar, .ringGauge, .metricChart,
+                    .bentoSquare, .kpiThirdTile, .shortcutTile, .singleRow, .richRow,
+                    .searchBar, .segmentedBar, .inputField, .switchToggle, .sliderThin,
+                    .progressThin, .avatarSmall, .avatarStory, .iconBoxSmall, .circleIcon,
+                    .qrMiniBox, .dividerLine, .sheetCard, .pushBannerCard, .inlineErrorBar,
+                    .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
                 ]
             default:
                 return [.heroCard, .bentoTall, .bentoSquare, .singleRow, .media16x9, .avatarLarge, .switchToggle, .progressThin, .primaryBtnWide, .floatingDock]
@@ -689,7 +774,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var isLiveControlFrame: Bool {
         guard pieceType == .frame else { return false }
         switch kind {
-        case .segmentedBar, .sliderThin, .stepperBox, .inputField, .searchBar, .textArea, .pinCodeRow, .numPadGrid:
+        case .segmentedBar, .sliderThin, .stepperBox, .inputField, .searchBar, .textArea, .pinCodeRow, .numPadGrid, .securityVaultPanel:
             return true
         default:
             return false

@@ -104,12 +104,34 @@ struct ThemePickerSheet: View {
                     .fixedSize(horizontal: true, vertical: false)
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Xong") {
-                        StudioHaptics.light()
-                        dismiss()
+                    HStack(spacing: 10) {
+                        Button(action: {
+                            StudioHaptics.medium()
+                            dismiss()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                                store.applyAppBlueprint(for: store.theme, openPreviewImmediately: true)
+                            }
+                        }) {
+                            HStack(spacing: 3) {
+                                Image(systemName: "wand.and.stars")
+                                    .font(.system(size: 10, weight: .bold))
+                                Text("Dựng")
+                                    .font(.system(size: 11.5, weight: .bold))
+                            }
+                            .foregroundColor(store.theme.accentText)
+                            .padding(.horizontal, 9).frame(height: 27)
+                            .background(store.theme.accent)
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+
+                        Button("Xong") {
+                            StudioHaptics.light()
+                            dismiss()
+                        }
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(store.theme.accent)
                     }
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(store.theme.accent)
                 }
             }
         }

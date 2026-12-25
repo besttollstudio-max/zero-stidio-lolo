@@ -1278,6 +1278,368 @@ struct PurePieceView: View {
                         .shadow(color: ringCol.opacity(0.35), radius: 4)
                 }
                 .frame(width: d, height: d)
+
+            case .videoPlayer:
+                let rVid = max(0, min(radius, 18))
+                ZStack {
+                    LinearGradient(
+                        colors: accentOn
+                            ? [Color(studioHex: "#1E1216"), Color(studioHex: "#100B12"), Color(studioHex: "#07070A")]
+                            : [Color(studioHex: "#1A1E2A"), Color(studioHex: "#10121A"), Color(studioHex: "#08090D")],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    RadialGradient(
+                        colors: [theme.accent.opacity(0.22), .clear],
+                        center: .center,
+                        startRadius: 8,
+                        endRadius: max(width, height) * 0.55
+                    )
+                    Circle()
+                        .fill(Color.black.opacity(0.45))
+                        .frame(width: min(46, height * 0.28), height: min(46, height * 0.28))
+                        .overlay(
+                            Image(systemName: "play.fill")
+                                .font(.system(size: min(19, height * 0.12), weight: .bold))
+                                .foregroundColor(.white)
+                                .offset(x: 1.5)
+                        )
+                    VStack {
+                        Spacer()
+                        ZStack(alignment: .leading) {
+                            Rectangle()
+                                .fill(Color.white.opacity(0.24))
+                                .frame(height: 3.2)
+                            Rectangle()
+                                .fill(theme.accent)
+                                .frame(width: max(18, width * 0.42), height: 3.2)
+                        }
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: rVid, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: rVid, style: .continuous)
+                        .stroke(rVid > 0 ? Color.white.opacity(0.10) : .clear, lineWidth: 0.7)
+                )
+
+            case .miniPlayerBar:
+                let rMini = max(8, min(radius, 14))
+                ZStack(alignment: .bottom) {
+                    RoundedRectangle(cornerRadius: rMini, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [theme.elevated, theme.headerBottomColor],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .overlay(
+                            HStack(spacing: 10) {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(theme.accent.opacity(0.26))
+                                    .frame(width: max(28, height - 16), height: max(28, height - 16))
+                                    .overlay(
+                                        Image(systemName: "music.note")
+                                            .font(.system(size: 14, weight: .bold))
+                                            .foregroundColor(theme.accent)
+                                    )
+                                Spacer()
+                            }
+                            .padding(.horizontal, 8)
+                        )
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.white.opacity(0.18))
+                            .frame(height: 2.5)
+                        Capsule()
+                            .fill(theme.accent)
+                            .frame(width: max(24, (width - 20) * 0.56), height: 2.5)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 2)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: rMini, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: rMini, style: .continuous)
+                        .stroke(Color.white.opacity(0.10), lineWidth: 0.8)
+                )
+                .shadow(color: Color.black.opacity(0.35), radius: 10, y: 4)
+
+            case .chatBubble:
+                let rBub = max(12, min(radius, 20))
+                let corners: UIRectCorner = accentOn
+                    ? [.topLeft, .topRight, .bottomLeft]
+                    : [.topLeft, .topRight, .bottomRight]
+                StudioCornerRoundedShape(radius: rBub, corners: corners)
+                    .fill(accentOn ? theme.accent.opacity(theme.isLight ? 0.92 : 0.24) : theme.card)
+                    .overlay(
+                        StudioCornerRoundedShape(radius: rBub, corners: corners)
+                            .stroke(accentOn ? theme.accent.opacity(0.55) : theme.border.opacity(0.85), lineWidth: 0.9)
+                    )
+
+            case .mediaSquare:
+                let rSq = max(6, min(radius, 18))
+                ZStack {
+                    LinearGradient(
+                        colors: accentOn
+                            ? [theme.accent.opacity(0.85), theme.headerBottomColor, Color(studioHex: "#101418")]
+                            : [theme.elevated, theme.sunken],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    Image(systemName: accentOn ? "music.note" : "sparkles")
+                        .font(.system(size: max(16, min(width, height) * 0.24), weight: .semibold))
+                        .foregroundColor(accentOn ? Color.white.opacity(0.28) : theme.accent.opacity(0.28))
+                }
+                .clipShape(RoundedRectangle(cornerRadius: rSq, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: rSq, style: .continuous)
+                        .stroke(Color.white.opacity(0.10), lineWidth: 0.8)
+                )
+
+            case .candleChart:
+                let bullCol = Color(studioHex: "#0ECB81")
+                let bearCol = Color(studioHex: "#F6465D")
+                let candles: [(CGFloat, CGFloat, CGFloat, CGFloat, Bool)] = [
+                    // (low, open, close, high, isBull) in 0...1 from bottom
+                    (0.14, 0.22, 0.36, 0.42, true),
+                    (0.28, 0.36, 0.31, 0.44, false),
+                    (0.24, 0.30, 0.46, 0.52, true),
+                    (0.38, 0.46, 0.54, 0.60, true),
+                    (0.42, 0.54, 0.45, 0.58, false),
+                    (0.36, 0.45, 0.40, 0.50, false),
+                    (0.38, 0.41, 0.58, 0.65, true),
+                    (0.50, 0.58, 0.66, 0.72, true),
+                    (0.54, 0.66, 0.60, 0.71, false),
+                    (0.56, 0.60, 0.74, 0.81, true),
+                    (0.64, 0.74, 0.70, 0.79, false),
+                    (0.66, 0.70, 0.84, 0.90, true),
+                    (0.74, 0.84, 0.80, 0.89, false),
+                    (0.76, 0.80, 0.92, 0.97, true)
+                ]
+                let chartH = max(44, height - 26)
+                PureSurface(theme: theme, radius: radius, border: border, surface: surface, isSunken: true) {
+                    ZStack {
+                        VStack(spacing: max(12, chartH * 0.24)) {
+                            ForEach(0..<4, id: \.self) { _ in
+                                Rectangle()
+                                    .fill(theme.border.opacity(0.42))
+                                    .frame(height: 0.6)
+                            }
+                        }
+                        .padding(.horizontal, 10)
+
+                        // Moving Average Curve
+                        GeometryReader { geo in
+                            Path { path in
+                                let stepX = geo.size.width / CGFloat(max(1, candles.count - 1))
+                                for (idx, cd) in candles.enumerated() {
+                                    let mx = CGFloat(idx) * stepX
+                                    let avg = (cd.1 + cd.2) * 0.5
+                                    let my = geo.size.height * (1.0 - avg)
+                                    if idx == 0 { path.move(to: CGPoint(x: mx, y: my)) }
+                                    else { path.addLine(to: CGPoint(x: mx, y: my)) }
+                                }
+                            }
+                            .stroke(theme.accent.opacity(0.75), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+
+                        // OHLC Candlesticks
+                        HStack(alignment: .bottom, spacing: max(3, min(8, width * 0.018))) {
+                            ForEach(0..<candles.count, id: \.self) { idx in
+                                let cd = candles[idx]
+                                let col = cd.4 ? bullCol : bearCol
+                                let lowY = cd.0 * chartH
+                                let highY = cd.3 * chartH
+                                let bodyBot = min(cd.1, cd.2) * chartH
+                                let bodyTop = max(cd.1, cd.2) * chartH
+                                let bodyH = max(4, bodyTop - bodyBot)
+                                let wickH = max(6, highY - lowY)
+                                let isLive = idx == candles.count - 1
+                                ZStack(alignment: .bottom) {
+                                    Color.clear.frame(height: chartH)
+                                    Rectangle()
+                                        .fill(col.opacity(0.85))
+                                        .frame(width: 1.5, height: wickH)
+                                        .offset(y: -lowY)
+                                    RoundedRectangle(cornerRadius: 1.8, style: .continuous)
+                                        .fill(col)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: bodyH)
+                                        .offset(y: -bodyBot)
+                                        .shadow(color: isLive ? col.opacity(0.55) : .clear, radius: 4)
+                                        .modifier(StudioPulseModifier(active: isPreviewMode && isLive))
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 12)
+                    }
+                }
+
+            case .orderBookCard:
+                let askCol = Color(studioHex: "#F6465D")
+                let bidCol = Color(studioHex: "#0ECB81")
+                let asks: [(String, String, CGFloat)] = [
+                    ("96,438", "0.42", 0.82),
+                    ("96,432", "0.28", 0.56),
+                    ("96,427", "0.19", 0.38),
+                    ("96,423", "0.64", 0.92)
+                ]
+                let bids: [(String, String, CGFloat)] = [
+                    ("96,419", "0.51", 0.78),
+                    ("96,415", "0.33", 0.48),
+                    ("96,410", "0.86", 0.96),
+                    ("96,404", "0.24", 0.35)
+                ]
+                PureSurface(theme: theme, radius: radius, border: border, surface: surface, isSunken: true) {
+                    VStack(spacing: 3) {
+                        HStack {
+                            Text("Giá")
+                            Spacer()
+                            Text("SL")
+                        }
+                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                        .foregroundColor(theme.mutedText)
+                        .padding(.bottom, 1)
+
+                        ForEach(0..<asks.count, id: \.self) { i in
+                            ZStack(alignment: .trailing) {
+                                GeometryReader { g in
+                                    Rectangle()
+                                        .fill(askCol.opacity(0.16))
+                                        .frame(width: g.size.width * asks[i].2)
+                                        .frame(maxWidth: .infinity, alignment: .trailing)
+                                }
+                                HStack {
+                                    Text(asks[i].0).foregroundColor(askCol)
+                                    Spacer()
+                                    Text(asks[i].1).foregroundColor(theme.primaryText.opacity(0.85))
+                                }
+                                .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 4)
+                            }
+                            .frame(maxHeight: .infinity)
+                        }
+
+                        HStack(spacing: 4) {
+                            Text("96,420.5")
+                                .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                                .foregroundColor(bidCol)
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 8.5, weight: .bold))
+                                .foregroundColor(bidCol)
+                            Spacer()
+                        }
+                        .padding(.vertical, 2)
+                        .padding(.horizontal, 4)
+
+                        ForEach(0..<bids.count, id: \.self) { i in
+                            ZStack(alignment: .trailing) {
+                                GeometryReader { g in
+                                    Rectangle()
+                                        .fill(bidCol.opacity(0.16))
+                                        .frame(width: g.size.width * bids[i].2)
+                                        .frame(maxWidth: .infinity, alignment: .trailing)
+                                }
+                                HStack {
+                                    Text(bids[i].0).foregroundColor(bidCol)
+                                    Spacer()
+                                    Text(bids[i].1).foregroundColor(theme.primaryText.opacity(0.85))
+                                }
+                                .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 4)
+                            }
+                            .frame(maxHeight: .infinity)
+                        }
+                    }
+                    .padding(7)
+                }
+
+            case .sparklineChart:
+                let pts: [CGFloat] = accentOn
+                    ? [0.22, 0.28, 0.24, 0.36, 0.32, 0.48, 0.44, 0.56, 0.52, 0.68, 0.62, 0.78, 0.74, 0.90, 0.86, 0.95]
+                    : [0.84, 0.78, 0.82, 0.68, 0.72, 0.58, 0.62, 0.48, 0.52, 0.38, 0.42, 0.30, 0.34, 0.24, 0.28, 0.18]
+                let lineCol = accentOn ? Color(studioHex: "#0ECB81") : Color(studioHex: "#F6465D")
+                PureSurface(theme: theme, radius: radius, border: border, surface: surface, isSunken: true) {
+                    GeometryReader { geo in
+                        let w = max(10, geo.size.width - 20)
+                        let h = max(10, geo.size.height - 20)
+                        let stepX = w / CGFloat(max(1, pts.count - 1))
+                        ZStack {
+                            Path { path in
+                                path.move(to: CGPoint(x: 10, y: 10 + h))
+                                for (idx, p) in pts.enumerated() {
+                                    path.addLine(to: CGPoint(x: 10 + CGFloat(idx) * stepX, y: 10 + h * (1.0 - p)))
+                                }
+                                path.addLine(to: CGPoint(x: 10 + w, y: 10 + h))
+                                path.closeSubpath()
+                            }
+                            .fill(
+                                LinearGradient(
+                                    colors: [lineCol.opacity(0.28), lineCol.opacity(0.02)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+
+                            Path { path in
+                                for (idx, p) in pts.enumerated() {
+                                    let pt = CGPoint(x: 10 + CGFloat(idx) * stepX, y: 10 + h * (1.0 - p))
+                                    if idx == 0 { path.move(to: pt) }
+                                    else { path.addLine(to: pt) }
+                                }
+                            }
+                            .stroke(lineCol, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                            .shadow(color: lineCol.opacity(0.45), radius: 4)
+
+                            if let last = pts.last {
+                                Circle()
+                                    .fill(lineCol)
+                                    .frame(width: 7, height: 7)
+                                    .shadow(color: lineCol.opacity(0.8), radius: 5)
+                                    .position(x: 10 + w, y: 10 + h * (1.0 - last))
+                                    .modifier(StudioPulseModifier(active: isPreviewMode))
+                            }
+                        }
+                    }
+                }
+
+            case .swapPairBox:
+                let rBox = max(12, min(radius, 18))
+                ZStack {
+                    VStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: rBox, style: .continuous)
+                            .fill(theme.card)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: rBox, style: .continuous)
+                                    .stroke(theme.border.opacity(0.9), lineWidth: 1.0)
+                            )
+                        RoundedRectangle(cornerRadius: rBox, style: .continuous)
+                            .fill(theme.sunken)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: rBox, style: .continuous)
+                                    .stroke(theme.border.opacity(0.9), lineWidth: 1.0)
+                            )
+                    }
+
+                    Circle()
+                        .fill(accentOn ? theme.accent : theme.elevated)
+                        .frame(width: 34, height: 34)
+                        .overlay(Circle().stroke(theme.bg, lineWidth: 3))
+                        .overlay(
+                            Image(systemName: "arrow.up.arrow.down")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(accentOn ? theme.accentText : theme.accent)
+                        )
+                        .shadow(color: Color.black.opacity(0.28), radius: 5, y: 2)
+                }
+
+            case .securityVaultPanel:
+                ServerSecurityVaultView(theme: theme, isPreviewMode: isPreviewMode)
+                    .frame(width: width, height: height)
             }
         }
         .frame(width: width, height: height)

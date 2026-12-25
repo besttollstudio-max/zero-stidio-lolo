@@ -764,7 +764,15 @@ struct ContentView: View {
 
             ForEach(staticPieces) { rawPiece in
                 if store.isPieceVisibleInPreview(rawPiece) {
-                    let resolved = store.resolvedPieceForPreview(rawPiece, onPageId: pageId)
+                    var resolved = store.resolvedPieceForPreview(rawPiece, onPageId: pageId)
+                if resolved.pieceType == .frame && resolved.kind == .securityVaultPanel {
+                    let pageBuilt = store.pages.first(where: { $0.id == pageId })?.builtHeight ?? 0
+                    let extraH = (pageBuilt > 100) ? max(0, Double(canvasHeight) - pageBuilt) : 0
+                    if extraH > 1 {
+                        resolved.height += extraH
+                        resolved.y += extraH / 2.0
+                    }
+                }
                     InteractivePreviewPieceView(
                         pageId: pageId,
                         resolvedPiece: resolved,
@@ -1035,7 +1043,7 @@ struct ContentView: View {
             }
             .buttonStyle(StudioTapScaleStyle())
 
-            Text("69 Khung · 255+ Icon · 600+ Nhãn · Tự Tạo Vô Hạn · Dựng App 1-1")
+            Text("78 Khung · 300+ Icon · 650+ Nhãn · Tự Tạo Vô Hạn · Dựng App 1-1")
                 .font(.system(size: 12))
                 .foregroundColor(store.theme.mutedText)
         }
