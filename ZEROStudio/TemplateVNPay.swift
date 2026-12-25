@@ -581,17 +581,28 @@ extension AppTemplateBuilder {
         let shAll = PageCraft(id: "vn_sh_all", name: "Tất Cả Tiện Ích", kind: .sheet, sheetHeight: 370)
         shAll.badge("Hệ sinh thái VNPAY", x: pad + 82, y: 34, w: 156, h: 24, style: .plainText, tone: .neutral)
         shAll.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .muted, tap: .goBack)
-        for r in 0..<3 {
+        let vnAllItems: [(String, String, StudioSemanticTone, String)] = [
+            ("qrcode.viewfinder", "VNPAY-QR", .red, "vn_scan"),
+            ("arrow.left.arrow.right", "Chuyển tiền", .accent, "vn_transfer"),
+            ("car.fill", "VNPAY Taxi", .accent, "vn_taxi"),
+            ("airplane", "Vé máy bay", .cyan, "vn_travel"),
+            ("bag.fill", "VnShop", .red, "vn_vnshop"),
+            ("ticket.fill", "Vé phim", .red, "vn_travel"),
+            ("building.2.fill", "Khách sạn", .accent, "vn_travel"),
+            ("shippingbox.fill", "Giao hàng", .green, "vn_taxi"),
+            ("bolt.fill", "Hóa đơn", .amber, "vn_sh_confirm"),
+            ("iphone", "Nạp ĐT", .accent, "vn_sh_confirm"),
+            ("gift.fill", "Ưu đãi", .red, "vn_deals"),
+            ("building.columns.fill", "Liên kết NH", .accent, "vn_sh_source")
+        ]
+        for (idx, it) in vnAllItems.enumerated() {
+            let r = idx / 4; let c = idx % 4
             let sy = 96.0 + Double(r) * 84.0
-            for c in 0..<4 {
-                let it = vnRows[r][c]
-                let sx = pad + 6 + svcW * (Double(c) + 0.5)
-                let dest = it.3 == "vn_sh_all" ? "vn_home" : it.3
-                let act: StudioTapActionType = dest.hasPrefix("vn_sh") ? .openSheet : .navigatePage
-                shAll.frame(.circleIcon, x: sx, y: sy - 8, w: 42, h: 42, border: .none, surface: .sunken, tap: act, targetPage: dest)
-                shAll.icon(it.0, x: sx, y: sy - 8, size: 20, tone: it.2, tap: act, targetPage: dest)
-                shAll.badge(it.1, x: sx, y: sy + 22, w: svcW - 2, h: 16, style: .plainText, tone: .neutral, tap: act, targetPage: dest)
-            }
+            let sx = pad + 6 + svcW * (Double(c) + 0.5)
+            let act: StudioTapActionType = it.3.hasPrefix("vn_sh") ? .openSheet : .navigatePage
+            shAll.frame(.circleIcon, x: sx, y: sy - 8, w: 42, h: 42, border: .none, surface: .sunken, tap: act, targetPage: it.3)
+            shAll.icon(it.0, x: sx, y: sy - 8, size: 20, tone: it.2)
+            shAll.badge(it.1, x: sx, y: sy + 22, w: svcW - 2, h: 16, style: .plainText, tone: .neutral)
         }
 
         return [

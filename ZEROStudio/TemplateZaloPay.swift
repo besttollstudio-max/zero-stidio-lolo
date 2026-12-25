@@ -553,17 +553,28 @@ extension AppTemplateBuilder {
         let shAll = PageCraft(id: "zp_sh_all", name: "Tất Cả Dịch Vụ", kind: .sheet, sheetHeight: 370)
         shAll.badge("Tất cả tiện ích ZaloPay", x: pad + 94, y: 34, w: 174, h: 24, style: .plainText, tone: .neutral)
         shAll.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .muted, tap: .goBack)
-        for r in 0..<3 {
+        let zpAllItems: [(String, String, StudioSemanticTone, String)] = [
+            ("arrow.left.arrow.right", "Chuyển tiền", .accent, "zp_transfer"),
+            ("building.columns.fill", "Chuyển NH", .accent, "zp_transfer"),
+            ("qrcode.viewfinder", "QR Đa Năng", .green, "zp_scan"),
+            ("qrcode", "QR của tôi", .cyan, "zp_myqr"),
+            ("heart.circle.fill", "Sinh lời", .green, "zp_saving"),
+            ("bolt.fill", "Hóa đơn", .amber, "zp_bills"),
+            ("iphone", "Nạp ĐT", .accent, "zp_sh_confirm"),
+            ("wifi", "Data 4G/5G", .green, "zp_sh_confirm"),
+            ("banknote.fill", "Trả góp", .cyan, "zp_bills"),
+            ("ticket.fill", "Vé phim", .amber, "zp_deals"),
+            ("gift.fill", "Ưu đãi", .red, "zp_deals"),
+            ("clock.arrow.circlepath", "Lịch sử", .neutral, "zp_hist")
+        ]
+        for (idx, it) in zpAllItems.enumerated() {
+            let r = idx / 4; let c = idx % 4
             let sy = 96.0 + Double(r) * 84.0
-            for c in 0..<4 {
-                let it = zpRows[r][c]
-                let sx = pad + 6 + svcW * (Double(c) + 0.5)
-                let dest = it.3 == "zp_sh_all" ? "zp_home" : it.3
-                let act: StudioTapActionType = dest.hasPrefix("zp_sh") ? .openSheet : .navigatePage
-                shAll.frame(.circleIcon, x: sx, y: sy - 8, w: 42, h: 42, border: .none, surface: .sunken, tap: act, targetPage: dest)
-                shAll.icon(it.0, x: sx, y: sy - 8, size: 20, tone: it.2, tap: act, targetPage: dest)
-                shAll.badge(it.1, x: sx, y: sy + 22, w: svcW - 2, h: 16, style: .plainText, tone: .neutral, tap: act, targetPage: dest)
-            }
+            let sx = pad + 6 + svcW * (Double(c) + 0.5)
+            let act: StudioTapActionType = it.3.hasPrefix("zp_sh") ? .openSheet : .navigatePage
+            shAll.frame(.circleIcon, x: sx, y: sy - 8, w: 42, h: 42, border: .none, surface: .sunken, tap: act, targetPage: it.3)
+            shAll.icon(it.0, x: sx, y: sy - 8, size: 20, tone: it.2)
+            shAll.badge(it.1, x: sx, y: sy + 22, w: svcW - 2, h: 16, style: .plainText, tone: .neutral)
         }
 
         return [
