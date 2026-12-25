@@ -65,24 +65,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
     case floatingDock   = "floating_dock"
     case sheetCard      = "sheet_card"
 
-    // 6. Khay Trong Suốt Cho Ô Nhỏ Đứng Riêng Ngoài Màn Hình
-    case freeTray       = "free_tray"
-
     var id: String { rawValue }
-
-    static var vaultCases: [StudioFrameKind] {
-        allCases.filter { $0 != .freeTray }
-    }
-
-    var canContainAtoms: Bool {
-        switch self {
-        case .heroCard, .mediumBanner, .containerBox, .media16x9,
-             .singleRow, .richRow, .topBar, .floatingDock, .sheetCard, .freeTray:
-            return true
-        default:
-            return false
-        }
-    }
 
     var category: StudioFrameCategory {
         switch self {
@@ -92,7 +75,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
             return .bento
         case .singleRow, .richRow, .inputField, .textArea, .segmentedBar, .dualButtons, .progressBar:
             return .bars
-        case .pillRow, .iconBoxRow, .circleFrame, .freeTray:
+        case .pillRow, .iconBoxRow, .circleFrame:
             return .micro
         case .topBar, .floatingDock, .sheetCard:
             return .nav
@@ -100,8 +83,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
     }
 
     var numberCode: String {
-        if self == .freeTray { return "KHAY" }
-        let idx = (Self.vaultCases.firstIndex(of: self) ?? 0) + 1
+        let idx = (Self.allCases.firstIndex(of: self) ?? 0) + 1
         return String(format: "%02d", idx)
     }
 
@@ -131,54 +113,52 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
         case .topBar:       return "Thanh Đầu Trang"
         case .floatingDock: return "Dock Đáy Lơ Lửng"
         case .sheetCard:    return "Khung Bảng Trượt"
-        case .freeTray:     return "Khay Ô Nhỏ Tự Do"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .heroCard:     return "Khung chính nổi bật — thả thoải mái ô nhỏ vào bên trong"
-        case .mediumBanner: return "Khung vừa — thả trạng thái, icon hoặc nút nhỏ vào trong"
-        case .containerBox: return "Vỏ bọc lớn chuyên chứa nhiều ô nhỏ xếp tự do bên trong"
-        case .media16x9:    return "Tỷ lệ ngang 16:9 để mã QR, ảnh hoặc thả ô nhỏ lên trên"
+        case .heroCard:     return "Khung chính nổi bật — kéo ô nhỏ đặt tự do lên trên"
+        case .mediumBanner: return "Khung vừa đựng trạng thái hoặc tin ghim"
+        case .containerBox: return "Vỏ bọc lớn chứa nhiều ô nhỏ xếp bất kỳ đâu"
+        case .media16x9:    return "Tỷ lệ ngang 16:9 để mã QR Bank hoặc ảnh"
         case .grid2x2:      return "4 ô vuông đều nhau làm trung tâm chức năng"
         case .split1x2:     return "2 ô vừa đặt cạnh nhau so sánh 2 chỉ số"
         case .cols1x3:      return "3 ô chỉ số gọn trên cùng 1 hàng ngang"
         case .shortcuts1x4: return "4 ô vuông nhỏ sát nhau làm lối tắt nhanh"
         case .bentoAsym:    return "1 ô đứng bên trái ghép khít 2 ô nhỏ bên phải"
         case .topPlusTwo:   return "1 khung dài phía trên khớp khít 2 ô vuông dưới"
-        case .carouselRow:  return "Dãy khung cuộn ngang cho gói dịch vụ hoặc thẻ VIP"
-        case .singleRow:    return "Thanh mỏng — có thể thả công tắc, icon, nhãn vào trong"
-        case .richRow:      return "Thanh cao 2 tầng — thả avatar, chữ & nút vào trong"
-        case .inputField:   return "Khung chìm tối hơn 1 tông để nhập chữ hoặc mật khẩu"
+        case .carouselRow:  return "Dãy khung vuốt ngang cho gói dịch vụ hoặc thẻ VIP"
+        case .singleRow:    return "Thanh mỏng cao 52pt cho menu hoặc công tắc gạt"
+        case .richRow:      return "Thanh cao 72pt cho dòng đơn hàng hoặc tài khoản"
+        case .inputField:   return "Khung chìm tối hơn 1 tông để nhập chữ"
         case .textArea:     return "Khung nhập nhiều dòng cho thông báo hoặc ghi chú"
-        case .segmentedBar: return "Thanh gạt 3 ngăn chuyển trạng thái gọn gàng"
+        case .segmentedBar: return "Thanh gạt 3 ngăn chuyển trạng thái"
         case .dualButtons:  return "Nút chính 65% nổi bật ghép nút phụ 35%"
         case .progressBar:  return "Khung chứa rãnh tiến độ đánh thức server / VIP"
-        case .pillRow:      return "Dãy 3 viên thuốc dính hàng — muốn 1 cái lẻ chọn bên Ô Nhỏ"
-        case .iconBoxRow:   return "Dãy 4 hộp icon — muốn 1 hộp lẻ chọn bên Ô Nhỏ"
+        case .pillRow:      return "Dãy 3 viên thuốc — muốn 1 cái lẻ chọn bên Ô Nhỏ"
+        case .iconBoxRow:   return "Dãy 4 hộp icon — muốn 1 cái lẻ chọn bên Ô Nhỏ"
         case .circleFrame:  return "Khung tròn cân đối cho avatar hoặc nút nguồn"
-        case .topBar:       return "Thanh tiêu đề mảnh — có thể thả nút/nhãn vào trong"
-        case .floatingDock: return "Thanh điều hướng nổi — có thể thả nút icon vào trong"
-        case .sheetCard:    return "Khung bảng trượt có vạch kéo — thả ô nhỏ vào trong"
-        case .freeTray:     return "Khay trong suốt gom các ô nhỏ nằm tự do ngoài màn hình"
+        case .topBar:       return "Thanh tiêu đề mảnh sát đỉnh màn hình"
+        case .floatingDock: return "Thanh điều hướng nổi lơ lửng cuối màn"
+        case .sheetCard:    return "Khung bo đỉnh có vạch kéo kiểu bảng trượt iOS"
         }
     }
 
     var baseHeight: CGFloat {
         switch self {
-        case .heroCard:     return 156
-        case .mediumBanner: return 94
-        case .containerBox: return 186
-        case .media16x9:    return 148
-        case .grid2x2:      return 196
-        case .split1x2:     return 104
+        case .heroCard:     return 168
+        case .mediumBanner: return 96
+        case .containerBox: return 196
+        case .media16x9:    return 152
+        case .grid2x2:      return 192
+        case .split1x2:     return 106
         case .cols1x3:      return 84
         case .shortcuts1x4: return 78
         case .bentoAsym:    return 172
         case .topPlusTwo:   return 176
         case .carouselRow:  return 112
-        case .singleRow:    return 54
+        case .singleRow:    return 52
         case .richRow:      return 74
         case .inputField:   return 48
         case .textArea:     return 104
@@ -188,63 +168,72 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
         case .pillRow:      return 34
         case .iconBoxRow:   return 48
         case .circleFrame:  return 76
-        case .topBar:       return 50
+        case .topBar:       return 48
         case .floatingDock: return 58
-        case .sheetCard:    return 146
-        case .freeTray:     return 44
+        case .sheetCard:    return 152
         }
+    }
+
+    var isFullWidthDefault: Bool {
+        self != .circleFrame
     }
 }
 
-struct StudioCanvasFrame: Identifiable, Equatable, Codable {
-    var id: String = "frm_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
-    var kind: StudioFrameKind
+// MARK: - Unified Free-Form Canvas Item (Large Frame OR Small Atom — Move & Resize ANYWHERE!)
+
+enum StudioCanvasItemType: String, Codable {
+    case frame = "frame"
+    case atom  = "atom"
+}
+
+struct StudioCanvasItem: Identifiable, Equatable, Codable {
+    var id: String = "itm_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
+    var itemType: StudioCanvasItemType
+    var frameKind: StudioFrameKind?
+    var atomKind: StudioAtomKind?
+
+    // Exact Free-Form Position (Center X/Y) & Size (Width/Height) in Canvas Points
+    var x: Double
+    var y: Double
+    var width: Double
+    var height: Double
+    var zIndex: Int
+
+    var isLocked: Bool = false
     var customRadius: Double? = nil
     var customBorder: StudioBorderStyle? = nil
     var customSurface: StudioSurfaceStyle? = nil
-    var heightScale: StudioHeightScale = .normal
+    var accentHighlight: Bool = false
+    var isToggledOn: Bool = true
+    var customLabel: String = ""
+    var customIcon: String = ""
 
-    // v1.1: Nested Small Atoms inside Container Frames
-    var children: [StudioChildAtom] = []
-    var innerLayout: StudioInnerLayout = .wrap
-    var innerPadding: Double = 14
-    var innerSpacing: Double = 8
-
-    init(
-        kind: StudioFrameKind,
-        children: [StudioChildAtom] = [],
-        innerLayout: StudioInnerLayout = .wrap,
-        innerPadding: Double = 14,
-        innerSpacing: Double = 8
-    ) {
-        self.kind = kind
-        self.children = children
-        self.innerLayout = innerLayout
-        self.innerPadding = innerPadding
-        self.innerSpacing = innerSpacing
+    var displayTitle: String {
+        if itemType == .atom, let ak = atomKind { return ak.title }
+        if itemType == .frame, let fk = frameKind { return fk.title }
+        return "Khung"
     }
 
-    enum CodingKeys: String, CodingKey {
-        case id, kind, customRadius, customBorder, customSurface, heightScale
-        case children, innerLayout, innerPadding, innerSpacing
+    var numberCode: String {
+        if itemType == .atom, let ak = atomKind { return ak.numberCode }
+        if itemType == .frame, let fk = frameKind { return fk.numberCode }
+        return "00"
     }
 
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decodeIfPresent(String.self, forKey: .id) ?? "frm_\(Int.random(in: 1000...9999))"
-        kind = try c.decodeIfPresent(StudioFrameKind.self, forKey: .kind) ?? .heroCard
-        customRadius = try c.decodeIfPresent(Double.self, forKey: .customRadius)
-        customBorder = try c.decodeIfPresent(StudioBorderStyle.self, forKey: .customBorder)
-        customSurface = try c.decodeIfPresent(StudioSurfaceStyle.self, forKey: .customSurface)
-        heightScale = try c.decodeIfPresent(StudioHeightScale.self, forKey: .heightScale) ?? .normal
-        children = try c.decodeIfPresent([StudioChildAtom].self, forKey: .children) ?? []
-        innerLayout = try c.decodeIfPresent(StudioInnerLayout.self, forKey: .innerLayout) ?? .wrap
-        innerPadding = try c.decodeIfPresent(Double.self, forKey: .innerPadding) ?? 14
-        innerSpacing = try c.decodeIfPresent(Double.self, forKey: .innerSpacing) ?? 8
+    var minWidth: CGFloat {
+        if itemType == .atom, let ak = atomKind { return ak.minSize.width }
+        return 64
+    }
+
+    var minHeight: CGFloat {
+        if itemType == .atom, let ak = atomKind { return ak.minSize.height }
+        return 30
     }
 
     func effectiveRadius(global: Double) -> CGFloat {
-        CGFloat(customRadius ?? global)
+        if let cr = customRadius { return CGFloat(cr) }
+        if itemType == .atom { return CGFloat(min(global, 14)) }
+        return CGFloat(global)
     }
 
     func effectiveBorder(global: StudioBorderStyle) -> StudioBorderStyle {
@@ -255,19 +244,27 @@ struct StudioCanvasFrame: Identifiable, Equatable, Codable {
         customSurface ?? global
     }
 
-    var effectiveHeight: CGFloat {
-        kind.baseHeight * heightScale.multiplier
+    var rect: CGRect {
+        CGRect(x: x - width / 2, y: y - height / 2, width: width, height: height)
     }
 }
 
-struct StudioWorkspaceSnapshot: Codable {
+struct StudioSnapResult {
+    var point: CGPoint
+    var guideX: CGFloat?
+    var guideY: CGFloat?
+}
+
+struct StudioWorkspaceSnapshotV2: Codable {
     var themeId: String
     var globalRadius: Double
     var globalBorder: StudioBorderStyle
     var globalSurface: StudioSurfaceStyle
-    var gapStyle: StudioGapStyle
-    var frames: [StudioCanvasFrame]
+    var snapEnabled: Bool
+    var items: [StudioCanvasItem]
 }
+
+// MARK: - Workspace Store (Free 360° Drag, Corner Resize, Magnetic Snap, Layers, Presets)
 
 @MainActor
 final class StudioWorkspaceStore: ObservableObject {
@@ -275,27 +272,28 @@ final class StudioWorkspaceStore: ObservableObject {
     @Published var globalRadius: Double = 18
     @Published var globalBorder: StudioBorderStyle = .thin
     @Published var globalSurface: StudioSurfaceStyle = .flat
-    @Published var gapStyle: StudioGapStyle = .regular
-    @Published var frames: [StudioCanvasFrame] = []
+    @Published var snapEnabled: Bool = true
+    @Published var items: [StudioCanvasItem] = []
 
-    @Published var selectedFrameId: String? = nil
+    @Published var selectedItemId: String? = nil
     @Published var isCleanPreview: Bool = false
     @Published var toastMessage: String? = nil
+    @Published var canvasSize: CGSize = CGSize(width: 390, height: 680)
 
-    private let storageKey = "zero_studio_v1_workspace"
+    private let storageKey = "zero_studio_v1_2_free_workspace"
     private var toastTask: Task<Void, Never>? = nil
 
     var theme: StudioThemePack {
         StudioThemeCatalog.pack(id: themeId)
     }
 
-    var selectedFrame: StudioCanvasFrame? {
-        guard let sid = selectedFrameId else { return nil }
-        return frames.first(where: { $0.id == sid })
+    var sortedItems: [StudioCanvasItem] {
+        items.sorted { $0.zIndex < $1.zIndex }
     }
 
-    var containerFrames: [StudioCanvasFrame] {
-        frames.filter { $0.kind.canContainAtoms }
+    var selectedItem: StudioCanvasItem? {
+        guard let sid = selectedItemId else { return nil }
+        return items.first(where: { $0.id == sid })
     }
 
     init() {
@@ -331,271 +329,394 @@ final class StudioWorkspaceStore: ObservableObject {
         save()
     }
 
-    func setGapStyle(_ gap: StudioGapStyle) {
+    func toggleSnap() {
         StudioHaptics.selection()
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) { gapStyle = gap }
+        snapEnabled.toggle()
         save()
+        showToast(snapEnabled ? "Nam châm căn hàng: BẬT" : "Nam châm căn hàng: TẮT")
     }
 
-    // MARK: - Large Frames CRUD
+    // MARK: - Spawning Large Frames & Small Atoms
+
+    private func nextFrameZ() -> Int {
+        let maxF = items.filter { $0.itemType == .frame }.map(\.zIndex).max() ?? 10
+        return min(95, maxF + 1)
+    }
+
+    private func nextAtomZ() -> Int {
+        let maxAll = items.map(\.zIndex).max() ?? 100
+        return max(100, maxAll + 1)
+    }
 
     func addFrame(_ kind: StudioFrameKind) {
         StudioHaptics.medium()
-        let item = StudioCanvasFrame(kind: kind)
-        withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
-            frames.append(item)
-            selectedFrameId = item.id
+        let cw = max(320, canvasSize.width)
+        let ch = max(540, canvasSize.height)
+        let w = kind.isFullWidthDefault ? Double(cw - 32) : Double(kind.baseHeight)
+        let h = Double(kind.baseHeight)
+
+        // Stack neatly below lowest existing large frame, or start at y = 16 + h/2
+        let existingFrames = items.filter { $0.itemType == .frame }
+        let lowestBottom = existingFrames.map { $0.y + $0.height / 2 }.max() ?? 4
+        var cy = lowestBottom + 14 + h / 2
+        if cy + h / 2 > Double(ch) - 86 {
+            cy = Double(ch) * 0.42
+        }
+
+        let item = StudioCanvasItem(
+            itemType: .frame,
+            frameKind: kind,
+            atomKind: nil,
+            x: Double(cw / 2),
+            y: cy,
+            width: w,
+            height: h,
+            zIndex: nextFrameZ()
+        )
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.80)) {
+            items.append(item)
+            selectedItemId = item.id
         }
         save()
-        showToast("+ Đã thêm: \(kind.title)")
+        showToast("+ Thêm khung: \(kind.title)")
     }
 
-    func updateFrame(_ id: String, mutate: (inout StudioCanvasFrame) -> Void) {
-        guard let idx = frames.firstIndex(where: { $0.id == id }) else { return }
-        mutate(&frames[idx])
+    func addAtom(_ kind: StudioAtomKind) {
+        StudioHaptics.medium()
+        let cw = max(320, canvasSize.width)
+        let ch = max(540, canvasSize.height)
+        let sz = kind.defaultSize
+        let w = min(Double(sz.width), Double(cw - 40))
+        let h = Double(sz.height)
+
+        // Smart spawn: if a Large Frame is currently selected, spawn right inside it!
+        var spawnX = Double(cw / 2)
+        var spawnY = Double(ch * 0.34)
+        if let sel = selectedItem, sel.itemType == .frame {
+            let countInside = items.filter { $0.itemType == .atom && sel.rect.contains(CGPoint(x: $0.x, y: $0.y)) }.count
+            let step = Double(countInside % 5) * 14.0
+            spawnX = min(sel.x + sel.width / 2 - w / 2 - 12, max(sel.x - sel.width / 2 + w / 2 + 12, sel.x - sel.width / 2 + w / 2 + 14 + step))
+            spawnY = min(sel.y + sel.height / 2 - h / 2 - 12, max(sel.y - sel.height / 2 + h / 2 + 12, sel.y - sel.height / 2 + h / 2 + 14 + step))
+        } else if let selAtom = selectedItem, selAtom.itemType == .atom {
+            spawnX = min(Double(cw) - w / 2 - 10, selAtom.x + 18)
+            spawnY = min(Double(ch) - h / 2 - 92, selAtom.y + 18)
+        } else if let firstFrame = sortedItems.first(where: { $0.itemType == .frame }) {
+            let countInside = items.filter { $0.itemType == .atom && firstFrame.rect.contains(CGPoint(x: $0.x, y: $0.y)) }.count
+            let step = Double(countInside % 5) * 14.0
+            spawnX = firstFrame.x + step - 14
+            spawnY = firstFrame.y + step - 14
+        }
+
+        let item = StudioCanvasItem(
+            itemType: .atom,
+            frameKind: nil,
+            atomKind: kind,
+            x: max(w / 2 + 6, min(Double(cw) - w / 2 - 6, spawnX)),
+            y: max(h / 2 + 6, min(Double(ch) - h / 2 - 12, spawnY)),
+            width: w,
+            height: h,
+            zIndex: nextAtomZ(),
+            accentHighlight: kind.defaultAccentHighlight
+        )
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+            items.append(item)
+            selectedItemId = item.id
+        }
+        save()
+        showToast("+ \(kind.title) — kéo đặt bất kỳ đâu!")
+    }
+
+    // MARK: - Free Move, Resize, Snap, Layer, Align
+
+    func computeSnap(for item: StudioCanvasItem, proposed: CGPoint) -> StudioSnapResult {
+        let cw = max(320, canvasSize.width)
+        let ch = max(540, canvasSize.height)
+        let halfW = CGFloat(item.width / 2)
+        let halfH = CGFloat(item.height / 2)
+
+        var cx = max(halfW + 4, min(cw - halfW - 4, proposed.x))
+        var cy = max(halfH + 4, min(ch - halfH - 4, proposed.y))
+
+        guard snapEnabled else {
+            return StudioSnapResult(point: CGPoint(x: cx, y: cy), guideX: nil, guideY: nil)
+        }
+
+        let threshold: CGFloat = 6.5
+        var bestDx = threshold + 1
+        var bestDy = threshold + 1
+        var snappedX = cx
+        var snappedY = cy
+        var guideX: CGFloat? = nil
+        var guideY: CGFloat? = nil
+
+        func testX(_ candidateCenter: CGFloat, guide: CGFloat) {
+            let d = abs(cx - candidateCenter)
+            if d < bestDx {
+                bestDx = d
+                snappedX = candidateCenter
+                guideX = guide
+            }
+        }
+        func testY(_ candidateCenter: CGFloat, guide: CGFloat) {
+            let d = abs(cy - candidateCenter)
+            if d < bestDy {
+                bestDy = d
+                snappedY = candidateCenter
+                guideY = guide
+            }
+        }
+
+        // 1. Canvas Center & Safe 16pt Margins
+        testX(cw / 2, guide: cw / 2)
+        testX(16 + halfW, guide: 16)
+        testX(cw - 16 - halfW, guide: cw - 16)
+        testY(16 + halfH, guide: 16)
+
+        // 2. Align with Other Items (Edges, Centers, AND Inner 14pt Padding of Large Frames!)
+        for other in items where other.id != item.id {
+            let oLeft = CGFloat(other.x - other.width / 2)
+            let oRight = CGFloat(other.x + other.width / 2)
+            let oTop = CGFloat(other.y - other.height / 2)
+            let oBottom = CGFloat(other.y + other.height / 2)
+            let oMidX = CGFloat(other.x)
+            let oMidY = CGFloat(other.y)
+
+            // Center alignment
+            testX(oMidX, guide: oMidX)
+            testY(oMidY, guide: oMidY)
+
+            // Same-edge alignment
+            testX(oLeft + halfW, guide: oLeft)
+            testX(oRight - halfW, guide: oRight)
+            testY(oTop + halfH, guide: oTop)
+            testY(oBottom - halfH, guide: oBottom)
+
+            // Side-by-side neat 10pt gap alignment
+            testX(oRight + 10 + halfW, guide: oRight + 10)
+            testX(oLeft - 10 - halfW, guide: oLeft - 10)
+            testY(oBottom + 10 + halfH, guide: oBottom + 10)
+            testY(oTop - 10 - halfH, guide: oTop - 10)
+
+            // Inner 14pt padding snap when dragging a Small Atom inside a Large Frame!
+            if item.itemType == .atom && other.itemType == .frame {
+                let pad: CGFloat = 14
+                testX(oLeft + pad + halfW, guide: oLeft + pad)
+                testX(oRight - pad - halfW, guide: oRight - pad)
+                testY(oTop + pad + halfH, guide: oTop + pad)
+                testY(oBottom - pad - halfH, guide: oBottom - pad)
+            }
+        }
+
+        return StudioSnapResult(
+            point: CGPoint(x: snappedX, y: snappedY),
+            guideX: guideX,
+            guideY: guideY
+        )
+    }
+
+    func setItemPosition(_ id: String, point: CGPoint, persist: Bool = false) {
+        guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
+        items[idx].x = Double(point.x)
+        items[idx].y = Double(point.y)
+        if persist { save() }
+    }
+
+    func setItemSize(_ id: String, size: CGSize, anchorTopLeft: CGPoint? = nil, persist: Bool = false) {
+        guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
+        let cw = max(320, canvasSize.width)
+        let ch = max(540, canvasSize.height)
+        let minW = items[idx].minWidth
+        let minH = items[idx].minHeight
+        let newW = max(minW, min(cw - 12, size.width))
+        let newH = max(minH, min(ch - 24, size.height))
+
+        items[idx].width = Double(newW)
+        items[idx].height = Double(newH)
+        if let tl = anchorTopLeft {
+            items[idx].x = Double(max(newW / 2 + 4, min(cw - newW / 2 - 4, tl.x + newW / 2)))
+            items[idx].y = Double(max(newH / 2 + 4, min(ch - newH / 2 - 4, tl.y + newH / 2)))
+        }
+        if persist { save() }
+    }
+
+    func nudgeItem(_ id: String, dx: CGFloat, dy: CGFloat) {
+        guard let idx = items.firstIndex(where: { $0.id == id }), !items[idx].isLocked else { return }
+        StudioHaptics.soft()
+        let cw = max(320, canvasSize.width)
+        let ch = max(540, canvasSize.height)
+        let hw = CGFloat(items[idx].width / 2)
+        let hh = CGFloat(items[idx].height / 2)
+        items[idx].x = Double(max(hw + 4, min(cw - hw - 4, CGFloat(items[idx].x) + dx)))
+        items[idx].y = Double(max(hh + 4, min(ch - hh - 4, CGFloat(items[idx].y) + dy)))
         save()
     }
 
-    func moveFrame(_ id: String, offset: Int) {
-        guard let idx = frames.firstIndex(where: { $0.id == id }) else { return }
-        let target = idx + offset
-        guard target >= 0 && target < frames.count else { return }
+    func updateItem(_ id: String, mutate: (inout StudioCanvasItem) -> Void) {
+        guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
+        mutate(&items[idx])
+        save()
+    }
+
+    func bringToFront(_ id: String) {
+        guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
         StudioHaptics.light()
+        let maxZ = items.map(\.zIndex).max() ?? 100
+        items[idx].zIndex = maxZ + 1
+        save()
+        showToast("Đã đưa lên trên cùng")
+    }
+
+    func sendToBack(_ id: String) {
+        guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
+        StudioHaptics.light()
+        let minZ = items.map(\.zIndex).min() ?? 10
+        items[idx].zIndex = minZ - 1
+        save()
+        showToast("Đã đưa xuống dưới cùng")
+    }
+
+    func alignSelectedHorizontal(_ mode: Int) {
+        // mode: 0 = Left, 1 = Center, 2 = Right (relative to underlying Large Frame if inside one, else Canvas!)
+        guard let id = selectedItemId, let idx = items.firstIndex(where: { $0.id == id }) else { return }
+        StudioHaptics.selection()
+        let it = items[idx]
+        let cw = max(320, canvasSize.width)
+
+        let hostFrame = items.filter { $0.id != id && $0.itemType == .frame && $0.rect.contains(CGPoint(x: it.x, y: it.y)) }
+            .sorted { $0.zIndex > $1.zIndex }.first
+
+        let minX = hostFrame != nil ? (hostFrame!.x - hostFrame!.width / 2 + 14) : 16.0
+        let maxX = hostFrame != nil ? (hostFrame!.x + hostFrame!.width / 2 - 14) : Double(cw - 16)
+        let midX = hostFrame != nil ? hostFrame!.x : Double(cw / 2)
+
+        withAnimation(.spring(response: 0.24, dampingFraction: 0.80)) {
+            switch mode {
+            case 0: items[idx].x = minX + it.width / 2
+            case 1: items[idx].x = midX
+            default: items[idx].x = maxX - it.width / 2
+            }
+        }
+        save()
+    }
+
+    func duplicateItem(_ id: String) {
+        guard let orig = items.first(where: { $0.id == id }) else { return }
+        StudioHaptics.medium()
+        let cw = max(320, canvasSize.width)
+        let ch = max(540, canvasSize.height)
+        var copy = orig
+        copy.id = "itm_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
+        copy.x = min(Double(cw) - copy.width / 2 - 8, orig.x + 18)
+        copy.y = min(Double(ch) - copy.height / 2 - 16, orig.y + 18)
+        copy.zIndex = (orig.itemType == .atom) ? nextAtomZ() : nextFrameZ()
         withAnimation(.spring(response: 0.26, dampingFraction: 0.80)) {
-            let item = frames.remove(at: idx)
-            frames.insert(item, at: target)
+            items.append(copy)
+            selectedItemId = copy.id
         }
         save()
+        showToast("Đã nhân đôi \(orig.displayTitle)")
     }
 
-    func duplicateFrame(_ id: String) {
-        guard let idx = frames.firstIndex(where: { $0.id == id }) else { return }
-        StudioHaptics.medium()
-        var copy = frames[idx]
-        copy.id = "frm_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
-        copy.children = copy.children.map { child in
-            var c = child
-            c.id = "atm_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
-            return c
-        }
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-            frames.insert(copy, at: idx + 1)
-            selectedFrameId = copy.id
-        }
-        save()
-        showToast("Đã nhân đôi khung")
-    }
-
-    func deleteFrame(_ id: String) {
-        guard let idx = frames.firstIndex(where: { $0.id == id }) else { return }
+    func deleteItem(_ id: String) {
+        guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
         StudioHaptics.light()
-        withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
-            frames.remove(at: idx)
-            if selectedFrameId == id { selectedFrameId = nil }
+        withAnimation(.easeOut(duration: 0.18)) {
+            items.remove(at: idx)
+            if selectedItemId == id { selectedItemId = nil }
         }
         save()
-        showToast("Đã xóa khung")
+        showToast("Đã xóa")
     }
 
-    func clearAllFrames() {
+    func clearAll() {
         StudioHaptics.medium()
-        withAnimation(.easeInOut(duration: 0.22)) {
-            frames.removeAll()
-            selectedFrameId = nil
+        withAnimation(.easeInOut(duration: 0.2)) {
+            items.removeAll()
+            selectedItemId = nil
         }
         save()
         showToast("Đã làm trống màn hình")
     }
 
-    // MARK: - Small Atoms CRUD (Nested inside Container OR Standalone Free Tray!)
-
-    func addAtom(_ kind: StudioAtomKind, toFrameId: String?) {
-        StudioHaptics.medium()
-        let atom = StudioChildAtom(kind: kind)
-
-        if let fid = toFrameId, let idx = frames.firstIndex(where: { $0.id == fid && $0.kind.canContainAtoms }) {
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.80)) {
-                frames[idx].children.append(atom)
-                selectedFrameId = fid
-            }
-            save()
-            showToast("+ Thả '\(kind.title)' vào \(frames[idx].kind.title)")
-        } else {
-            // Add to a standalone transparent Free Tray (if last frame is already a freeTray & selected, append to it; else create a fresh tray!)
-            if let sid = selectedFrameId,
-               let idx = frames.firstIndex(where: { $0.id == sid && $0.kind == .freeTray }) {
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.80)) {
-                    frames[idx].children.append(atom)
-                }
-                save()
-                showToast("+ Thêm '\(kind.title)' vào hàng tự do")
-            } else {
-                let tray = StudioCanvasFrame(kind: .freeTray, children: [atom], innerLayout: .wrap, innerPadding: 2, innerSpacing: 8)
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.80)) {
-                    frames.append(tray)
-                    selectedFrameId = tray.id
-                }
-                save()
-                showToast("+ Đã thêm ô nhỏ: \(kind.title)")
-            }
-        }
-    }
-
-    func updateAtom(frameId: String, atomId: String, mutate: (inout StudioChildAtom) -> Void) {
-        guard let fi = frames.firstIndex(where: { $0.id == frameId }),
-              let ai = frames[fi].children.firstIndex(where: { $0.id == atomId }) else { return }
-        mutate(&frames[fi].children[ai])
-        save()
-    }
-
-    func moveAtom(frameId: String, atomId: String, offset: Int) {
-        guard let fi = frames.firstIndex(where: { $0.id == frameId }),
-              let ai = frames[fi].children.firstIndex(where: { $0.id == atomId }) else { return }
-        let target = ai + offset
-        guard target >= 0 && target < frames[fi].children.count else { return }
-        StudioHaptics.light()
-        withAnimation(.spring(response: 0.24, dampingFraction: 0.80)) {
-            let item = frames[fi].children.remove(at: ai)
-            frames[fi].children.insert(item, at: target)
-        }
-        save()
-    }
-
-    func duplicateAtom(frameId: String, atomId: String) {
-        guard let fi = frames.firstIndex(where: { $0.id == frameId }),
-              let ai = frames[fi].children.firstIndex(where: { $0.id == atomId }) else { return }
-        StudioHaptics.medium()
-        var copy = frames[fi].children[ai]
-        copy.id = "atm_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
-        withAnimation(.spring(response: 0.26, dampingFraction: 0.80)) {
-            frames[fi].children.insert(copy, at: ai + 1)
-        }
-        save()
-        showToast("Đã nhân đôi ô nhỏ")
-    }
-
-    func deleteAtom(frameId: String, atomId: String) {
-        guard let fi = frames.firstIndex(where: { $0.id == frameId }),
-              let ai = frames[fi].children.firstIndex(where: { $0.id == atomId }) else { return }
-        StudioHaptics.light()
-        withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
-            frames[fi].children.remove(at: ai)
-            if frames[fi].kind == .freeTray && frames[fi].children.isEmpty {
-                let removedId = frames[fi].id
-                frames.remove(at: fi)
-                if selectedFrameId == removedId { selectedFrameId = nil }
-            }
-        }
-        save()
-        showToast("Đã xóa ô nhỏ")
-    }
-
-    func toggleAtomSwitch(frameId: String, atomId: String) {
-        guard let fi = frames.firstIndex(where: { $0.id == frameId }),
-              let ai = frames[fi].children.firstIndex(where: { $0.id == atomId }) else { return }
+    func toggleSwitch(_ id: String) {
+        guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
         StudioHaptics.selection()
         withAnimation(.spring(response: 0.22, dampingFraction: 0.72)) {
-            frames[fi].children[ai].isToggledOn.toggle()
+            items[idx].isToggledOn.toggle()
         }
         save()
     }
 
-    // MARK: - Starter Presets (Showcasing Nested Small Atoms Inside Containers!)
+    // MARK: - 3 Free-Form Starter Presets (Every Small Box Independently Movable!)
 
     func loadStarterPreset(_ index: Int) {
         StudioHaptics.success()
-        let built: [StudioCanvasFrame]
+        let cw = Double(max(320, canvasSize.width))
+        let cardW = cw - 32
+        let midX = cw / 2
+        let leftIn = 16.0 + 14.0
+        let rightIn = cw - 16.0 - 14.0
+
+        var built: [StudioCanvasItem] = []
         let label: String
+
         switch index {
         case 0:
-            // Hero Card with nested small atoms (Pill + Icon + Tag + Metric Hero + 2 Mini Buttons) + Bento 2x2 + Dock!
-            let hero = StudioCanvasFrame(
-                kind: .heroCard,
-                children: [
-                    StudioChildAtom(kind: .statusDotPill),
-                    StudioChildAtom(kind: .iconBoxSmall),
-                    StudioChildAtom(kind: .tagCompact),
-                    StudioChildAtom(kind: .metricHeroSlot, widthMode: .full),
-                    StudioChildAtom(kind: .btnPrimaryMini, widthMode: .half),
-                    StudioChildAtom(kind: .btnSecondaryMini, widthMode: .half)
-                ],
-                innerLayout: .wrap,
-                innerPadding: 14,
-                innerSpacing: 9
-            )
-            built = [
-                hero,
-                StudioCanvasFrame(kind: .grid2x2),
-                StudioCanvasFrame(kind: .floatingDock)
-            ]
-            label = "Mẫu Khung Lồng Ô Nhỏ + 2×2"
+            label = "Mẫu Hub 2×2 Tự Do"
+            // Hero Card (Background Layer z=10)
+            built.append(StudioCanvasItem(itemType: .frame, frameKind: .heroCard, atomKind: nil, x: midX, y: 106, width: cardW, height: 174, zIndex: 10))
+            // Small Atoms freely placed INSIDE Hero Card (z=101..106)
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .statusDotPill, x: leftIn + 56, y: 46, width: 112, height: 28, zIndex: 101, customLabel: "ONLINE · 28ms"))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .vipBadge, x: rightIn - 44, y: 46, width: 88, height: 28, zIndex: 102, accentHighlight: true, customLabel: "VIP 3"))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .metricHeroSlot, x: leftIn + 104, y: 104, width: 208, height: 48, zIndex: 103, customLabel: "2.950.000đ"))
+            let btnW = (cardW - 38) * 0.62
+            let btn2W = (cardW - 38) * 0.38
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .btnPrimaryMini, x: leftIn + btnW / 2, y: 162, width: btnW, height: 40, zIndex: 104, accentHighlight: true, customLabel: "+ Nạp Nhanh"))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .btnSecondaryMini, x: rightIn - btn2W / 2, y: 162, width: btn2W, height: 40, zIndex: 105, customLabel: "Đặt Đơn"))
+
+            // Bento 2×2 below
+            built.append(StudioCanvasItem(itemType: .frame, frameKind: .grid2x2, atomKind: nil, x: midX, y: 312, width: cardW, height: 204, zIndex: 11))
+            // 4 Icon Boxes dropped neatly into the 4 corners of Bento 2×2 (draggable anywhere!)
+            let halfTile = (cardW - 8) / 2
+            let t1Left = 16.0 + 14.0 + 21.0
+            let t2Left = 16.0 + halfTile + 8.0 + 14.0 + 21.0
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .iconBoxSmall, x: t1Left, y: 244, width: 42, height: 42, zIndex: 106, customIcon: "bolt.fill"))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .iconBoxSmall, x: t2Left, y: 244, width: 42, height: 42, zIndex: 107, customIcon: "shippingbox.fill"))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .iconBoxSmall, x: t1Left, y: 350, width: 42, height: 42, zIndex: 108, customIcon: "creditcard.fill"))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .iconBoxSmall, x: t2Left, y: 350, width: 42, height: 42, zIndex: 109, customIcon: "gift.fill"))
+
         case 1:
-            let adminBox = StudioCanvasFrame(
-                kind: .containerBox,
-                children: [
-                    StudioChildAtom(kind: .vipBadge),
-                    StudioChildAtom(kind: .countBubble),
-                    StudioChildAtom(kind: .switchToggle),
-                    StudioChildAtom(kind: .sparkChartMini, widthMode: .full),
-                    StudioChildAtom(kind: .metricTile, widthMode: .half),
-                    StudioChildAtom(kind: .metricTile, widthMode: .half),
-                    StudioChildAtom(kind: .progressThin, widthMode: .full)
-                ],
-                innerLayout: .wrap,
-                innerPadding: 14,
-                innerSpacing: 8
-            )
-            let rowBar = StudioCanvasFrame(
-                kind: .singleRow,
-                children: [
-                    StudioChildAtom(kind: .iconBoxSmall),
-                    StudioChildAtom(kind: .switchToggle)
-                ],
-                innerLayout: .wrap,
-                innerPadding: 10,
-                innerSpacing: 10
-            )
-            built = [
-                StudioCanvasFrame(kind: .topBar),
-                adminBox,
-                rowBar,
-                StudioCanvasFrame(kind: .dualButtons)
-            ]
-            label = "Mẫu Admin Lồng Linh Kiện"
+            label = "Mẫu Admin Tự Do"
+            built.append(StudioCanvasItem(itemType: .frame, frameKind: .containerBox, atomKind: nil, x: midX, y: 122, width: cardW, height: 204, zIndex: 10))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .statusDotPill, x: leftIn + 52, y: 48, width: 104, height: 28, zIndex: 101, customLabel: "SERVER ON"))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .switchToggle, x: rightIn - 25, y: 48, width: 50, height: 28, zIndex: 102))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .sparkChartMini, x: midX, y: 112, width: cardW - 28, height: 68, zIndex: 103))
+            let mW = (cardW - 44) / 3
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .metricTile, x: leftIn + mW / 2, y: 184, width: mW, height: 54, zIndex: 104, customLabel: "42 ONL"))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .metricTile, x: midX, y: 184, width: mW, height: 54, zIndex: 105, accentHighlight: true, customLabel: "18 ĐƠN"))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .metricTile, x: rightIn - mW / 2, y: 184, width: mW, height: 54, zIndex: 106, customLabel: "7/7 BOT"))
+
+            built.append(StudioCanvasItem(itemType: .frame, frameKind: .singleRow, atomKind: nil, x: midX, y: 266, width: cardW, height: 56, zIndex: 11))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .iconBoxSmall, x: leftIn + 19, y: 266, width: 38, height: 38, zIndex: 107, customIcon: "shield.fill"))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .titleBarSlot, x: leftIn + 114, y: 266, width: 132, height: 28, zIndex: 108, customLabel: "Chế độ bảo trì"))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .switchToggle, x: rightIn - 25, y: 266, width: 50, height: 28, zIndex: 109, isToggledOn: false))
+
         default:
-            let loginCard = StudioCanvasFrame(
-                kind: .containerBox,
-                children: [
-                    StudioChildAtom(kind: .iconBoxLarge),
-                    StudioChildAtom(kind: .titleBarSlot, widthMode: .full),
-                    StudioChildAtom(kind: .inputMini, widthMode: .full),
-                    StudioChildAtom(kind: .inputMini, widthMode: .full),
-                    StudioChildAtom(kind: .btnWidePrimary, widthMode: .full)
-                ],
-                innerLayout: .wrap,
-                innerPadding: 16,
-                innerSpacing: 10
-            )
-            let bottomTags = StudioCanvasFrame(
-                kind: .freeTray,
-                children: [
-                    StudioChildAtom(kind: .statusDotPill),
-                    StudioChildAtom(kind: .tagCompact)
-                ],
-                innerLayout: .wrap,
-                innerPadding: 2,
-                innerSpacing: 8
-            )
-            built = [loginCard, bottomTags]
-            label = "Mẫu Cổng Đăng Nhập Lồng Ô"
+            label = "Mẫu Cổng Đăng Nhập"
+            built.append(StudioCanvasItem(itemType: .frame, frameKind: .containerBox, atomKind: nil, x: midX, y: 256, width: cardW, height: 312, zIndex: 10))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .iconBoxLarge, x: leftIn + 28, y: 146, width: 56, height: 56, zIndex: 101, customIcon: "lock.fill"))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .titleBarSlot, x: leftIn + 100, y: 198, width: 200, height: 30, zIndex: 102, customLabel: "Đăng Nhập Nhanh"))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .inputMini, x: midX, y: 248, width: cardW - 28, height: 42, zIndex: 103, customLabel: "Tài khoản / ADMIN_KEY"))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .inputMini, x: midX, y: 300, width: cardW - 28, height: 42, zIndex: 104, customLabel: "••••••••••••"))
+            built.append(StudioCanvasItem(itemType: .atom, frameKind: nil, atomKind: .btnWidePrimary, x: midX, y: 364, width: cardW - 28, height: 46, zIndex: 105, accentHighlight: true, customLabel: "Đăng Nhập Ngay"))
         }
 
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
-            frames = built
-            selectedFrameId = built.first?.id
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+            items = built
+            selectedItemId = nil
         }
         save()
-        showToast("Đã nạp \(label)")
+        showToast("Đã nạp \(label) — chạm kéo mọi ô!")
     }
 
     func showToast(_ msg: String) {
@@ -614,13 +735,13 @@ final class StudioWorkspaceStore: ObservableObject {
     }
 
     private func save() {
-        let snap = StudioWorkspaceSnapshot(
+        let snap = StudioWorkspaceSnapshotV2(
             themeId: themeId,
             globalRadius: globalRadius,
             globalBorder: globalBorder,
             globalSurface: globalSurface,
-            gapStyle: gapStyle,
-            frames: frames
+            snapEnabled: snapEnabled,
+            items: items
         )
         if let data = try? JSONEncoder().encode(snap) {
             UserDefaults.standard.set(data, forKey: storageKey)
@@ -629,14 +750,14 @@ final class StudioWorkspaceStore: ObservableObject {
 
     private func load() {
         guard let data = UserDefaults.standard.data(forKey: storageKey),
-              let snap = try? JSONDecoder().decode(StudioWorkspaceSnapshot.self, from: data) else {
+              let snap = try? JSONDecoder().decode(StudioWorkspaceSnapshotV2.self, from: data) else {
             return
         }
         themeId = snap.themeId
         globalRadius = snap.globalRadius
         globalBorder = snap.globalBorder
         globalSurface = snap.globalSurface
-        gapStyle = snap.gapStyle
-        frames = snap.frames
+        snapEnabled = snap.snapEnabled
+        items = snap.items
     }
 }

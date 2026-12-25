@@ -134,216 +134,7 @@ struct StudioSurfaceShell<Content: View>: View {
     }
 }
 
-// MARK: - Container Interior That Renders Nested Small Atoms + Dashed Drop Zone
-
-struct StudioContainerAtomsCanvas: View {
-    let frame: StudioCanvasFrame
-    let theme: StudioThemePack
-    let globalRadius: Double
-    let globalBorder: StudioBorderStyle
-    let globalSurface: StudioSurfaceStyle
-    let isSelected: Bool
-    let isCleanPreview: Bool
-    let onTapAtom: (StudioChildAtom) -> Void
-    let onTapDropAdd: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: CGFloat(frame.innerSpacing)) {
-            if frame.kind == .sheetCard {
-                HStack {
-                    Spacer()
-                    Capsule()
-                        .fill(theme.mutedText.opacity(0.45))
-                        .frame(width: 40, height: 4.5)
-                    Spacer()
-                }
-                .padding(.bottom, 2)
-            }
-
-            if !frame.children.isEmpty {
-                innerAtomsArranged
-            }
-
-            if isSelected && !isCleanPreview {
-                Button(action: onTapDropAdd) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 11, weight: .bold))
-                        Text(frame.children.isEmpty ? "Thả ô nhỏ vào khung này" : "Thả thêm ô nhỏ vào đây")
-                            .font(.system(size: 11, weight: .semibold))
-                    }
-                    .foregroundColor(theme.accent)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 36)
-                    .background(theme.accent.opacity(0.06))
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(theme.accent.opacity(0.42), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                    )
-                }
-                .buttonStyle(StudioTapScaleStyle())
-                .padding(.top, frame.children.isEmpty ? 0 : 2)
-            }
-        }
-        .padding(CGFloat(frame.innerPadding))
-    }
-
-    @ViewBuilder
-    private var innerAtomsArranged: some View {
-        let sp = CGFloat(frame.innerSpacing)
-        switch frame.innerLayout {
-        case .wrap:
-            StudioWrapFlowLayout(spacing: sp) {
-                ForEach(frame.children) { atom in
-                    atomInteractiveTile(atom)
-                        .layoutValue(key: StudioAtomSpanKey.self, value: atom.widthMode)
-                }
-            }
-        case .vertical:
-            VStack(alignment: .leading, spacing: sp) {
-                ForEach(frame.children) { atom in
-                    atomInteractiveTile(atom)
-                }
-            }
-        case .grid2:
-            LazyVGrid(
-                columns: [GridItem(.flexible(), spacing: sp), GridItem(.flexible(), spacing: sp)],
-                alignment: .leading,
-                spacing: sp
-            ) {
-                ForEach(frame.children) { atom in
-                    atomInteractiveTile(atom)
-                }
-            }
-        }
-    }
-
-    private func atomInteractiveTile(_ atom: StudioChildAtom) -> some View {
-        StudioAtomView(
-            atom: atom,
-            theme: theme,
-            globalRadius: globalRadius,
-            globalBorder: globalBorder,
-            globalSurface: globalSurface
-        )
-        .contentShape(Rectangle())
-        .onTapGesture {
-            onTapAtom(atom)
-        }
-    }
-}
-
-// MARK: - Interactive Canvas Frame View (Supports Both Blank & Populated Container Frames!)
-
-struct StudioInteractiveCanvasFrameView: View {
-    let frame: StudioCanvasFrame
-    let theme: StudioThemePack
-    let globalRadius: Double
-    let globalBorder: StudioBorderStyle
-    let globalSurface: StudioSurfaceStyle
-    let isSelected: Bool
-    let isCleanPreview: Bool
-    let onTapAtom: (StudioChildAtom) -> Void
-    let onTapDropAdd: () -> Void
-
-    private var rad: CGFloat { frame.effectiveRadius(global: globalRadius) }
-    private var brd: StudioBorderStyle { frame.effectiveBorder(global: globalBorder) }
-    private var srf: StudioSurfaceStyle { frame.effectiveSurface(global: globalSurface) }
-
-    var body: some View {
-        if frame.kind == .freeTray {
-            // Transparent Free Tray for standalone small atoms sitting directly on screen!
-            StudioContainerAtomsCanvas(
-                frame: frame,
-                theme: theme,
-                globalRadius: globalRadius,
-                globalBorder: globalBorder,
-                globalSurface: globalSurface,
-                isSelected: isSelected,
-                isCleanPreview: isCleanPreview,
-                onTapAtom: onTapAtom,
-                onTapDropAdd: onTapDropAdd
-            )
-            .background(
-                Group {
-                    if isSelected && !isCleanPreview {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(theme.accent.opacity(0.04))
-                    }
-                }
-            )
-            .overlay(
-                Group {
-                    if isSelected && !isCleanPreview {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(theme.accent.opacity(0.65), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
-                    }
-                }
-            )
-        } else if frame.kind.canContainAtoms && (!frame.children.isEmpty || (isSelected && !isCleanPreview)) {
-            // Dynamic-Height Container Shell wrapping nested small atoms cleanly!
-            let effectiveRad = frame.kind == .floatingDock ? min(28, max(rad, 18)) : (frame.kind == .sheetCard ? max(rad, 18) : rad)
-            let isSunken = (frame.kind == .media16x9)
-            let shape = RoundedRectangle(cornerRadius: effectiveRad, style: .continuous)
-
-            StudioContainerAtomsCanvas(
-                frame: frame,
-                theme: theme,
-                globalRadius: globalRadius,
-                globalBorder: globalBorder,
-                globalSurface: globalSurface,
-                isSelected: isSelected,
-                isCleanPreview: isCleanPreview,
-                onTapAtom: onTapAtom,
-                onTapDropAdd: onTapDropAdd
-            )
-            .frame(maxWidth: .infinity, minHeight: frame.effectiveHeight, alignment: .topLeading)
-            .background(
-                StudioSurfaceShell(
-                    theme: theme,
-                    radius: effectiveRad,
-                    border: brd,
-                    surface: srf,
-                    isSunkenField: isSunken
-                ) {
-                    EmptyView()
-                }
-            )
-            .clipShape(shape)
-            .overlay(
-                Group {
-                    if isSelected && !isCleanPreview {
-                        RoundedRectangle(cornerRadius: effectiveRad + 2, style: .continuous)
-                            .stroke(theme.accent, lineWidth: 1.6)
-                            .padding(-3)
-                    }
-                }
-            )
-        } else {
-            // Pure Blank Frame (No nested children yet, or Multi-Cell Bento / Input / Bar)
-            StudioBlankFrameView(
-                kind: frame.kind,
-                theme: theme,
-                radius: rad,
-                border: brd,
-                surface: srf,
-                height: frame.effectiveHeight
-            )
-            .overlay(
-                Group {
-                    if isSelected && !isCleanPreview {
-                        RoundedRectangle(cornerRadius: rad + 2, style: .continuous)
-                            .stroke(theme.accent, lineWidth: 1.6)
-                            .padding(-3)
-                    }
-                }
-            )
-        }
-    }
-}
-
-// MARK: - 24 Pure Blank Architectural Frame Renderer (Used in Vault & Empty Frames)
+// MARK: - 24 Pure Blank Architectural Frame Renderer
 
 struct StudioBlankFrameView: View {
     let kind: StudioFrameKind
@@ -371,8 +162,8 @@ struct StudioBlankFrameView: View {
             case .containerBox:
                 StudioSurfaceShell(theme: theme, radius: radius, border: border, surface: surface) {
                     RoundedRectangle(cornerRadius: max(0, radius - 6), style: .continuous)
-                        .stroke(theme.border.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                        .padding(12)
+                        .stroke(theme.border.opacity(0.38), style: StrokeStyle(lineWidth: 0.9, dash: [4, 4]))
+                        .padding(10)
                 }
                 .frame(maxWidth: .infinity).frame(height: height)
 
@@ -380,7 +171,7 @@ struct StudioBlankFrameView: View {
                 StudioSurfaceShell(theme: theme, radius: radius, border: border, surface: surface, isSunkenField: true) {
                     Image(systemName: "photo")
                         .font(.system(size: 20, weight: .light))
-                        .foregroundColor(theme.mutedText.opacity(0.30))
+                        .foregroundColor(theme.mutedText.opacity(0.28))
                 }
                 .frame(maxWidth: .infinity).frame(height: height)
 
@@ -420,8 +211,8 @@ struct StudioBlankFrameView: View {
 
             case .carouselRow:
                 HStack(spacing: subGap) {
-                    blankCell().frame(width: 116)
-                    blankCell().frame(width: 116)
+                    blankCell().frame(width: 112)
+                    blankCell().frame(width: 112)
                     blankCell().frame(maxWidth: .infinity).opacity(0.55)
                 }
                 .frame(maxWidth: .infinity).frame(height: height)
@@ -473,7 +264,7 @@ struct StudioBlankFrameView: View {
 
             case .dualButtons:
                 GeometryReader { g in
-                    let primaryW = max(80, (g.size.width - subGap) * 0.64)
+                    let primaryW = max(60, (g.size.width - subGap) * 0.64)
                     HStack(spacing: subGap) {
                         StudioSurfaceShell(theme: theme, radius: innerR, border: border, surface: surface, isAccentFilled: true) { EmptyView() }
                             .frame(width: primaryW)
@@ -503,12 +294,11 @@ struct StudioBlankFrameView: View {
                 HStack(spacing: 8) {
                     StudioSurfaceShell(theme: theme, radius: 999, border: border, surface: surface, isPill: true) { EmptyView() }
                         .overlay(Capsule().stroke(theme.accent.opacity(0.55), lineWidth: 1))
-                        .frame(width: 82, height: height)
+                        .frame(maxWidth: .infinity).frame(height: height)
                     StudioSurfaceShell(theme: theme, radius: 999, border: border, surface: surface, isPill: true) { EmptyView() }
-                        .frame(width: 72, height: height)
+                        .frame(maxWidth: .infinity).frame(height: height)
                     StudioSurfaceShell(theme: theme, radius: 999, border: border, surface: surface, isPill: true) { EmptyView() }
-                        .frame(width: 64, height: height)
-                    Spacer(minLength: 0)
+                        .frame(maxWidth: .infinity).frame(height: height)
                 }
                 .frame(maxWidth: .infinity).frame(height: height)
 
@@ -518,7 +308,7 @@ struct StudioBlankFrameView: View {
                         StudioSurfaceShell(theme: theme, radius: max(4, innerR * 0.85), border: border, surface: surface) {
                             Circle()
                                 .fill(idx == 0 ? theme.accent.opacity(0.65) : theme.mutedText.opacity(0.28))
-                                .frame(width: 10, height: 10)
+                                .frame(width: 9, height: 9)
                         }
                         .frame(width: height, height: height)
                     }
@@ -527,14 +317,10 @@ struct StudioBlankFrameView: View {
                 .frame(maxWidth: .infinity).frame(height: height)
 
             case .circleFrame:
-                HStack {
-                    StudioSurfaceShell(theme: theme, radius: 999, border: border, surface: surface, isCircle: true) {
-                        Circle().stroke(theme.accent.opacity(0.35), lineWidth: 1).padding(8)
-                    }
-                    .frame(width: height, height: height)
-                    Spacer()
+                StudioSurfaceShell(theme: theme, radius: 999, border: border, surface: surface, isCircle: true) {
+                    Circle().stroke(theme.accent.opacity(0.35), lineWidth: 1).padding(8)
                 }
-                .frame(maxWidth: .infinity).frame(height: height)
+                .frame(width: height, height: height)
 
             // 5. ĐIỀU HƯỚNG & KHUNG NỔI (3)
             case .topBar:
@@ -553,7 +339,7 @@ struct StudioBlankFrameView: View {
 
             case .floatingDock:
                 StudioSurfaceShell(theme: theme, radius: min(28, max(radius, 18)), border: border, surface: surface) {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 10) {
                         ForEach(0..<4, id: \.self) { idx in
                             RoundedRectangle(cornerRadius: max(6, innerR * 0.7), style: .continuous)
                                 .fill(idx == 0 ? theme.accent.opacity(0.24) : theme.sunken.opacity(0.8))
@@ -561,7 +347,7 @@ struct StudioBlankFrameView: View {
                                     RoundedRectangle(cornerRadius: max(6, innerR * 0.7), style: .continuous)
                                         .stroke(idx == 0 ? theme.accent.opacity(0.6) : .clear, lineWidth: 0.9)
                                 )
-                                .frame(height: max(28, height - 18))
+                                .frame(height: max(26, height - 18))
                         }
                     }
                     .padding(.horizontal, 10)
@@ -576,11 +362,6 @@ struct StudioBlankFrameView: View {
                     }
                 }
                 .frame(maxWidth: .infinity).frame(height: height)
-
-            case .freeTray:
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(theme.border, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                    .frame(maxWidth: .infinity).frame(height: height)
             }
         }
     }
@@ -588,5 +369,47 @@ struct StudioBlankFrameView: View {
     private func blankCell(r: CGFloat? = nil) -> some View {
         StudioSurfaceShell(theme: theme, radius: r ?? radius, border: border, surface: surface) { EmptyView() }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+// MARK: - Unified Canvas Item Renderer (Dispatches Large Frame or Small Atom at Exact W x H)
+
+struct StudioCanvasItemBodyView: View {
+    let item: StudioCanvasItem
+    let theme: StudioThemePack
+    let globalRadius: Double
+    let globalBorder: StudioBorderStyle
+    let globalSurface: StudioSurfaceStyle
+
+    var body: some View {
+        let rad = item.effectiveRadius(global: globalRadius)
+        let brd = item.effectiveBorder(global: globalBorder)
+        let srf = item.effectiveSurface(global: globalSurface)
+
+        if item.itemType == .atom, let ak = item.atomKind {
+            StudioAtomView(
+                kind: ak,
+                theme: theme,
+                width: CGFloat(item.width),
+                height: CGFloat(item.height),
+                radius: rad,
+                border: brd,
+                surface: srf,
+                accentOn: item.accentHighlight,
+                isToggledOn: item.isToggledOn,
+                customLabel: item.customLabel,
+                customIcon: item.customIcon
+            )
+        } else if let fk = item.frameKind {
+            StudioBlankFrameView(
+                kind: fk,
+                theme: theme,
+                radius: rad,
+                border: brd,
+                surface: srf,
+                height: CGFloat(item.height)
+            )
+            .frame(width: CGFloat(item.width), height: CGFloat(item.height))
+        }
     }
 }

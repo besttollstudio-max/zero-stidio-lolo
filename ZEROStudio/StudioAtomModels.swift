@@ -44,72 +44,6 @@ enum StudioAtomCategory: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-enum StudioAtomWidthMode: String, CaseIterable, Identifiable, Codable {
-    case auto  = "auto"
-    case third = "third"
-    case half  = "half"
-    case full  = "full"
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .auto:  return "Tự co"
-        case .third: return "1/3"
-        case .half:  return "Nửa"
-        case .full:  return "Tràn"
-        }
-    }
-}
-
-enum StudioAtomSizeScale: String, CaseIterable, Identifiable, Codable {
-    case sm = "sm"
-    case md = "md"
-    case lg = "lg"
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .sm: return "Nhỏ"
-        case .md: return "Vừa"
-        case .lg: return "Lớn"
-        }
-    }
-
-    var factor: CGFloat {
-        switch self {
-        case .sm: return 0.84
-        case .md: return 1.00
-        case .lg: return 1.22
-        }
-    }
-}
-
-enum StudioInnerLayout: String, CaseIterable, Identifiable, Codable {
-    case wrap     = "wrap"
-    case vertical = "vertical"
-    case grid2    = "grid2"
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .wrap:     return "Tự Xếp Ngang"
-        case .vertical: return "Xếp Dọc"
-        case .grid2:    return "Lưới 2 Cột"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .wrap:     return "rectangle.grid.3x2"
-        case .vertical: return "rectangle.split.1x2"
-        case .grid2:    return "square.grid.2x2"
-        }
-    }
-}
-
 // MARK: - 36 Separated Individual Small Frames / Sub-Components
 
 enum StudioAtomKind: String, CaseIterable, Identifiable, Codable {
@@ -210,8 +144,8 @@ enum StudioAtomKind: String, CaseIterable, Identifiable, Codable {
 
         case .metricHeroSlot:   return "Khung Số Lớn"
         case .metricTile:       return "1 Ô Chỉ Số"
-        case .titleBarSlot:     return "Thanh Tiêu Đề"
-        case .subtitleSlot:     return "Thanh Chữ Phụ"
+        case .titleBarSlot:     return "Ô Tiêu Đề"
+        case .subtitleSlot:     return "Ô Chữ Phụ"
         case .kvRowSlot:        return "Dòng Trái–Phải"
         case .sparkChartMini:   return "Biểu Đồ Cột"
 
@@ -225,25 +159,69 @@ enum StudioAtomKind: String, CaseIterable, Identifiable, Codable {
         case .subCardBox:       return "1 Thẻ Con Lẻ"
         case .subSquareTile:    return "1 Ô Vuông Con"
         case .dividerLine:      return "Đường Ngăn"
-        case .spacerGap:        return "Khoảng Trống"
+        case .spacerGap:        return "Ô Nét Đứt"
         case .chevronRowMini:   return "Dòng Mũi Tên >"
         case .alertStripMini:   return "Dải Cảnh Báo"
         }
     }
 
-    var defaultWidthMode: StudioAtomWidthMode {
+    // Exact compact default size in points (NEVER stretches uncontrollably!)
+    var defaultSize: CGSize {
         switch self {
-        case .pillSingle, .statusDotPill, .vipBadge, .tagCompact, .countBubble, .livePulseDot,
-             .iconBoxSmall, .iconBoxLarge, .iconCircle, .avatarSmall, .avatarLarge, .qrMiniBox,
-             .btnPrimaryMini, .btnSecondaryMini, .switchToggle, .stepperCounter:
-            return .auto
-        case .metricTile, .subSquareTile:
-            return .half
-        case .btnWidePrimary, .btnWideOutline, .metricHeroSlot, .titleBarSlot, .subtitleSlot,
-             .kvRowSlot, .sparkChartMini, .inputMini, .searchMini, .dropdownMini,
-             .progressThin, .sliderBarMini, .codeCopySlot, .subCardBox,
-             .dividerLine, .spacerGap, .chevronRowMini, .alertStripMini:
-            return .full
+        case .pillSingle:       return CGSize(width: 84,  height: 28)
+        case .statusDotPill:    return CGSize(width: 96,  height: 28)
+        case .vipBadge:         return CGSize(width: 84,  height: 28)
+        case .tagCompact:       return CGSize(width: 78,  height: 26)
+        case .countBubble:      return CGSize(width: 38,  height: 28)
+        case .livePulseDot:     return CGSize(width: 28,  height: 28)
+
+        case .iconBoxSmall:     return CGSize(width: 40,  height: 40)
+        case .iconBoxLarge:     return CGSize(width: 56,  height: 56)
+        case .iconCircle:       return CGSize(width: 42,  height: 42)
+        case .avatarSmall:      return CGSize(width: 38,  height: 38)
+        case .avatarLarge:      return CGSize(width: 58,  height: 58)
+        case .qrMiniBox:        return CGSize(width: 72,  height: 72)
+
+        case .btnPrimaryMini:   return CGSize(width: 118, height: 38)
+        case .btnSecondaryMini: return CGSize(width: 96,  height: 38)
+        case .btnWidePrimary:   return CGSize(width: 256, height: 44)
+        case .btnWideOutline:   return CGSize(width: 256, height: 42)
+        case .switchToggle:     return CGSize(width: 50,  height: 28)
+        case .stepperCounter:   return CGSize(width: 88,  height: 32)
+
+        case .metricHeroSlot:   return CGSize(width: 190, height: 50)
+        case .metricTile:       return CGSize(width: 108, height: 64)
+        case .titleBarSlot:     return CGSize(width: 164, height: 32)
+        case .subtitleSlot:     return CGSize(width: 184, height: 28)
+        case .kvRowSlot:        return CGSize(width: 230, height: 36)
+        case .sparkChartMini:   return CGSize(width: 184, height: 64)
+
+        case .inputMini:        return CGSize(width: 236, height: 40)
+        case .searchMini:       return CGSize(width: 236, height: 38)
+        case .dropdownMini:     return CGSize(width: 168, height: 38)
+        case .progressThin:     return CGSize(width: 220, height: 22)
+        case .sliderBarMini:    return CGSize(width: 200, height: 28)
+        case .codeCopySlot:     return CGSize(width: 210, height: 38)
+
+        case .subCardBox:       return CGSize(width: 152, height: 76)
+        case .subSquareTile:    return CGSize(width: 92,  height: 92)
+        case .dividerLine:      return CGSize(width: 240, height: 14)
+        case .spacerGap:        return CGSize(width: 120, height: 56)
+        case .chevronRowMini:   return CGSize(width: 240, height: 40)
+        case .alertStripMini:   return CGSize(width: 240, height: 38)
+        }
+    }
+
+    var minSize: CGSize {
+        switch self {
+        case .livePulseDot, .countBubble:
+            return CGSize(width: 24, height: 24)
+        case .dividerLine:
+            return CGSize(width: 40, height: 10)
+        case .progressThin:
+            return CGSize(width: 60, height: 14)
+        default:
+            return CGSize(width: 28, height: 24)
         }
     }
 
@@ -257,31 +235,9 @@ enum StudioAtomKind: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-struct StudioChildAtom: Identifiable, Equatable, Codable {
-    var id: String = "atm_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
-    var kind: StudioAtomKind
-    var widthMode: StudioAtomWidthMode
-    var sizeScale: StudioAtomSizeScale = .md
-    var accentHighlight: Bool
-    var customRadius: Double? = nil
-    var customBorder: StudioBorderStyle? = nil
-    var customSurface: StudioSurfaceStyle? = nil
-    var isToggledOn: Bool = true
-    var customLabel: String = ""
-    var customIcon: String = ""
-
-    init(kind: StudioAtomKind, widthMode: StudioAtomWidthMode? = nil, accentHighlight: Bool? = nil, customLabel: String = "", customIcon: String = "") {
-        self.kind = kind
-        self.widthMode = widthMode ?? kind.defaultWidthMode
-        self.accentHighlight = accentHighlight ?? kind.defaultAccentHighlight
-        self.customLabel = customLabel
-        self.customIcon = customIcon
-    }
-}
-
 enum StudioAtomIconCatalog {
     static let quickIcons: [String] = [
-        "", "bolt.fill", "sparkles", "lock.fill", "shield.fill",
+        "", "none", "bolt.fill", "sparkles", "crown.fill", "lock.fill", "shield.fill",
         "creditcard.fill", "shippingbox.fill", "person.fill",
         "bell.fill", "gearshape.fill", "gift.fill", "star.fill",
         "plus", "checkmark", "arrow.clockwise", "qrcode"

@@ -62,8 +62,7 @@ struct StudioGlobalStyleSheet: View {
                                 }
                                 Slider(
                                     value: Binding(get: { store.globalRadius }, set: { store.setGlobalRadius($0) }),
-                                    in: 0...32,
-                                    step: 1
+                                    in: 0...32, step: 1
                                 )
                                 .tint(store.theme.accent)
                             }
@@ -109,22 +108,29 @@ struct StudioGlobalStyleSheet: View {
                             }
                         }
 
-                        sectionBlock("ĐỘ THOÁNG GIỮA CÁC KHUNG") {
-                            HStack(spacing: 8) {
-                                ForEach(StudioGapStyle.allCases) { g in
-                                    let on = store.gapStyle == g
-                                    Button(action: { store.setGapStyle(g) }) {
-                                        Text(g.title)
-                                            .font(.system(size: 12.5, weight: on ? .bold : .medium))
-                                            .foregroundColor(on ? .black : .white)
-                                            .frame(maxWidth: .infinity).frame(height: 38)
-                                            .background(on ? store.theme.accent : store.theme.card)
-                                            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-                                            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(on ? store.theme.accent : store.theme.border, lineWidth: 1))
+                        sectionBlock("NAM CHÂM HÚT THẲNG HÀNG") {
+                            Button(action: { store.toggleSnap() }) {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Tự hút lề & tâm khung")
+                                            .font(.system(size: 13.5, weight: .semibold)).foregroundColor(.white)
+                                        Text("Hiện tia căn hàng khi kéo ô nhỏ vào khung to")
+                                            .font(.system(size: 11)).foregroundColor(store.theme.mutedText)
                                     }
-                                    .buttonStyle(StudioTapScaleStyle())
+                                    Spacer()
+                                    Text(store.snapEnabled ? "BẬT" : "TẮT")
+                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                        .foregroundColor(store.snapEnabled ? .black : store.theme.mutedText)
+                                        .padding(.horizontal, 12).frame(height: 28)
+                                        .background(store.snapEnabled ? store.theme.second : store.theme.sunken)
+                                        .clipShape(Capsule())
                                 }
+                                .padding(13)
+                                .background(store.theme.card)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(store.theme.border, lineWidth: 1))
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                     .padding(16)
@@ -168,366 +174,215 @@ struct StudioGlobalStyleSheet: View {
     }
 }
 
-// MARK: - 2. Large / Container Frame Inspector Sheet
+// MARK: - 2. Unified Item Inspector Sheet (For ANY Large Frame OR Small Box!)
 
-struct StudioFrameInspectorSheet: View {
+struct StudioItemInspectorSheet: View {
     @ObservedObject var store: StudioWorkspaceStore
-    let frameId: String
-    let onOpenAtomVault: () -> Void
-    let onEditAtom: (String) -> Void
+    let itemId: String
     @Environment(\.dismiss) private var dismiss
 
-    private var frame: StudioCanvasFrame? {
-        store.frames.first(where: { $0.id == frameId })
-    }
-
-    private var frameIndex: Int? {
-        store.frames.firstIndex(where: { $0.id == frameId })
+    private var item: StudioCanvasItem? {
+        store.items.first(where: { $0.id == itemId })
     }
 
     var body: some View {
         NavigationView {
             ZStack {
                 store.theme.bg.ignoresSafeArea()
-                if let item = frame {
+                if let it = item {
                     ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 18) {
-                            // Top Bar Actions (Up / Down / Duplicate / Delete)
-                            HStack(spacing: 8) {
-                                let idx = frameIndex ?? 0
-                                actionTile("Lên", icon: "arrow.up", disabled: idx == 0) {
-                                    store.moveFrame(frameId, offset: -1)
+                        VStack(alignment: .leading, spacing: 16) {
+                            // Top Action Row (Layer Up / Layer Down / Duplicate / Lock / Delete)
+                            HStack(spacing: 7) {
+                                actionBtn("Lên trên", icon: "square.3.layers.3d.top.filled") {
+                                    store.bringToFront(itemId)
                                 }
-                                actionTile("Xuống", icon: "arrow.down", disabled: idx >= store.frames.count - 1) {
-                                    store.moveFrame(frameId, offset: 1)
+                                actionBtn("Xuống dưới", icon: "square.3.layers.3d.bottom.filled") {
+                                    store.sendToBack(itemId)
                                 }
-                                actionTile("Nhân đôi", icon: "plus.square.on.square", disabled: false) {
-                                    store.duplicateFrame(frameId)
+                                actionBtn("Nhân đôi", icon: "plus.square.on.square") {
+                                    store.duplicateItem(itemId)
                                 }
-                                actionTile("Xóa", icon: "trash", tint: Color(studioHex: "#F8525E"), disabled: false) {
-                                    store.deleteFrame(frameId)
+                                actionBtn(it.isLocked ? "Mở khóa" : "Khóa", icon: it.isLocked ? "lock.fill" : "lock.open", tint: it.isLocked ? store.theme.accent : nil) {
+                                    StudioHaptics.selection()
+                                    store.updateItem(itemId) { $0.isLocked.toggle() }
+                                }
+                                actionBtn("Xóa", icon: "trash", tint: Color(studioHex: "#F8525E")) {
+                                    store.deleteItem(itemId)
                                     dismiss()
                                 }
                             }
 
-                            // Container Atom Management Section (if container frame!)
-                            if item.kind.canContainAtoms {
+                            // Quick Horizontal Align & 4-Way Precision Nudge
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("CĂN HÀNG & DỊCH CHUYỂN TINH CHỈNH")
+                                    .font(.system(size: 9.8, weight: .bold, design: .monospaced))
+                                    .foregroundColor(store.theme.mutedText)
+
+                                HStack(spacing: 7) {
+                                    alignPill("Căn Trái", icon: "align.horizontal.left") { store.alignSelectedHorizontal(0) }
+                                    alignPill("Căn Giữa", icon: "align.horizontal.center") { store.alignSelectedHorizontal(1) }
+                                    alignPill("Căn Phải", icon: "align.horizontal.right") { store.alignSelectedHorizontal(2) }
+                                }
+
+                                HStack(spacing: 8) {
+                                    nudgeBtn("arrow.left",  dx: -4, dy: 0)
+                                    nudgeBtn("arrow.up",    dx: 0,  dy: -4)
+                                    nudgeBtn("arrow.down",  dx: 0,  dy: 4)
+                                    nudgeBtn("arrow.right", dx: 4,  dy: 0)
+                                }
+                            }
+                            .padding(13)
+                            .background(store.theme.card)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(store.theme.border, lineWidth: 1))
+
+                            // Exact Width & Height Sliders
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack {
+                                    Text("KÍCH THƯỚC (KÉO GÓC PHẢI ĐỂ CO GIÃN NHANH)")
+                                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                        .foregroundColor(store.theme.mutedText)
+                                    Spacer()
+                                    Text("\(Int(it.width)) × \(Int(it.height))")
+                                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                        .foregroundColor(store.theme.accent)
+                                }
+
+                                HStack(spacing: 10) {
+                                    Text("W").font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundColor(store.theme.mutedText).frame(width: 16)
+                                    Slider(
+                                        value: Binding(
+                                            get: { it.width },
+                                            set: { v in store.setItemSize(itemId, size: CGSize(width: v, height: it.height), persist: true) }
+                                        ),
+                                        in: Double(it.minWidth)...Double(max(320, store.canvasSize.width) - 16),
+                                        step: 2
+                                    )
+                                    .tint(store.theme.accent)
+                                }
+
+                                HStack(spacing: 10) {
+                                    Text("H").font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundColor(store.theme.mutedText).frame(width: 16)
+                                    Slider(
+                                        value: Binding(
+                                            get: { it.height },
+                                            set: { v in store.setItemSize(itemId, size: CGSize(width: it.width, height: v), persist: true) }
+                                        ),
+                                        in: Double(it.minHeight)...420,
+                                        step: 2
+                                    )
+                                    .tint(store.theme.second)
+                                }
+                            }
+                            .padding(13)
+                            .background(store.theme.card)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(store.theme.border, lineWidth: 1))
+
+                            // Optional Text, Icon & Accent Highlight (For Small Boxes)
+                            if it.itemType == .atom {
                                 VStack(alignment: .leading, spacing: 10) {
                                     HStack {
-                                        Text("Ô NHỎ BÊN TRONG (\(item.children.count))")
-                                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                            .foregroundColor(store.theme.second)
+                                        Text("CHỮ & ICON TÙY CHỌN (ĐỂ TRỐNG = KHUNG SẠCH)")
+                                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                            .foregroundColor(store.theme.mutedText)
                                         Spacer()
                                         Button(action: {
-                                            dismiss()
-                                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-                                                onOpenAtomVault()
-                                            }
+                                            StudioHaptics.selection()
+                                            store.updateItem(itemId) { $0.accentHighlight.toggle() }
                                         }) {
-                                            HStack(spacing: 4) {
-                                                Image(systemName: "plus").font(.system(size: 10, weight: .bold))
-                                                Text("Thêm Ô Nhỏ").font(.system(size: 11, weight: .bold))
-                                            }
-                                            .foregroundColor(.black)
-                                            .padding(.horizontal, 11).frame(height: 28)
-                                            .background(store.theme.accent)
-                                            .clipShape(Capsule())
+                                            Text(it.accentHighlight ? "Màu Nhấn: BẬT" : "Màu Nhấn: TẮT")
+                                                .font(.system(size: 10, weight: .bold))
+                                                .foregroundColor(it.accentHighlight ? .black : store.theme.accent)
+                                                .padding(.horizontal, 9).frame(height: 24)
+                                                .background(it.accentHighlight ? store.theme.accent : store.theme.sunken)
+                                                .clipShape(Capsule())
                                         }
                                         .buttonStyle(.plain)
                                     }
 
-                                    // Inner Layout Switcher
-                                    HStack(spacing: 6) {
-                                        ForEach(StudioInnerLayout.allCases) { lay in
-                                            let on = item.innerLayout == lay
-                                            Button(action: {
-                                                StudioHaptics.selection()
-                                                withAnimation(.easeInOut(duration: 0.18)) {
-                                                    store.updateFrame(frameId) { $0.innerLayout = lay }
-                                                }
-                                            }) {
-                                                HStack(spacing: 4) {
-                                                    Image(systemName: lay.icon).font(.system(size: 10))
-                                                    Text(lay.title).font(.system(size: 10.5, weight: on ? .bold : .medium)).lineLimit(1)
-                                                }
-                                                .foregroundColor(on ? .black : .white)
-                                                .frame(maxWidth: .infinity).frame(height: 32)
-                                                .background(on ? store.theme.second : store.theme.sunken)
-                                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                                                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(on ? store.theme.second : store.theme.border, lineWidth: 0.9))
+                                    HStack(spacing: 8) {
+                                        TextField("Gõ chữ tùy chọn (vd: VIP 3, + Nạp)...", text: Binding(
+                                            get: { it.customLabel },
+                                            set: { v in store.updateItem(itemId) { $0.customLabel = v } }
+                                        ))
+                                        .font(.system(size: 13))
+                                        .foregroundColor(.white)
+                                        .padding(.horizontal, 12).frame(height: 38)
+                                        .background(store.theme.sunken)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(store.theme.border, lineWidth: 1))
+
+                                        if !it.customLabel.isEmpty {
+                                            Button(action: { store.updateItem(itemId) { $0.customLabel = "" } }) {
+                                                Image(systemName: "xmark.circle.fill").foregroundColor(store.theme.mutedText)
                                             }
                                             .buttonStyle(.plain)
                                         }
                                     }
 
-                                    // Inner Padding & Spacing Sliders
-                                    HStack(spacing: 12) {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text("Đệm lề: \(Int(item.innerPadding))pt")
-                                                .font(.system(size: 9.5, design: .monospaced))
-                                                .foregroundColor(store.theme.mutedText)
-                                            Slider(
-                                                value: Binding(
-                                                    get: { item.innerPadding },
-                                                    set: { v in store.updateFrame(frameId) { $0.innerPadding = v } }
-                                                ),
-                                                in: 0...28, step: 2
-                                            ).tint(store.theme.second)
-                                        }
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text("Khoảng cách: \(Int(item.innerSpacing))pt")
-                                                .font(.system(size: 9.5, design: .monospaced))
-                                                .foregroundColor(store.theme.mutedText)
-                                            Slider(
-                                                value: Binding(
-                                                    get: { item.innerSpacing },
-                                                    set: { v in store.updateFrame(frameId) { $0.innerSpacing = v } }
-                                                ),
-                                                in: 4...20, step: 1
-                                            ).tint(store.theme.second)
-                                        }
-                                    }
-
-                                    // List of Child Atoms inside this Container
-                                    if !item.children.isEmpty {
-                                        VStack(spacing: 6) {
-                                            ForEach(Array(item.children.enumerated()), id: \.element.id) { cIdx, child in
-                                                HStack(spacing: 8) {
-                                                    Text("\(cIdx + 1)")
-                                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                                        .foregroundColor(store.theme.accent)
-                                                        .frame(width: 20)
-                                                    VStack(alignment: .leading, spacing: 1) {
-                                                        Text(child.customLabel.isEmpty ? child.kind.title : "\(child.kind.title) · \(child.customLabel)")
-                                                            .font(.system(size: 12, weight: .semibold))
-                                                            .foregroundColor(.white)
-                                                            .lineLimit(1)
-                                                        Text("\(child.widthMode.title) · Cỡ \(child.sizeScale.title)")
-                                                            .font(.system(size: 9.5, design: .monospaced))
-                                                            .foregroundColor(store.theme.mutedText)
-                                                    }
-                                                    Spacer()
-                                                    Button(action: {
-                                                        dismiss()
-                                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-                                                            onEditAtom(child.id)
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        HStack(spacing: 6) {
+                                            ForEach(StudioAtomIconCatalog.quickIcons, id: \.self) { sym in
+                                                let on = it.customIcon == sym
+                                                Button(action: {
+                                                    StudioHaptics.selection()
+                                                    store.updateItem(itemId) { $0.customIcon = sym }
+                                                }) {
+                                                    Group {
+                                                        if sym.isEmpty {
+                                                            Text("Mặc định").font(.system(size: 10, weight: .semibold)).padding(.horizontal, 8)
+                                                        } else if sym == "none" {
+                                                            Text("Ẩn icon").font(.system(size: 10, weight: .semibold)).padding(.horizontal, 8)
+                                                        } else {
+                                                            Image(systemName: sym).font(.system(size: 13, weight: .semibold)).frame(width: 34)
                                                         }
-                                                    }) {
-                                                        Image(systemName: "slider.horizontal.3")
-                                                            .font(.system(size: 12))
-                                                            .foregroundColor(store.theme.accent)
-                                                            .frame(width: 28, height: 28)
-                                                            .background(store.theme.sunken)
-                                                            .clipShape(Circle())
                                                     }
-                                                    .buttonStyle(.plain)
-
-                                                    Button(action: { store.deleteAtom(frameId: frameId, atomId: child.id) }) {
-                                                        Image(systemName: "xmark")
-                                                            .font(.system(size: 10.5, weight: .bold))
-                                                            .foregroundColor(Color(studioHex: "#F8525E"))
-                                                            .frame(width: 28, height: 28)
-                                                            .background(store.theme.sunken)
-                                                            .clipShape(Circle())
-                                                    }
-                                                    .buttonStyle(.plain)
-                                                }
-                                                .padding(.horizontal, 10).padding(.vertical, 8)
-                                                .background(store.theme.sunken.opacity(0.75))
-                                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                            }
-                                        }
-                                    }
-                                }
-                                .padding(13)
-                                .background(store.theme.card)
-                                .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(store.theme.second.opacity(0.35), lineWidth: 1))
-                            }
-
-                            if item.kind != .freeTray {
-                                // Height Scale
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text("CHIỀU CAO TỐI THIỂU")
-                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                        .foregroundColor(store.theme.mutedText)
-                                    HStack(spacing: 8) {
-                                        ForEach(StudioHeightScale.allCases) { hs in
-                                            let on = item.heightScale == hs
-                                            Button(action: {
-                                                StudioHaptics.selection()
-                                                withAnimation(.easeInOut(duration: 0.18)) {
-                                                    store.updateFrame(frameId) { $0.heightScale = hs }
-                                                }
-                                            }) {
-                                                Text(hs.title)
-                                                    .font(.system(size: 12.5, weight: on ? .bold : .medium))
                                                     .foregroundColor(on ? .black : .white)
-                                                    .frame(maxWidth: .infinity).frame(height: 36)
-                                                    .background(on ? store.theme.accent : store.theme.card)
-                                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(on ? store.theme.accent : store.theme.border, lineWidth: 1))
-                                            }
-                                            .buttonStyle(StudioTapScaleStyle())
-                                        }
-                                    }
-                                }
-
-                                // Per-Frame Radius, Border, Surface
-                                VStack(alignment: .leading, spacing: 8) {
-                                    HStack {
-                                        Text("GÓC BO RIÊNG")
-                                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                            .foregroundColor(store.theme.mutedText)
-                                        Spacer()
-                                        if item.customRadius != nil || item.customBorder != nil || item.customSurface != nil {
-                                            Button("Về theo bộ chung") {
-                                                StudioHaptics.selection()
-                                                store.updateFrame(frameId) {
-                                                    $0.customRadius = nil; $0.customBorder = nil; $0.customSurface = nil
+                                                    .frame(height: 32)
+                                                    .background(on ? store.theme.accent : store.theme.sunken)
+                                                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(on ? store.theme.accent : store.theme.border, lineWidth: 0.9))
                                                 }
+                                                .buttonStyle(.plain)
                                             }
-                                            .font(.system(size: 10.5, weight: .semibold))
-                                            .foregroundColor(store.theme.second)
-                                        } else {
-                                            Text("\(Int(store.globalRadius)) pt (Chung)")
-                                                .font(.system(size: 10, design: .monospaced))
-                                                .foregroundColor(store.theme.accent)
                                         }
                                     }
-                                    Slider(
-                                        value: Binding(
-                                            get: { item.customRadius ?? store.globalRadius },
-                                            set: { val in store.updateFrame(frameId) { $0.customRadius = val } }
-                                        ),
-                                        in: 0...32, step: 1
-                                    )
-                                    .tint(store.theme.accent)
+
+                                    if it.atomKind == .switchToggle {
+                                        Button(action: { store.toggleSwitch(itemId) }) {
+                                            HStack {
+                                                Text("Trạng thái công tắc").font(.system(size: 12.5, weight: .semibold)).foregroundColor(.white)
+                                                Spacer()
+                                                Text(it.isToggledOn ? "ĐANG BẬT" : "ĐANG TẮT")
+                                                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                                    .foregroundColor(it.isToggledOn ? store.theme.second : store.theme.mutedText)
+                                            }
+                                            .padding(10)
+                                            .background(store.theme.sunken)
+                                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
                                 }
                                 .padding(13)
                                 .background(store.theme.card)
                                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(store.theme.border, lineWidth: 1))
-
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text("VIỀN RIÊNG")
-                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                        .foregroundColor(store.theme.mutedText)
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                        HStack(spacing: 8) {
-                                            ForEach(StudioBorderStyle.allCases) { b in
-                                                let on = item.effectiveBorder(global: store.globalBorder) == b
-                                                Button(b.title) {
-                                                    StudioHaptics.selection()
-                                                    store.updateFrame(frameId) { $0.customBorder = b }
-                                                }
-                                                .font(.system(size: 12, weight: on ? .bold : .medium))
-                                                .foregroundColor(on ? .black : .white)
-                                                .padding(.horizontal, 12).frame(height: 34)
-                                                .background(on ? store.theme.accent : store.theme.card)
-                                                .clipShape(Capsule())
-                                                .overlay(Capsule().stroke(on ? store.theme.accent : store.theme.border, lineWidth: 1))
-                                            }
-                                        }
-                                    }
-                                }
-
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text("BỀ MẶT RIÊNG")
-                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                        .foregroundColor(store.theme.mutedText)
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                        HStack(spacing: 8) {
-                                            ForEach(StudioSurfaceStyle.allCases) { s in
-                                                let on = item.effectiveSurface(global: store.globalSurface) == s
-                                                Button(s.title) {
-                                                    StudioHaptics.selection()
-                                                    store.updateFrame(frameId) { $0.customSurface = s }
-                                                }
-                                                .font(.system(size: 12, weight: on ? .bold : .medium))
-                                                .foregroundColor(on ? .black : .white)
-                                                .padding(.horizontal, 12).frame(height: 34)
-                                                .background(on ? store.theme.accent : store.theme.card)
-                                                .clipShape(Capsule())
-                                                .overlay(Capsule().stroke(on ? store.theme.accent : store.theme.border, lineWidth: 1))
-                                            }
-                                        }
-                                    }
-                                }
                             }
-                        }
-                        .padding(16)
-                        .padding(.bottom, 24)
-                    }
-                }
-            }
-            .navigationTitle(frame?.kind.title ?? "Chỉnh Khung")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Xong") { dismiss() }.foregroundColor(store.theme.accent)
-                }
-            }
-        }
-        .preferredColorScheme(.dark)
-    }
 
-    private func actionTile(_ title: String, icon: String, tint: Color? = nil, disabled: Bool, action: @escaping () -> Void) -> some View {
-        let fg = disabled ? store.theme.mutedText.opacity(0.35) : (tint ?? .white)
-        return Button(action: action) {
-            VStack(spacing: 5) {
-                Image(systemName: icon).font(.system(size: 14, weight: .semibold))
-                Text(title).font(.system(size: 10.5, weight: .medium))
-            }
-            .foregroundColor(fg)
-            .frame(maxWidth: .infinity).frame(height: 54)
-            .background(store.theme.card)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(store.theme.border, lineWidth: 1))
-        }
-        .disabled(disabled)
-        .buttonStyle(StudioTapScaleStyle())
-    }
-}
-
-// MARK: - 3. Single Small Atom Inspector Sheet (Customize Any Individual Small Component!)
-
-struct StudioAtomInspectorSheet: View {
-    @ObservedObject var store: StudioWorkspaceStore
-    let frameId: String
-    let atomId: String
-    @Environment(\.dismiss) private var dismiss
-
-    private var parentFrame: StudioCanvasFrame? {
-        store.frames.first(where: { $0.id == frameId })
-    }
-
-    private var atom: StudioChildAtom? {
-        parentFrame?.children.first(where: { $0.id == atomId })
-    }
-
-    private var atomIndex: Int {
-        parentFrame?.children.firstIndex(where: { $0.id == atomId }) ?? 0
-    }
-
-    var body: some View {
-        NavigationView {
-            ZStack {
-                store.theme.bg.ignoresSafeArea()
-                if let a = atom, let pf = parentFrame {
-                    ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 18) {
-                            // Live Preview of This Atom
-                            VStack(alignment: .leading, spacing: 8) {
+                            // Per-Item Corner Radius, Border, Surface
+                            VStack(alignment: .leading, spacing: 10) {
                                 HStack {
-                                    Text("\(a.kind.numberCode) · \(a.kind.title.uppercased())")
-                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                        .foregroundColor(store.theme.accent)
+                                    Text("GÓC BO, VIỀN & BỀ MẶT RIÊNG")
+                                        .font(.system(size: 9.8, weight: .bold, design: .monospaced))
+                                        .foregroundColor(store.theme.mutedText)
                                     Spacer()
-                                    if a.customRadius != nil || a.customBorder != nil || a.customSurface != nil {
+                                    if it.customRadius != nil || it.customBorder != nil || it.customSurface != nil {
                                         Button("Về theo bộ chung") {
                                             StudioHaptics.selection()
-                                            store.updateAtom(frameId: frameId, atomId: atomId) {
+                                            store.updateItem(itemId) {
                                                 $0.customRadius = nil; $0.customBorder = nil; $0.customSurface = nil
                                             }
                                         }
@@ -536,225 +391,28 @@ struct StudioAtomInspectorSheet: View {
                                     }
                                 }
 
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .fill(store.theme.sunken)
-                                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(store.theme.border, lineWidth: 1))
-                                    StudioAtomView(
-                                        atom: a,
-                                        theme: store.theme,
-                                        globalRadius: store.globalRadius,
-                                        globalBorder: store.globalBorder,
-                                        globalSurface: store.globalSurface
-                                    )
-                                    .padding(16)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .frame(minHeight: 88)
-                            }
-
-                            // Reorder / Duplicate / Delete Bar
-                            HStack(spacing: 8) {
-                                miniAction("Trái/Lên", icon: "arrow.left", disabled: atomIndex == 0) {
-                                    store.moveAtom(frameId: frameId, atomId: atomId, offset: -1)
-                                }
-                                miniAction("Phải/Xuống", icon: "arrow.right", disabled: atomIndex >= pf.children.count - 1) {
-                                    store.moveAtom(frameId: frameId, atomId: atomId, offset: 1)
-                                }
-                                miniAction("Nhân đôi", icon: "plus.square.on.square", disabled: false) {
-                                    store.duplicateAtom(frameId: frameId, atomId: atomId)
-                                }
-                                miniAction("Xóa", icon: "trash", tint: Color(studioHex: "#F8525E"), disabled: false) {
-                                    store.deleteAtom(frameId: frameId, atomId: atomId)
-                                    dismiss()
-                                }
-                            }
-
-                            // Width Mode (Auto / 1/3 / Half / Full)
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("CHIỀU RỘNG Ô NHỎ")
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                    .foregroundColor(store.theme.mutedText)
-                                HStack(spacing: 7) {
-                                    ForEach(StudioAtomWidthMode.allCases) { wm in
-                                        let on = a.widthMode == wm
-                                        Button(action: {
-                                            StudioHaptics.selection()
-                                            withAnimation(.easeInOut(duration: 0.16)) {
-                                                store.updateAtom(frameId: frameId, atomId: atomId) { $0.widthMode = wm }
-                                            }
-                                        }) {
-                                            Text(wm.title)
-                                                .font(.system(size: 12, weight: on ? .bold : .medium))
-                                                .foregroundColor(on ? .black : .white)
-                                                .frame(maxWidth: .infinity).frame(height: 36)
-                                                .background(on ? store.theme.accent : store.theme.card)
-                                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(on ? store.theme.accent : store.theme.border, lineWidth: 1))
-                                        }
-                                        .buttonStyle(StudioTapScaleStyle())
-                                    }
-                                }
-                            }
-
-                            // Size Scale + Accent Highlight Toggle
-                            HStack(spacing: 10) {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text("KÍCH CỠ")
-                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                        .foregroundColor(store.theme.mutedText)
-                                    HStack(spacing: 6) {
-                                        ForEach(StudioAtomSizeScale.allCases) { sc in
-                                            let on = a.sizeScale == sc
-                                            Button(sc.title) {
-                                                StudioHaptics.selection()
-                                                store.updateAtom(frameId: frameId, atomId: atomId) { $0.sizeScale = sc }
-                                            }
-                                            .font(.system(size: 11.5, weight: on ? .bold : .medium))
-                                            .foregroundColor(on ? .black : .white)
-                                            .frame(maxWidth: .infinity).frame(height: 34)
-                                            .background(on ? store.theme.accent : store.theme.card)
-                                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                                            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(on ? store.theme.accent : store.theme.border, lineWidth: 1))
-                                        }
-                                    }
-                                }
-
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text("MÀU NHẤN")
-                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                        .foregroundColor(store.theme.mutedText)
-                                    Button(action: {
-                                        StudioHaptics.selection()
-                                        store.updateAtom(frameId: frameId, atomId: atomId) { $0.accentHighlight.toggle() }
-                                    }) {
-                                        HStack(spacing: 5) {
-                                            Circle()
-                                                .fill(a.accentHighlight ? Color.black : store.theme.accent)
-                                                .frame(width: 8, height: 8)
-                                            Text(a.accentHighlight ? "Đang Bật" : "Tắt")
-                                                .font(.system(size: 11.5, weight: .bold))
-                                        }
-                                        .foregroundColor(a.accentHighlight ? .black : .white)
-                                        .frame(width: 96, height: 34)
-                                        .background(a.accentHighlight ? store.theme.accent : store.theme.card)
-                                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(store.theme.accent.opacity(0.6), lineWidth: 1))
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-
-                            // Switch state toggle if this atom is a switchToggle
-                            if a.kind == .switchToggle {
-                                Button(action: { store.toggleAtomSwitch(frameId: frameId, atomId: atomId) }) {
-                                    HStack {
-                                        Text("Trạng thái công tắc")
-                                            .font(.system(size: 13, weight: .semibold)).foregroundColor(.white)
-                                        Spacer()
-                                        Text(a.isToggledOn ? "ĐANG BẬT" : "ĐANG TẮT")
-                                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                            .foregroundColor(a.isToggledOn ? store.theme.second : store.theme.mutedText)
-                                    }
-                                    .padding(13)
-                                    .background(store.theme.card)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(store.theme.border, lineWidth: 1))
-                                }
-                                .buttonStyle(.plain)
-                            }
-
-                            // Optional Short Label + Optional Quick Icon (Leave blank for pure minimal wireframe!)
-                            VStack(alignment: .leading, spacing: 10) {
-                                Text("CHỮ & ICON (ĐỂ TRỐNG = KHUNG TINH KHIẾT)")
-                                    .font(.system(size: 9.8, weight: .bold, design: .monospaced))
-                                    .foregroundColor(store.theme.mutedText)
-
-                                HStack(spacing: 8) {
-                                    TextField("Gõ chữ tùy chọn (vd: ONLINE, + Nạp)...", text: Binding(
-                                        get: { a.customLabel },
-                                        set: { v in store.updateAtom(frameId: frameId, atomId: atomId) { $0.customLabel = v } }
-                                    ))
-                                    .font(.system(size: 13))
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 12).frame(height: 38)
-                                    .background(store.theme.sunken)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(store.theme.border, lineWidth: 1))
-
-                                    if !a.customLabel.isEmpty {
-                                        Button(action: {
-                                            store.updateAtom(frameId: frameId, atomId: atomId) { $0.customLabel = "" }
-                                        }) {
-                                            Image(systemName: "xmark.circle.fill")
-                                                .foregroundColor(store.theme.mutedText)
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 7) {
-                                        ForEach(StudioAtomIconCatalog.quickIcons, id: \.self) { sym in
-                                            let on = a.customIcon == sym
-                                            Button(action: {
-                                                StudioHaptics.selection()
-                                                store.updateAtom(frameId: frameId, atomId: atomId) { $0.customIcon = sym }
-                                            }) {
-                                                Group {
-                                                    if sym.isEmpty {
-                                                        Text("Mặc định")
-                                                            .font(.system(size: 10, weight: .semibold))
-                                                            .padding(.horizontal, 8)
-                                                    } else {
-                                                        Image(systemName: sym)
-                                                            .font(.system(size: 13, weight: .semibold))
-                                                            .frame(width: 34)
-                                                    }
-                                                }
-                                                .foregroundColor(on ? .black : .white)
-                                                .frame(height: 34)
-                                                .background(on ? store.theme.accent : store.theme.sunken)
-                                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                                                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(on ? store.theme.accent : store.theme.border, lineWidth: 0.9))
-                                            }
-                                            .buttonStyle(.plain)
-                                        }
-                                    }
-                                }
-                            }
-                            .padding(13)
-                            .background(store.theme.card)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(store.theme.border, lineWidth: 1))
-
-                            // Per-Atom Corner Radius & Border
-                            VStack(alignment: .leading, spacing: 8) {
-                                HStack {
-                                    Text("GÓC BO RIÊNG Ô NHỎ")
-                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                        .foregroundColor(store.theme.mutedText)
-                                    Spacer()
-                                    Text("\(Int(a.customRadius ?? min(store.globalRadius, 14))) pt")
-                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                HStack(spacing: 10) {
+                                    Text("\(Int(it.effectiveRadius(global: store.globalRadius)))pt")
+                                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                                         .foregroundColor(store.theme.accent)
+                                        .frame(width: 34, alignment: .leading)
+                                    Slider(
+                                        value: Binding(
+                                            get: { Double(it.effectiveRadius(global: store.globalRadius)) },
+                                            set: { v in store.updateItem(itemId) { $0.customRadius = v } }
+                                        ),
+                                        in: 0...32, step: 1
+                                    )
+                                    .tint(store.theme.accent)
                                 }
-                                Slider(
-                                    value: Binding(
-                                        get: { a.customRadius ?? min(store.globalRadius, 14) },
-                                        set: { val in store.updateAtom(frameId: frameId, atomId: atomId) { $0.customRadius = val } }
-                                    ),
-                                    in: 0...28, step: 1
-                                )
-                                .tint(store.theme.accent)
 
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 6) {
                                         ForEach(StudioBorderStyle.allCases) { b in
-                                            let on = (a.customBorder ?? store.globalBorder) == b
+                                            let on = it.effectiveBorder(global: store.globalBorder) == b
                                             Button(b.title) {
                                                 StudioHaptics.selection()
-                                                store.updateAtom(frameId: frameId, atomId: atomId) { $0.customBorder = b }
+                                                store.updateItem(itemId) { $0.customBorder = b }
                                             }
                                             .font(.system(size: 11, weight: on ? .bold : .medium))
                                             .foregroundColor(on ? .black : .white)
@@ -764,6 +422,23 @@ struct StudioAtomInspectorSheet: View {
                                         }
                                     }
                                 }
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 6) {
+                                        ForEach(StudioSurfaceStyle.allCases) { s in
+                                            let on = it.effectiveSurface(global: store.globalSurface) == s
+                                            Button(s.title) {
+                                                StudioHaptics.selection()
+                                                store.updateItem(itemId) { $0.customSurface = s }
+                                            }
+                                            .font(.system(size: 11, weight: on ? .bold : .medium))
+                                            .foregroundColor(on ? .black : .white)
+                                            .padding(.horizontal, 10).frame(height: 30)
+                                            .background(on ? store.theme.second : store.theme.sunken)
+                                            .clipShape(Capsule())
+                                        }
+                                    }
+                                }
                             }
                             .padding(13)
                             .background(store.theme.card)
@@ -775,7 +450,7 @@ struct StudioAtomInspectorSheet: View {
                     }
                 }
             }
-            .navigationTitle("Chỉnh Ô Nhỏ")
+            .navigationTitle(item?.displayTitle ?? "Chỉnh Khung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -786,20 +461,46 @@ struct StudioAtomInspectorSheet: View {
         .preferredColorScheme(.dark)
     }
 
-    private func miniAction(_ title: String, icon: String, tint: Color? = nil, disabled: Bool, action: @escaping () -> Void) -> some View {
-        let fg = disabled ? store.theme.mutedText.opacity(0.35) : (tint ?? .white)
-        return Button(action: action) {
+    private func actionBtn(_ title: String, icon: String, tint: Color? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: icon).font(.system(size: 13, weight: .semibold))
-                Text(title).font(.system(size: 10, weight: .medium)).lineLimit(1)
+                Text(title).font(.system(size: 9.5, weight: .medium)).lineLimit(1)
             }
-            .foregroundColor(fg)
+            .foregroundColor(tint ?? .white)
             .frame(maxWidth: .infinity).frame(height: 50)
             .background(store.theme.card)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(store.theme.border, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(store.theme.border, lineWidth: 1))
         }
-        .disabled(disabled)
+        .buttonStyle(StudioTapScaleStyle())
+    }
+
+    private func alignPill(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: icon).font(.system(size: 11))
+                Text(title).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+            }
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity).frame(height: 32)
+            .background(store.theme.sunken)
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(store.theme.border, lineWidth: 0.9))
+        }
+        .buttonStyle(StudioTapScaleStyle())
+    }
+
+    private func nudgeBtn(_ icon: String, dx: CGFloat, dy: CGFloat) -> some View {
+        Button(action: { store.nudgeItem(itemId, dx: dx, dy: dy) }) {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(store.theme.accent)
+                .frame(maxWidth: .infinity).frame(height: 34)
+                .background(store.theme.sunken)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(store.theme.border, lineWidth: 0.9))
+        }
         .buttonStyle(StudioTapScaleStyle())
     }
 }

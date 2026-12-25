@@ -10,28 +10,24 @@ enum StudioVaultTab: String, CaseIterable, Identifiable {
 struct StudioVaultSheet: View {
     @ObservedObject var store: StudioWorkspaceStore
     let initialTab: StudioVaultTab
-    let initialTargetFrameId: String?
     @Environment(\.dismiss) private var dismiss
 
     @State private var activeTab: StudioVaultTab
-    @State private var targetFrameId: String?
     @State private var selectedFrameCat: StudioFrameCategory? = nil
     @State private var selectedAtomCat: StudioAtomCategory? = nil
     @State private var showStyleDrawer: Bool = false
 
-    init(store: StudioWorkspaceStore, initialTab: StudioVaultTab = .atoms, targetFrameId: String? = nil) {
+    init(store: StudioWorkspaceStore, initialTab: StudioVaultTab = .atoms) {
         self.store = store
         self.initialTab = initialTab
-        self.initialTargetFrameId = targetFrameId
         _activeTab = State(initialValue: initialTab)
-        _targetFrameId = State(initialValue: targetFrameId)
     }
 
     private var filteredFrameKinds: [StudioFrameKind] {
         if let cat = selectedFrameCat {
-            return StudioFrameKind.vaultCases.filter { $0.category == cat }
+            return StudioFrameKind.allCases.filter { $0.category == cat }
         }
-        return StudioFrameKind.vaultCases
+        return StudioFrameKind.allCases
     }
 
     private var filteredAtomKinds: [StudioAtomKind] {
@@ -39,11 +35,6 @@ struct StudioVaultSheet: View {
             return StudioAtomKind.allCases.filter { $0.category == cat }
         }
         return StudioAtomKind.allCases
-    }
-
-    private var activeTargetFrame: StudioCanvasFrame? {
-        guard let tid = targetFrameId else { return nil }
-        return store.frames.first(where: { $0.id == tid && $0.kind.canContainAtoms })
     }
 
     var body: some View {
@@ -67,7 +58,7 @@ struct StudioVaultSheet: View {
                 ToolbarItem(placement: .navigationBarLeading) {
                     HStack(spacing: 6) {
                         Circle().fill(store.theme.accent).frame(width: 7, height: 7)
-                        Text(activeTab == .atoms ? "KHO 36 Ô NHỎ" : "KHO 24 KHUNG LỚN")
+                        Text(activeTab == .atoms ? "KHO 36 Ô NHỎ TỰ DO" : "KHO 24 KHUNG LỚN")
                             .font(.system(size: 11.2, weight: .bold, design: .monospaced))
                             .foregroundColor(.white)
                     }
@@ -80,8 +71,8 @@ struct StudioVaultSheet: View {
                         HStack(spacing: 5) {
                             Text("Xong")
                                 .font(.system(size: 12.5, weight: .semibold))
-                            if !store.frames.isEmpty {
-                                Text("\(store.frames.count)")
+                            if !store.items.isEmpty {
+                                Text("\(store.items.count)")
                                     .font(.system(size: 10, weight: .bold, design: .monospaced))
                                     .foregroundColor(.black)
                                     .padding(.horizontal, 6)
@@ -98,13 +89,12 @@ struct StudioVaultSheet: View {
         .preferredColorScheme(.dark)
     }
 
-    // MARK: - Top Vault Controls (2-Tab Switcher + Theme + Quick Radius + Filters)
+    // MARK: - Vault Header
 
     private var vaultHeader: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // Segmented Switcher: 36 Ô Nhỏ vs 24 Khung Lớn
             HStack(spacing: 4) {
-                tabPill(.atoms, title: "36 Ô Nhỏ / Linh Kiện", icon: "cube.fill")
+                tabPill(.atoms, title: "36 Ô Nhỏ (Kéo Tự Do)", icon: "cube.fill")
                 tabPill(.frames, title: "24 Khung Lớn", icon: "square.grid.2x2.fill")
             }
             .padding(4)
@@ -113,12 +103,7 @@ struct StudioVaultSheet: View {
             .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(store.theme.border, lineWidth: 1))
             .padding(.horizontal, 16)
 
-            // Target Destination Picker when browsing 36 Ô Nhỏ!
-            if activeTab == .atoms {
-                targetDestinationBar
-            }
-
-            // 5 Synchronized Theme Packs
+            // 5 Theme Packs + Quick Radius Drawer Button
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 7) {
                     ForEach(StudioThemeCatalog.all) { pack in
@@ -130,8 +115,7 @@ struct StudioVaultSheet: View {
                                     .font(.system(size: 11, weight: isOn ? .bold : .medium))
                                     .foregroundColor(isOn ? .black : .white)
                             }
-                            .padding(.horizontal, 11)
-                            .frame(height: 29)
+                            .padding(.horizontal, 11).frame(height: 29)
                             .background(isOn ? pack.accent : store.theme.card)
                             .clipShape(Capsule())
                             .overlay(Capsule().stroke(isOn ? pack.accent : store.theme.border, lineWidth: 0.9))
@@ -146,14 +130,11 @@ struct StudioVaultSheet: View {
                         }
                     }) {
                         HStack(spacing: 4) {
-                            Image(systemName: "slider.horizontal.3")
-                                .font(.system(size: 10, weight: .semibold))
-                            Text("Bo \(Int(store.globalRadius))pt")
-                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            Image(systemName: "slider.horizontal.3").font(.system(size: 10, weight: .semibold))
+                            Text("Bo \(Int(store.globalRadius))pt").font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                         }
                         .foregroundColor(showStyleDrawer ? .black : store.theme.accent)
-                        .padding(.horizontal, 10)
-                        .frame(height: 29)
+                        .padding(.horizontal, 10).frame(height: 29)
                         .background(showStyleDrawer ? store.theme.accent : store.theme.card)
                         .clipShape(Capsule())
                         .overlay(Capsule().stroke(store.theme.accent.opacity(0.45), lineWidth: 0.9))
@@ -167,7 +148,7 @@ struct StudioVaultSheet: View {
                 quickStyleDrawer
             }
 
-            // Category Filter Pills
+            // Category Filters
             if activeTab == .atoms {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -183,7 +164,7 @@ struct StudioVaultSheet: View {
                     HStack(spacing: 6) {
                         frameCatChip(nil, title: "Tất cả (24)", icon: "square.grid.2x2")
                         ForEach(StudioFrameCategory.allCases) { cat in
-                            let cnt = StudioFrameKind.vaultCases.filter { $0.category == cat }.count
+                            let cnt = StudioFrameKind.allCases.filter { $0.category == cat }.count
                             frameCatChip(cat, title: "\(cat.title) (\(cnt))", icon: cat.icon)
                         }
                     }
@@ -202,92 +183,13 @@ struct StudioVaultSheet: View {
             withAnimation(.easeInOut(duration: 0.18)) { activeTab = tab }
         }) {
             HStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(.system(size: 10.5, weight: .bold))
-                Text(title)
-                    .font(.system(size: 11.5, weight: on ? .bold : .medium))
-                    .lineLimit(1)
+                Image(systemName: icon).font(.system(size: 10.5, weight: .bold))
+                Text(title).font(.system(size: 11.5, weight: on ? .bold : .medium)).lineLimit(1)
             }
             .foregroundColor(on ? .black : store.theme.mutedText)
-            .frame(maxWidth: .infinity)
-            .frame(height: 32)
+            .frame(maxWidth: .infinity).frame(height: 32)
             .background(on ? store.theme.accent : Color.clear)
             .clipShape(RoundedRectangle(cornerRadius: 9.5, style: .continuous))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var targetDestinationBar: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: activeTargetFrame != nil ? "arrow.down.right.square.fill" : "iphone")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundColor(activeTargetFrame != nil ? store.theme.second : store.theme.accent)
-
-                if let tf = activeTargetFrame {
-                    Text("Thả vào: \(tf.kind.title) (\(tf.children.count) ô)")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-                } else {
-                    Text("Thả trực tiếp ra màn hình chính")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-                }
-
-                Spacer()
-
-                if activeTargetFrame != nil {
-                    Button("Ra màn chính") {
-                        StudioHaptics.selection()
-                        targetFrameId = nil
-                    }
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(store.theme.accent)
-                    .padding(.horizontal, 8)
-                    .frame(height: 22)
-                    .background(store.theme.accent.opacity(0.14))
-                    .clipShape(Capsule())
-                }
-            }
-
-            if !store.containerFrames.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        targetChip(nil, title: "Màn chính")
-                        ForEach(Array(store.containerFrames.enumerated()), id: \.element.id) { idx, cf in
-                            targetChip(cf.id, title: "#\(idx + 1) \(cf.kind.title)")
-                        }
-                    }
-                }
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(store.theme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(activeTargetFrame != nil ? store.theme.second.opacity(0.45) : store.theme.border, lineWidth: 1)
-        )
-        .padding(.horizontal, 16)
-    }
-
-    private func targetChip(_ id: String?, title: String) -> some View {
-        let on = targetFrameId == id
-        return Button(action: {
-            StudioHaptics.selection()
-            targetFrameId = id
-        }) {
-            Text(title)
-                .font(.system(size: 10, weight: on ? .bold : .medium, design: .monospaced))
-                .foregroundColor(on ? .black : store.theme.mutedText)
-                .padding(.horizontal, 9)
-                .frame(height: 24)
-                .background(on ? store.theme.second : store.theme.sunken)
-                .clipShape(Capsule())
-                .overlay(Capsule().stroke(on ? store.theme.second : store.theme.border, lineWidth: 0.8))
         }
         .buttonStyle(.plain)
     }
@@ -302,8 +204,7 @@ struct StudioVaultSheet: View {
             }
             Slider(
                 value: Binding(get: { store.globalRadius }, set: { store.setGlobalRadius($0) }),
-                in: 0...32,
-                step: 1
+                in: 0...32, step: 1
             )
             .tint(store.theme.accent)
 
@@ -314,8 +215,7 @@ struct StudioVaultSheet: View {
                         Button(b.title) { store.setGlobalBorder(b) }
                             .font(.system(size: 10, weight: on ? .bold : .medium))
                             .foregroundColor(on ? .black : .white)
-                            .padding(.horizontal, 9)
-                            .frame(height: 26)
+                            .padding(.horizontal, 9).frame(height: 26)
                             .background(on ? store.theme.accent : store.theme.sunken)
                             .clipShape(Capsule())
                     }
@@ -328,8 +228,7 @@ struct StudioVaultSheet: View {
                         Button(s.title) { store.setGlobalSurface(s) }
                             .font(.system(size: 10, weight: on ? .bold : .medium))
                             .foregroundColor(on ? .black : .white)
-                            .padding(.horizontal, 9)
-                            .frame(height: 26)
+                            .padding(.horizontal, 9).frame(height: 26)
                             .background(on ? store.theme.second : store.theme.sunken)
                             .clipShape(Capsule())
                     }
@@ -353,8 +252,7 @@ struct StudioVaultSheet: View {
             Text(title)
                 .font(.system(size: 10, weight: on ? .bold : .medium))
                 .foregroundColor(on ? .black : store.theme.mutedText)
-                .frame(maxWidth: .infinity)
-                .frame(height: 26)
+                .frame(maxWidth: .infinity).frame(height: 26)
                 .background(on ? Color.white : store.theme.sunken)
                 .clipShape(Capsule())
         }
@@ -372,8 +270,7 @@ struct StudioVaultSheet: View {
                 Text(title).font(.system(size: 10.5, weight: on ? .bold : .medium))
             }
             .foregroundColor(on ? store.theme.accent : store.theme.mutedText)
-            .padding(.horizontal, 10)
-            .frame(height: 28)
+            .padding(.horizontal, 10).frame(height: 28)
             .background(on ? store.theme.accent.opacity(0.14) : store.theme.card)
             .clipShape(Capsule())
             .overlay(Capsule().stroke(on ? store.theme.accent.opacity(0.55) : store.theme.border, lineWidth: 0.9))
@@ -392,8 +289,7 @@ struct StudioVaultSheet: View {
                 Text(title).font(.system(size: 10.5, weight: on ? .bold : .medium))
             }
             .foregroundColor(on ? store.theme.accent : store.theme.mutedText)
-            .padding(.horizontal, 10)
-            .frame(height: 28)
+            .padding(.horizontal, 10).frame(height: 28)
             .background(on ? store.theme.accent.opacity(0.14) : store.theme.card)
             .clipShape(Capsule())
             .overlay(Capsule().stroke(on ? store.theme.accent.opacity(0.55) : store.theme.border, lineWidth: 0.9))
@@ -401,7 +297,7 @@ struct StudioVaultSheet: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - TAB 1: 36 Separated Small Frames / Sub-Components Grid
+    // MARK: - TAB 1: 36 Small Boxes Grid
 
     private var atomsGridView: some View {
         ScrollView(showsIndicators: false) {
@@ -420,16 +316,13 @@ struct StudioVaultSheet: View {
     }
 
     private func atomVaultTile(_ kind: StudioAtomKind) -> some View {
-        let sample = StudioChildAtom(kind: kind)
-        let countInTarget: Int = {
-            if let tf = activeTargetFrame {
-                return tf.children.filter { $0.kind == kind }.count
-            }
-            return store.frames.flatMap { $0.children }.filter { $0.kind == kind }.count
-        }()
+        let sz = kind.defaultSize
+        let countOnCanvas = store.items.filter { $0.itemType == .atom && $0.atomKind == kind }.count
+        let previewW = min(sz.width, 126)
+        let previewH = min(sz.height, 56)
 
         return Button(action: {
-            store.addAtom(kind, toFrameId: targetFrameId)
+            store.addAtom(kind)
         }) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 4) {
@@ -441,8 +334,8 @@ struct StudioVaultSheet: View {
                         .foregroundColor(.white)
                         .lineLimit(1)
                     Spacer(minLength: 2)
-                    if countInTarget > 0 {
-                        Text("×\(countInTarget)")
+                    if countOnCanvas > 0 {
+                        Text("×\(countOnCanvas)")
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
                             .foregroundColor(.black)
                             .padding(.horizontal, 5)
@@ -456,7 +349,6 @@ struct StudioVaultSheet: View {
                     }
                 }
 
-                // Live Preview of This Single Separated Small Component
                 ZStack {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(store.theme.sunken.opacity(0.82))
@@ -466,29 +358,31 @@ struct StudioVaultSheet: View {
                         )
 
                     StudioAtomView(
-                        atom: sample,
+                        kind: kind,
                         theme: store.theme,
-                        globalRadius: store.globalRadius,
-                        globalBorder: store.globalBorder,
-                        globalSurface: store.globalSurface,
-                        isPreviewCard: true
+                        width: previewW,
+                        height: previewH,
+                        radius: CGFloat(min(store.globalRadius, 14)),
+                        border: store.globalBorder,
+                        surface: store.globalSurface,
+                        accentOn: kind.defaultAccentHighlight,
+                        isToggledOn: true,
+                        customLabel: "",
+                        customIcon: ""
                     )
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: 76)
                 .clipped()
 
                 HStack {
-                    Text(kind.defaultWidthMode == .full ? "Tràn ngang" : (kind.defaultWidthMode == .half ? "1/2 khung" : "Tự co gọn"))
+                    Text("\(Int(sz.width))×\(Int(sz.height))")
                         .font(.system(size: 9.2, design: .monospaced))
                         .foregroundColor(store.theme.mutedText)
                     Spacer()
-                    Text(kind.category.title)
+                    Text("Kéo tự do")
                         .font(.system(size: 9, design: .monospaced))
-                        .foregroundColor(store.theme.mutedText.opacity(0.75))
-                        .lineLimit(1)
+                        .foregroundColor(store.theme.second.opacity(0.85))
                 }
             }
             .padding(10)
@@ -496,13 +390,13 @@ struct StudioVaultSheet: View {
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(countInTarget > 0 ? store.theme.second.opacity(0.5) : store.theme.border.opacity(0.8), lineWidth: 1)
+                    .stroke(countOnCanvas > 0 ? store.theme.second.opacity(0.5) : store.theme.border.opacity(0.8), lineWidth: 1)
             )
         }
         .buttonStyle(StudioTapScaleStyle(scale: 0.95))
     }
 
-    // MARK: - TAB 2: 24 Large Architectural Blank Frames
+    // MARK: - TAB 2: 24 Large Blank Frames
 
     private var framesListView: some View {
         ScrollView(showsIndicators: false) {
@@ -518,7 +412,7 @@ struct StudioVaultSheet: View {
     }
 
     private func frameVaultCard(_ kind: StudioFrameKind) -> some View {
-        let addedCount = store.frames.filter { $0.kind == kind }.count
+        let addedCount = store.items.filter { $0.itemType == .frame && $0.frameKind == kind }.count
 
         return VStack(alignment: .leading, spacing: 11) {
             HStack(alignment: .center, spacing: 10) {
@@ -530,15 +424,6 @@ struct StudioVaultSheet: View {
                         Text(kind.title)
                             .font(.system(size: 13.5, weight: .semibold))
                             .foregroundColor(.white)
-                        if kind.canContainAtoms {
-                            Text("CHỨA Ô NHỎ")
-                                .font(.system(size: 8.2, weight: .bold, design: .monospaced))
-                                .foregroundColor(store.theme.second)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .background(store.theme.second.opacity(0.14))
-                                .clipShape(Capsule())
-                        }
                         if addedCount > 0 {
                             Text("×\(addedCount)")
                                 .font(.system(size: 9.5, weight: .bold, design: .monospaced))
@@ -559,17 +444,13 @@ struct StudioVaultSheet: View {
 
                 Button(action: {
                     store.addFrame(kind)
-                    if kind.canContainAtoms {
-                        targetFrameId = store.selectedFrameId
-                    }
                 }) {
                     HStack(spacing: 4) {
                         Image(systemName: "plus").font(.system(size: 11, weight: .bold))
                         Text("Thêm").font(.system(size: 11.5, weight: .semibold))
                     }
                     .foregroundColor(.black)
-                    .padding(.horizontal, 12)
-                    .frame(height: 30)
+                    .padding(.horizontal, 12).frame(height: 30)
                     .background(store.theme.accent)
                     .clipShape(Capsule())
                 }
@@ -582,7 +463,7 @@ struct StudioVaultSheet: View {
                 radius: CGFloat(store.globalRadius),
                 border: store.globalBorder,
                 surface: store.globalSurface,
-                height: min(kind.baseHeight, 140)
+                height: min(kind.baseHeight, 138)
             )
             .padding(12)
             .background(store.theme.sunken.opacity(0.75))
