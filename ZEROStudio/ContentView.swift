@@ -138,7 +138,7 @@ struct ContentView: View {
     @State private var showPagesSheet: Bool = false
     @State private var activePopover: SelectedPopoverTab = .none
     @State private var showClearAlert: Bool = false
-    @State private var exitBtnRatio: CGFloat = 0.46
+    @State private var exitBtnRatio: CGFloat = 0.78
 
     var body: some View {
         ZStack {
@@ -170,7 +170,8 @@ struct ContentView: View {
                 .transition(.opacity)
             }
         }
-        .preferredColorScheme(store.theme.isLight ? .light : .dark)
+        .environment(\.colorScheme, store.theme.isLight ? .light : .dark)
+        .preferredColorScheme((store.isPreviewMode && store.activePreviewPage.topSafeAreaAccent) ? .dark : (store.theme.isLight ? .light : .dark))
         .sheet(isPresented: $showVault) {
             VaultSheet(store: store)
         }
@@ -233,14 +234,30 @@ struct ContentView: View {
 
                         if isScrollable {
                             ScrollView(.vertical, showsIndicators: false) {
-                                previewBodyLayer(
-                                    pieces: normalPieces,
-                                    pageId: activePage.id,
-                                    canvasWidth: geo.size.width,
-                                    canvasHeight: CGFloat(activePage.contentHeight)
-                                )
+                                ZStack(alignment: .topLeading) {
+                                    // Seamless Top Overscroll Cap (Prevents White/Gray Gap When Pulling Down!)
+                                    if activePage.topOverscrollAccent {
+                                        Rectangle()
+                                            .fill(topBleedColor)
+                                            .frame(width: geo.size.width, height: 520)
+                                            .position(x: geo.size.width / 2.0, y: -200)
+                                            .allowsHitTesting(false)
+                                    }
+
+                                    previewBodyLayer(
+                                        pieces: normalPieces,
+                                        pageId: activePage.id,
+                                        canvasWidth: geo.size.width,
+                                        canvasHeight: CGFloat(activePage.contentHeight)
+                                    )
+                                }
+                                .frame(width: geo.size.width, height: CGFloat(activePage.contentHeight))
                             }
-                            .frame(width: geo.size.width, height: geo.size.height)
+                            .frame(
+                                width: geo.size.width,
+                                height: activePage.bottomSafeAreaSurface ? max(200, geo.size.height - 48) : geo.size.height
+                            )
+                            .clipped()
                         } else {
                             previewBodyLayer(
                                 pieces: normalPieces,
@@ -248,6 +265,19 @@ struct ContentView: View {
                                 canvasWidth: geo.size.width,
                                 canvasHeight: geo.size.height
                             )
+                        }
+
+                        // Opaque Bottom Safe-Area Shield (Guarantees ZERO Scrolled Text Leaks Below Dock!)
+                        if activePage.bottomSafeAreaSurface {
+                            VStack(spacing: 0) {
+                                Spacer(minLength: 0)
+                                store.theme.card
+                                    .frame(width: geo.size.width, height: 48)
+                                    .offset(y: 48)
+                            }
+                            .frame(width: geo.size.width, height: geo.size.height)
+                            .allowsHitTesting(false)
+                            .zIndex(1180)
                         }
 
                         // Pinned Top & Bottom Layers (Hard-Locked to Exact Safe-Area Edges!)
@@ -442,8 +472,8 @@ struct ContentView: View {
             ForEach(groupIds, id: \.self) { gid in
                 let grp = pieces.filter { $0.hScrollGroup == gid }.sorted { $0.zIndex < $1.zIndex }
                 if !grp.isEmpty {
-                    let minY = (grp.map { $0.y - $0.height / 2.0 }.min() ?? 0) - 6.0
-                    let maxY = (grp.map { $0.y + $0.height / 2.0 }.max() ?? 60) + 6.0
+                    let minY = (grp.map { $0.y - $0.height / 2.0 }.min() ?? 0) - 8.0
+                    let maxY = (grp.map { $0.y + $0.height / 2.0 }.max() ?? 60) + 8.0
                     let stripH = max(24.0, maxY - minY)
                     let maxX = (grp.map { $0.x + $0.width / 2.0 }.max() ?? Double(canvasWidth)) + 16.0
                     let contentW = max(Double(canvasWidth), maxX)

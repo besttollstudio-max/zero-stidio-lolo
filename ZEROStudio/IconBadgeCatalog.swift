@@ -35,11 +35,11 @@ enum StudioSemanticTone: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .accent:  return theme.accent
         case .second:  return theme.second
-        case .green:   return Color(studioHex: "#40E894")
-        case .amber:   return Color(studioHex: "#F8C040")
-        case .red:     return Color(studioHex: "#F8525E")
-        case .cyan:    return Color(studioHex: "#56D6F8")
-        case .purple:  return Color(studioHex: "#A855F7")
+        case .green:   return Color(studioHex: theme.isLight ? "#15803D" : "#40E894")
+        case .amber:   return Color(studioHex: theme.isLight ? "#D97706" : "#F8C040")
+        case .red:     return Color(studioHex: theme.isLight ? "#E11D48" : "#F8525E")
+        case .cyan:    return Color(studioHex: theme.isLight ? "#0284C7" : "#56D6F8")
+        case .purple:  return Color(studioHex: theme.isLight ? "#7C3AED" : "#A855F7")
         case .neutral: return theme.primaryText
         case .muted:   return theme.mutedText
         case .onColor: return Color.white
@@ -50,7 +50,7 @@ enum StudioSemanticTone: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .accent:  return theme.accentText
         case .second:  return theme.secondText
-        case .green, .amber, .cyan: return Color(studioHex: "#080A0E")
+        case .green, .amber, .cyan: return theme.isLight ? Color.white : Color(studioHex: "#080A0E")
         case .red, .purple:         return Color.white
         case .neutral: return theme.bg
         case .muted:   return Color.white

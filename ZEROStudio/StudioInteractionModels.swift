@@ -113,11 +113,12 @@ struct StudioPage: Identifiable, Equatable, Codable {
     var contentHeight: Double = 0
     var builtHeight: Double = 0
     var topSafeAreaAccent: Bool = false
+    var topOverscrollAccent: Bool = false
     var bottomSafeAreaSurface: Bool = false
     var pieces: [CanvasPiece] = []
 
     enum CodingKeys: String, CodingKey {
-        case id, name, kind, sheetHeight, contentHeight, builtHeight, topSafeAreaAccent, bottomSafeAreaSurface, pieces
+        case id, name, kind, sheetHeight, contentHeight, builtHeight, topSafeAreaAccent, topOverscrollAccent, bottomSafeAreaSurface, pieces
     }
 
     init(
@@ -128,6 +129,7 @@ struct StudioPage: Identifiable, Equatable, Codable {
         contentHeight: Double = 0,
         builtHeight: Double = 0,
         topSafeAreaAccent: Bool = false,
+        topOverscrollAccent: Bool = false,
         bottomSafeAreaSurface: Bool = false,
         pieces: [CanvasPiece] = []
     ) {
@@ -138,6 +140,7 @@ struct StudioPage: Identifiable, Equatable, Codable {
         self.contentHeight = contentHeight
         self.builtHeight = builtHeight
         self.topSafeAreaAccent = topSafeAreaAccent
+        self.topOverscrollAccent = topOverscrollAccent
         self.bottomSafeAreaSurface = bottomSafeAreaSurface
         self.pieces = pieces
     }
@@ -151,6 +154,7 @@ struct StudioPage: Identifiable, Equatable, Codable {
         contentHeight = try c.decodeIfPresent(Double.self, forKey: .contentHeight) ?? 0
         builtHeight = try c.decodeIfPresent(Double.self, forKey: .builtHeight) ?? 0
         topSafeAreaAccent = try c.decodeIfPresent(Bool.self, forKey: .topSafeAreaAccent) ?? false
+        topOverscrollAccent = try c.decodeIfPresent(Bool.self, forKey: .topOverscrollAccent) ?? false
         bottomSafeAreaSurface = try c.decodeIfPresent(Bool.self, forKey: .bottomSafeAreaSurface) ?? false
         pieces = try c.decodeIfPresent([CanvasPiece].self, forKey: .pieces) ?? []
     }

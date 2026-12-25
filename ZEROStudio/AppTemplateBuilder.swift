@@ -10,6 +10,7 @@ private final class PageCraft {
     let contentHeight: Double
     let builtHeight: Double
     let topBleed: Bool
+    let topOverscroll: Bool
     let bottomBleed: Bool
     var pieces: [CanvasPiece] = []
     private var zFrame = 10
@@ -23,6 +24,7 @@ private final class PageCraft {
         contentHeight: Double = 0,
         builtHeight: Double = 0,
         topBleed: Bool = false,
+        topOverscroll: Bool = false,
         bottomBleed: Bool = false
     ) {
         self.id = id
@@ -32,6 +34,7 @@ private final class PageCraft {
         self.contentHeight = contentHeight
         self.builtHeight = builtHeight
         self.topBleed = topBleed
+        self.topOverscroll = topOverscroll
         self.bottomBleed = bottomBleed
     }
 
@@ -52,7 +55,8 @@ private final class PageCraft {
         hidden: Bool = false,
         motion: StudioMotionEffect = .none,
         pin: StudioPinMode = .none,
-        hScroll: String = ""
+        hScroll: String = "",
+        placeholder: String = ""
     ) -> String {
         zFrame += 1
         let pid = id ?? "f_\(self.id)_\(zFrame)"
@@ -61,6 +65,7 @@ private final class PageCraft {
             x: x, y: y, width: w, height: h, zIndex: zFrame,
             customRadius: radius, customBorder: border, customSurface: surface,
             accentOn: accent, isToggledOn: toggled,
+            badgeText: placeholder,
             tapAction: tap, targetPageId: targetPage, targetPieceId: targetPiece,
             actionToast: toast, isHiddenByDefault: hidden,
             motionEffect: motion, pinMode: pin, hScrollGroup: hScroll
@@ -135,6 +140,7 @@ private final class PageCraft {
             id: id, name: name, kind: kind,
             sheetHeight: sheetHeight, contentHeight: contentHeight,
             builtHeight: builtHeight, topSafeAreaAccent: topBleed,
+            topOverscrollAccent: topOverscroll,
             bottomSafeAreaSurface: bottomBleed, pieces: pieces
         )
     }
@@ -426,7 +432,7 @@ enum AppTemplateBuilder {
     }
 
     // =========================================================================
-    // B. VÍ MOMO 1-1 TRÀN VIỀN 100% — 16 MÀN HÌNH + 4 BẢNG TRƯỢT (0 KẼ HỞ · CUỘN DỌC + VUỐT NGANG!)
+    // B. VÍ MOMO 1-1 CHUẨN HOÀN THIỆN — 16 MÀN HÌNH + 4 BẢNG TRƯỢT (0 KẼ HỞ · 0 ĐÈ CHỮ · 0 LỖI CUỘN!)
     // =========================================================================
     private static func buildMoMoApp(theme: StudioThemePack, cw: Double, ch: Double) -> [StudioPage] {
         let pad = 14.0
@@ -435,7 +441,6 @@ enum AppTemplateBuilder {
         let dockH = 62.0
         let dockY = ch - dockH / 2.0
 
-        // Full-Width Flush Native MoMo 5-Tab Bottom Bar (ZERO Left/Right/Bottom Gap!)
         func addMoMoDock(_ p: PageCraft, active: Int) {
             p.frame(.dockCenterFAB, x: midX, y: dockY, w: cw, h: dockH, radius: 0, border: .none, pin: .bottom)
             let step = cw / 5.0
@@ -476,7 +481,6 @@ enum AppTemplateBuilder {
             }
         }
 
-        // Seamless Edge-to-Edge Subpage Top Header (Fuses Into Dynamic Island!)
         func addMoMoTopBar(_ p: PageCraft, title: String, rightBadge: String? = nil) {
             p.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
             p.icon("chevron.left", x: pad + 10, y: 27, size: 19, tone: .onColor, tap: .goBack, pin: .top)
@@ -487,23 +491,23 @@ enum AppTemplateBuilder {
         }
 
         // =====================================================================
-        // 1. TRANG CHỦ VÍ MOMO — TRÀN VIỀN · CUỘN DỌC + 2 DẢI VUỐT NGANG BÊN TRONG!
+        // 1. TRANG CHỦ VÍ MOMO — LIỀN KHỐI KÉO XUỐNG KHÔNG TÁCH · 0 LỘ CHỮ ĐÁY!
         // =====================================================================
         let pHome = PageCraft(
             id: "mm_home", name: "MoMo · Trang Chủ",
-            contentHeight: max(1120, ch + 340), builtHeight: ch,
-            topBleed: true, bottomBleed: true
+            contentHeight: 1068, builtHeight: ch,
+            topBleed: true, topOverscroll: true, bottomBleed: true
         )
 
-        // (A) CỨNG TRÊN CÙNG: Thanh Tìm Kiếm + Tai Nghe + Chuông (Không Cuộn!)
+        // (A) CỨNG TRÊN CÙNG: Thanh Tìm Kiếm + Tai Nghe + Chuông (Màu #A50064 Liền Khối!)
         pHome.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
-        pHome.frame(.searchBar, x: pad + (fullW - 76) / 2, y: 27, w: fullW - 76, h: 36, border: .none, surface: .shadow, pin: .top)
+        pHome.frame(.searchBar, x: pad + (fullW - 76) / 2, y: 27, w: fullW - 76, h: 36, border: .none, surface: .shadow, pin: .top, placeholder: "Tìm dịch vụ, tiện ích...")
         pHome.icon("headphones", x: cw - pad - 50, y: 27, size: 20, tone: .onColor, tap: .showToast, toast: "Trung tâm Trợ giúp MoMo 24/7", pin: .top)
         pHome.icon("bell.badge.fill", x: cw - pad - 16, y: 27, size: 20, tone: .onColor, tap: .navigatePage, targetPage: "mm_noti", pin: .top)
         pHome.badge("3", x: cw - pad - 8, y: 17, w: 17, h: 17, style: .counterDot, tone: .red, pin: .top)
 
-        // (B) VÙNG CUỘN DỌC: Phần Mở Rộng Nền Hồng Chứa 4 Tác Vụ Nhanh
-        pHome.frame(.headerBar, x: midX, y: 98, w: cw, h: 92, accent: true, radius: 22, border: .none)
+        // (B) VÙNG CUỘN DỌC: Khối Hồng Mở Rộng (Nối Sát Từ y=48 Để 0px Kẽ Hở Với Header!)
+        pHome.frame(.headerBar, x: midX, y: 97, w: cw, h: 98, accent: true, radius: 22, border: .none)
         let qStep = fullW / 4.0
         let quickTop: [(String, String, String)] = [
             ("arrow.down.circle.fill", "Nạp/Rút", "mm_topup"),
@@ -518,7 +522,7 @@ enum AppTemplateBuilder {
             pHome.badge(q.1, x: qx, y: 103, w: qStep - 4, h: 16, style: .plainText, tone: .onColor, tap: isSheet ? .openSheet : .navigatePage, targetPage: q.2)
         }
 
-        // Thẻ Số Dư Ví Trắng Nổi Chồng Nhẹ Lên Mép Cong Hồng (Y Chang MoMo Thật!)
+        // Thẻ Số Dư Ví Nổi Lên Mép Cong Hồng
         pHome.frame(.heroCard, x: midX, y: 178, w: fullW, h: 104, radius: 16, border: .thin, surface: .shadow)
         pHome.badge("Ví của tôi", x: pad + 48, y: 146, w: 80, h: 18, style: .plainText, tone: .muted)
         pHome.badge("Đã xác thực", x: cw - pad - 66, y: 146, w: 104, h: 22, style: .iconPill, tone: .green, symbol: "checkmark.seal.fill", tap: .navigatePage, targetPage: "mm_profile")
@@ -528,7 +532,7 @@ enum AppTemplateBuilder {
         pHome.badge("Túi Thần Tài · 25.4M", x: pad + 88, y: 210, w: 148, h: 22, style: .softPill, tone: .red, tap: .navigatePage, targetPage: "mm_tuitai")
         pHome.badge("Ví Trả Sau · 10M", x: cw - pad - 76, y: 210, w: 126, h: 22, style: .softPill, tone: .purple, tap: .navigatePage, targetPage: "mm_postpaid")
 
-        // Lưới 12 Dịch Vụ Phẳng Nằm Trong 1 Mảng Trắng Sạch (KHÔNG Viền Ô Nhỏ Cứng Nhắc!)
+        // Lưới 12 Dịch Vụ Phẳng Trong Mảng Trắng Sạch
         pHome.frame(.tallContainer, x: midX, y: 360, w: fullW, h: 236, radius: 16, border: .thin, surface: .flat)
         let svcW = (fullW - 12) / 4.0
         let svcRows: [[(String, String, StudioSemanticTone, String)]] = [
@@ -564,7 +568,7 @@ enum AppTemplateBuilder {
             }
         }
 
-        // (C) DẢI BANNER VUỐT NGANG RIÊNG (hScroll: "mm_home_banners")
+        // (C) DẢI BANNER VUỐT NGANG (Dùng .mediumBanner Sạch — KHÔNG Còn Ô Vàng Chip Thẻ!)
         pHome.badge("Khám phá MoMo", x: pad + 62, y: 502, w: 120, h: 20, style: .plainText, tone: .neutral)
         let banW = 288.0
         let banGap = 12.0
@@ -576,18 +580,18 @@ enum AppTemplateBuilder {
         ]
         for (i, b) in banners.enumerated() {
             let bx = pad + banW / 2.0 + Double(i) * (banW + banGap)
-            pHome.frame(.bankCard, x: bx, y: banY, w: banW, h: 108, accent: i == 0, radius: 16, border: i == 0 ? .none : .thin, tap: .navigatePage, targetPage: b.4, hScroll: "mm_home_banners")
-            pHome.badge(b.2, x: bx - banW / 2.0 + 46, y: banY - 28, w: 68, h: 22, style: .solidPill, tone: i == 0 ? .onColor : b.3, hScroll: "mm_home_banners")
-            pHome.badge(b.0, x: bx + 10, y: banY + 4, w: banW - 28, h: 22, style: .plainText, tone: i == 0 ? .onColor : .neutral, tap: .navigatePage, targetPage: b.4, hScroll: "mm_home_banners")
-            pHome.badge(b.1, x: bx + 10, y: banY + 28, w: banW - 28, h: 18, style: .plainText, tone: i == 0 ? .onColor : .muted, hScroll: "mm_home_banners")
+            pHome.frame(.mediumBanner, x: bx, y: banY, w: banW, h: 108, accent: i == 0, radius: 16, border: i == 0 ? .none : .thin, tap: .navigatePage, targetPage: b.4, hScroll: "mm_home_banners")
+            pHome.badge(b.2, x: bx - banW / 2.0 + 48, y: banY - 28, w: 72, h: 22, style: .solidPill, tone: i == 0 ? .onColor : b.3, hScroll: "mm_home_banners")
+            pHome.badge(b.0, x: bx, y: banY + 4, w: banW - 24, h: 22, style: .plainText, tone: i == 0 ? .onColor : .neutral, tap: .navigatePage, targetPage: b.4, hScroll: "mm_home_banners")
+            pHome.badge(b.1, x: bx, y: banY + 28, w: banW - 24, h: 18, style: .plainText, tone: i == 0 ? .onColor : .muted, hScroll: "mm_home_banners")
         }
 
-        // (D) DẢI THẺ QUÀ VOUCHER VUỐT NGANG RIÊNG (hScroll: "mm_home_vouchers")
-        pHome.badge("Ưu đãi nổi bật", x: pad + 60, y: 656, w: 118, h: 20, style: .plainText, tone: .neutral)
-        pHome.badge("Xem tất cả", x: cw - pad - 42, y: 656, w: 80, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "mm_deals")
+        // (D) DẢI THẺ QUÀ VOUCHER VUỐT NGANG (Cách Cuống Vé Trái Rõ Ràng, 0 Đè Chữ!)
+        pHome.badge("Ưu đãi nổi bật", x: pad + 60, y: 654, w: 118, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Xem tất cả", x: cw - pad - 42, y: 654, w: 80, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "mm_deals")
 
-        let vouW = 282.0
-        let vouY = 716.0
+        let vouW = 296.0
+        let vouY = 714.0
         let homeVouchers: [(String, String, StudioSemanticTone)] = [
             ("Giảm 50K Hóa đơn Điện", "Hot", .red),
             ("Hoàn 10% Quét VietQR", "Hoàn tiền", .cyan),
@@ -596,50 +600,49 @@ enum AppTemplateBuilder {
         for (i, v) in homeVouchers.enumerated() {
             let vx = pad + vouW / 2.0 + Double(i) * (vouW + 10.0)
             pHome.frame(.voucherTicket, x: vx, y: vouY, w: vouW, h: 76, radius: 14, hScroll: "mm_home_vouchers")
-            pHome.badge(v.0, x: vx + 16, y: vouY - 12, w: 148, h: 18, style: .plainText, tone: .neutral, hScroll: "mm_home_vouchers")
-            pHome.badge(v.1, x: vx - 12, y: vouY + 14, w: 72, h: 20, style: .softPill, tone: v.2, hScroll: "mm_home_vouchers")
-            pHome.badge("Thu thập", x: vx + vouW / 2.0 - 44, y: vouY + 14, w: 68, h: 24, style: .solidPill, tone: .accent, tap: .toggleState, altText: "Dùng ngay", altTone: .green, toast: "Đã lưu thẻ quà vào ví ✓", hScroll: "mm_home_vouchers")
+            pHome.badge(v.0, x: vx + 34, y: vouY - 14, w: 194, h: 18, style: .plainText, tone: .neutral, hScroll: "mm_home_vouchers")
+            pHome.badge(v.1, x: vx - 22, y: vouY + 14, w: 78, h: 20, style: .softPill, tone: v.2, hScroll: "mm_home_vouchers")
+            pHome.badge("Thu thập", x: vx + vouW / 2.0 - 44, y: vouY + 14, w: 72, h: 24, style: .solidPill, tone: .accent, tap: .toggleState, altText: "Dùng ngay", altTone: .green, toast: "Đã lưu thẻ quà vào ví ✓", hScroll: "mm_home_vouchers")
         }
 
         // (E) TÀI CHÍNH THÔNG MINH (2 Cột)
         let gap = 10.0
         let halfW = (fullW - gap) / 2.0
-        pHome.badge("Tài chính thông minh", x: pad + 80, y: 786, w: 158, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Tài chính thông minh", x: pad + 80, y: 784, w: 158, h: 20, style: .plainText, tone: .neutral)
 
-        pHome.frame(.bentoSquare, x: pad + halfW / 2, y: 856, w: halfW, h: 104, radius: 16, tap: .navigatePage, targetPage: "mm_tuitai")
-        pHome.icon("heart.circle.fill", x: pad + 26, y: 826, size: 22, tone: .red, tap: .navigatePage, targetPage: "mm_tuitai")
-        pHome.badge("Sinh lời", x: pad + halfW - 42, y: 826, w: 66, h: 20, style: .softPill, tone: .green)
-        pHome.badge("Túi Thần Tài", x: pad + halfW / 2, y: 860, w: halfW - 14, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "mm_tuitai")
-        pHome.badge("+4.5%/năm · 25.4M", x: pad + halfW / 2, y: 884, w: halfW - 14, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "mm_tuitai")
+        pHome.frame(.bentoSquare, x: pad + halfW / 2, y: 854, w: halfW, h: 104, radius: 16, tap: .navigatePage, targetPage: "mm_tuitai")
+        pHome.icon("heart.circle.fill", x: pad + 26, y: 824, size: 22, tone: .red, tap: .navigatePage, targetPage: "mm_tuitai")
+        pHome.badge("Sinh lời", x: pad + halfW - 42, y: 824, w: 66, h: 20, style: .softPill, tone: .green)
+        pHome.badge("Túi Thần Tài", x: pad + halfW / 2, y: 858, w: halfW - 14, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "mm_tuitai")
+        pHome.badge("+4.5%/năm · 25.4M", x: pad + halfW / 2, y: 882, w: halfW - 14, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "mm_tuitai")
 
-        pHome.frame(.bentoSquare, x: cw - pad - halfW / 2, y: 856, w: halfW, h: 104, radius: 16, tap: .navigatePage, targetPage: "mm_postpaid")
-        pHome.icon("wallet.pass.fill", x: cw - pad - halfW + 26, y: 826, size: 22, tone: .purple, tap: .navigatePage, targetPage: "mm_postpaid")
-        pHome.badge("Miễn lãi", x: cw - pad - 42, y: 826, w: 66, h: 20, style: .softPill, tone: .purple)
-        pHome.badge("Ví Trả Sau", x: cw - pad - halfW / 2, y: 860, w: halfW - 14, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "mm_postpaid")
-        pHome.badge("Hạn mức 10.000K", x: cw - pad - halfW / 2, y: 884, w: halfW - 14, h: 18, style: .plainText, tone: .purple, tap: .navigatePage, targetPage: "mm_postpaid")
+        pHome.frame(.bentoSquare, x: cw - pad - halfW / 2, y: 854, w: halfW, h: 104, radius: 16, tap: .navigatePage, targetPage: "mm_postpaid")
+        pHome.icon("wallet.pass.fill", x: cw - pad - halfW + 26, y: 824, size: 22, tone: .purple, tap: .navigatePage, targetPage: "mm_postpaid")
+        pHome.badge("Miễn lãi", x: cw - pad - 42, y: 824, w: 66, h: 20, style: .softPill, tone: .purple)
+        pHome.badge("Ví Trả Sau", x: cw - pad - halfW / 2, y: 858, w: halfW - 14, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "mm_postpaid")
+        pHome.badge("Hạn mức 10.000K", x: cw - pad - halfW / 2, y: 882, w: halfW - 14, h: 18, style: .plainText, tone: .purple, tap: .navigatePage, targetPage: "mm_postpaid")
 
-        // (F) GIAO DỊCH GẦN ĐÂY (Bấm Mở Biên Lai Răng Cưa!)
-        pHome.badge("Giao dịch gần đây", x: pad + 72, y: 936, w: 140, h: 20, style: .plainText, tone: .neutral)
-        pHome.badge("Lịch sử", x: cw - pad - 34, y: 936, w: 62, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "mm_hist")
+        // (F) GIAO DỊCH GẦN ĐÂY (Cuộn Thoáng Hẳn Trên Thanh Đáy!)
+        pHome.badge("Giao dịch gần đây", x: pad + 72, y: 934, w: 140, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Lịch sử", x: cw - pad - 34, y: 934, w: 62, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "mm_hist")
 
-        pHome.frame(.richRow, x: midX, y: 992, w: fullW, h: 68, radius: 14, tap: .navigatePage, targetPage: "mm_receipt")
-        pHome.icon("arrow.up.right", x: pad + 28, y: 992, size: 20, tone: .red)
-        pHome.badge("Chuyển tiền · Minh An", x: pad + 136, y: 980, w: 162, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "mm_receipt")
-        pHome.badge("25/12/2026 · Thành công", x: pad + 136, y: 1004, w: 162, h: 16, style: .plainText, tone: .muted)
-        pHome.badge("-500.000đ", x: cw - pad - 48, y: 992, w: 82, h: 22, style: .plainText, tone: .red)
+        pHome.frame(.richRow, x: midX, y: 990, w: fullW, h: 68, radius: 14, tap: .navigatePage, targetPage: "mm_receipt")
+        pHome.icon("arrow.up.right", x: pad + 28, y: 990, size: 20, tone: .red)
+        pHome.badge("Chuyển tiền · Minh An", x: pad + 136, y: 978, w: 162, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "mm_receipt")
+        pHome.badge("25/12/2026 · Thành công", x: pad + 136, y: 1002, w: 162, h: 16, style: .plainText, tone: .muted)
+        pHome.badge("-500.000đ", x: cw - pad - 48, y: 990, w: 82, h: 22, style: .plainText, tone: .red)
 
         addMoMoDock(pHome, active: 0)
 
         // =====================================================================
-        // 2. CHUYỂN TIỀN — VUỐT NGANG 7 DANH BẠ + VUỐT NGANG 6 MỆNH GIÁ NHANH!
+        // 2. CHUYỂN TIỀN (0 ĐÈ PLACEHOLDER · 7 DANH BẠ + 6 MỆNH GIÁ VUỐT NGANG!)
         // =====================================================================
         let pTr = PageCraft(id: "mm_transfer", name: "Chuyển Tiền", builtHeight: ch, topBleed: true, bottomBleed: true)
         addMoMoTopBar(pTr, title: "Chuyển tiền", rightBadge: "Miễn phí")
 
         pTr.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40)
-        pTr.frame(.searchBar, x: midX, y: 134, w: fullW, h: 38)
+        pTr.frame(.searchBar, x: midX, y: 134, w: fullW, h: 38, placeholder: "Tìm tên, SĐT, ngân hàng...")
 
-        // Danh Bạ Vuốt Ngang 7 Người (hScroll: "mm_tr_contacts")
         let contacts = ["Minh An", "Linh Chi", "Tuấn Dev", "Ngọc Hà", "Mẹ", "Hải Nam", "Khánh Ly"]
         for (i, name) in contacts.enumerated() {
             let ax = pad + 32.0 + Double(i) * 72.0
@@ -647,33 +650,30 @@ enum AppTemplateBuilder {
             pTr.badge(name, x: ax, y: 224, w: 66, h: 16, style: .plainText, tone: i == 0 ? .accent : .muted, hScroll: "mm_tr_contacts")
         }
 
-        // Thẻ Nhập Số Tiền
-        pTr.frame(.heroCard, x: midX, y: 312, w: fullW, h: 118, radius: 16)
+        // Thẻ Nhập Số Tiền (SunkenPanel cho số tiền mẫu + InputField sạch cho lời nhắn gõ thật!)
+        pTr.frame(.heroCard, x: midX, y: 314, w: fullW, h: 122, radius: 16)
         pTr.badge("Số tiền chuyển (đ)", x: pad + 78, y: 270, w: 136, h: 18, style: .plainText, tone: .muted)
-        pTr.frame(.inputField, x: midX, y: 304, w: fullW - 24, h: 40)
+        pTr.frame(.sunkenPanel, x: midX, y: 304, w: fullW - 24, h: 40, radius: 10)
         pTr.badge("500.000đ", x: pad + 74, y: 304, w: 108, h: 24, style: .plainText, tone: .accent)
-        pTr.frame(.inputField, x: midX, y: 348, w: fullW - 24, h: 34)
-        pTr.badge("Lời nhắn: Chuyển tiền ăn trưa", x: pad + 112, y: 348, w: 188, h: 16, style: .plainText, tone: .muted)
+        pTr.frame(.inputField, x: midX, y: 350, w: fullW - 24, h: 36, radius: 10, placeholder: "Nhập lời nhắn chuyển tiền...")
 
-        // 6 Mệnh Giá Nhanh Vuốt Ngang (hScroll: "mm_tr_amts")
         let amts = ["50K", "100K", "200K", "500K", "1TR", "2TR"]
         for (i, a) in amts.enumerated() {
             let cx = pad + 42.0 + Double(i) * 84.0
-            pTr.badge(a, x: cx, y: 398, w: 74, h: 30, style: i == 3 ? .solidPill : .outlinePill, tone: .accent, tap: .toggleState, altText: "✓ \(a)", altTone: .green, hScroll: "mm_tr_amts")
+            pTr.badge(a, x: cx, y: 402, w: 74, h: 30, style: i == 3 ? .solidPill : .outlinePill, tone: .accent, tap: .toggleState, altText: "✓ \(a)", altTone: .green, hScroll: "mm_tr_amts")
         }
 
-        // Nguồn tiền + Nút Tiếp Tục Ghim Sát Trên Dock
-        pTr.frame(.singleRow, x: midX, y: 454, w: fullW, h: 50, radius: 14, tap: .openSheet, targetPage: "mm_sh_source")
-        pTr.icon("creditcard.fill", x: pad + 24, y: 454, size: 20, tone: .accent)
-        pTr.badge("Nguồn tiền", x: pad + 88, y: 454, w: 84, h: 20, style: .plainText, tone: .muted)
-        pTr.badge("Ví MoMo · 12.85M", x: cw - pad - 88, y: 454, w: 126, h: 20, style: .plainText, tone: .neutral)
-        pTr.icon("chevron.right", x: cw - pad - 16, y: 454, size: 14, tone: .muted)
+        pTr.frame(.singleRow, x: midX, y: 458, w: fullW, h: 50, radius: 14, tap: .openSheet, targetPage: "mm_sh_source")
+        pTr.icon("creditcard.fill", x: pad + 24, y: 458, size: 20, tone: .accent)
+        pTr.badge("Nguồn tiền", x: pad + 88, y: 458, w: 84, h: 20, style: .plainText, tone: .muted)
+        pTr.badge("Ví MoMo · 12.85M", x: cw - pad - 88, y: 458, w: 126, h: 20, style: .plainText, tone: .neutral)
+        pTr.icon("chevron.right", x: cw - pad - 16, y: 458, size: 14, tone: .muted)
 
         pTr.badge("Tiếp tục", x: midX, y: dockY - 62, w: fullW, h: 46, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "mm_sh_confirm", pin: .bottom)
         addMoMoDock(pTr, active: 0)
 
         // =====================================================================
-        // 3. NẠP / RÚT TIỀN
+        // 3. NẠP / RÚT TIỀN (0 ĐÈ PLACEHOLDER!)
         // =====================================================================
         let pTop = PageCraft(id: "mm_topup", name: "Nạp / Rút Tiền", builtHeight: ch, topBleed: true, bottomBleed: true)
         addMoMoTopBar(pTop, title: "Nạp / Rút tiền")
@@ -682,7 +682,7 @@ enum AppTemplateBuilder {
 
         pTop.frame(.heroCard, x: midX, y: 198, w: fullW, h: 158, radius: 16)
         pTop.badge("Số dư Ví MoMo: 12.850.000đ", x: pad + 114, y: 140, w: 202, h: 20, style: .plainText, tone: .muted)
-        pTop.frame(.inputField, x: midX, y: 180, w: fullW - 26, h: 44)
+        pTop.frame(.sunkenPanel, x: midX, y: 180, w: fullW - 26, h: 44, radius: 10)
         pTop.badge("1.000.000đ", x: pad + 82, y: 180, w: 124, h: 26, style: .plainText, tone: .accent)
 
         let topAmts = ["100K", "200K", "500K", "1TR", "2TR", "5TR"]
@@ -696,8 +696,8 @@ enum AppTemplateBuilder {
         }
 
         pTop.frame(.bankCard, x: midX, y: 334, w: fullW, h: 82, radius: 16, tap: .openSheet, targetPage: "mm_sh_source")
-        pTop.badge("Vietcombank •••• 8821", x: pad + 132, y: 320, w: 162, h: 22, style: .plainText, tone: .neutral, tap: .openSheet, targetPage: "mm_sh_source")
-        pTop.badge("Đã liên kết · Miễn phí", x: pad + 130, y: 346, w: 158, h: 20, style: .softPill, tone: .green)
+        pTop.badge("Vietcombank •••• 8821", x: pad + 138, y: 320, w: 164, h: 22, style: .plainText, tone: .neutral, tap: .openSheet, targetPage: "mm_sh_source")
+        pTop.badge("Đã liên kết · Miễn phí", x: pad + 136, y: 346, w: 158, h: 20, style: .softPill, tone: .green)
         pTop.icon("chevron.right", x: cw - pad - 18, y: 334, size: 15, tone: .muted)
 
         pTop.badge("Đang bảo vệ chuẩn PCI DSS", x: midX, y: dockY - 104, w: 204, h: 24, style: .iconPill, tone: .green, symbol: "checkmark.shield.fill", pin: .bottom)
@@ -753,12 +753,12 @@ enum AppTemplateBuilder {
         addMoMoDock(pRec, active: 2)
 
         // =====================================================================
-        // 6. THANH TOÁN HÓA ĐƠN (ĐIỆN · NƯỚC · INTERNET · TRUYỀN HÌNH)
+        // 6. THANH TOÁN HÓA ĐƠN
         // =====================================================================
         let pBill = PageCraft(id: "mm_bills", name: "Hóa Đơn", builtHeight: ch, topBleed: true, bottomBleed: true)
         addMoMoTopBar(pBill, title: "Thanh toán hóa đơn")
 
-        pBill.frame(.searchBar, x: midX, y: 84, w: fullW, h: 38)
+        pBill.frame(.searchBar, x: midX, y: 84, w: fullW, h: 38, placeholder: "Tìm mã khách hàng, nhà cung cấp...")
         let billCats: [(String, String, StudioSemanticTone)] = [
             ("bolt.fill", "Điện EVN", .amber),
             ("drop.fill", "Nước", .cyan),
@@ -786,16 +786,16 @@ enum AppTemplateBuilder {
         addMoMoDock(pBill, active: 0)
 
         // =====================================================================
-        // 7. NẠP ĐIỆN THOẠI & DATA 4G/5G (NHÀ MẠNG VUỐT NGANG!)
+        // 7. NẠP ĐIỆN THOẠI & DATA 4G/5G (0 ĐÈ PLACEHOLDER · NHÀ MẠNG VUỐT NGANG!)
         // =====================================================================
         let pMob = PageCraft(id: "mm_mobile", name: "Nạp ĐT & Data", builtHeight: ch, topBleed: true, bottomBleed: true)
         addMoMoTopBar(pMob, title: "Nạp ĐT · Data 4G")
 
         pMob.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40)
-        pMob.frame(.inputField, x: midX, y: 136, w: fullW, h: 42)
-        pMob.badge("0988 ••• 686 · Viettel", x: pad + 98, y: 136, w: 170, h: 22, style: .plainText, tone: .neutral)
+        pMob.frame(.sunkenPanel, x: midX, y: 136, w: fullW, h: 42, radius: 12)
+        pMob.icon("iphone", x: pad + 22, y: 136, size: 18, tone: .accent)
+        pMob.badge("0988 ••• 686 · Viettel", x: pad + 118, y: 136, w: 168, h: 22, style: .plainText, tone: .neutral)
 
-        // 5 Nhà Mạng Vuốt Ngang (hScroll: "mm_mob_telcos")
         let telcos = ["Viettel", "VinaPhone", "MobiFone", "Vietnamobile", "Gmobile"]
         for (i, t) in telcos.enumerated() {
             let tx = pad + 52.0 + Double(i) * 106.0
@@ -839,6 +839,12 @@ enum AppTemplateBuilder {
         pTui.frame(.singleRow, x: midX, y: 344, w: fullW, h: 52, radius: 14)
         pTui.badge("Tự động nhận tiền lời mỗi ngày", x: pad + 118, y: 344, w: 204, h: 20, style: .plainText, tone: .neutral)
         pTui.frame(.switchToggle, x: cw - pad - 36, y: 344, w: 48, h: 26, accent: true, toggled: true, tap: .toggleState)
+
+        pTui.frame(.richRow, x: midX, y: 422, w: fullW, h: 68, radius: 14, tap: .navigatePage, targetPage: "mm_receipt")
+        pTui.icon("arrow.down.left", x: pad + 28, y: 422, size: 20, tone: .green)
+        pTui.badge("Tiền lời Tháng 12", x: pad + 124, y: 410, w: 142, h: 20, style: .plainText, tone: .neutral)
+        pTui.badge("Cộng trực tiếp vào Túi", x: pad + 126, y: 434, w: 148, h: 16, style: .plainText, tone: .muted)
+        pTui.badge("+94.200đ", x: cw - pad - 48, y: 422, w: 80, h: 22, style: .plainText, tone: .green)
         addMoMoDock(pTui, active: 0)
 
         // =====================================================================
@@ -857,6 +863,12 @@ enum AppTemplateBuilder {
         pPost.frame(.singleRow, x: midX, y: 278, w: fullW, h: 54, radius: 14)
         pPost.badge("Dư nợ kỳ này: 1.250.000đ", x: pad + 106, y: 278, w: 186, h: 22, style: .plainText, tone: .neutral)
         pPost.badge("Thanh toán", x: cw - pad - 54, y: 278, w: 88, h: 30, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "mm_sh_confirm")
+
+        pPost.frame(.richRow, x: midX, y: 356, w: fullW, h: 68, radius: 14, tap: .navigatePage, targetPage: "mm_receipt")
+        pPost.icon("wallet.pass.fill", x: pad + 28, y: 356, size: 20, tone: .purple)
+        pPost.badge("Thanh toán Siêu thị", x: pad + 132, y: 344, w: 156, h: 20, style: .plainText, tone: .neutral)
+        pPost.badge("21/12 · Miễn lãi", x: pad + 114, y: 368, w: 120, h: 16, style: .plainText, tone: .muted)
+        pPost.badge("-450.000đ", x: cw - pad - 48, y: 356, w: 80, h: 22, style: .plainText, tone: .purple)
         addMoMoDock(pPost, active: 0)
 
         // =====================================================================
@@ -870,28 +882,32 @@ enum AppTemplateBuilder {
         pCin.badge("4.9", x: cw - pad - 64, y: 96, w: 108, h: 22, style: .starRating, tone: .amber)
         pCin.badge("Chọn suất chiếu hôm nay", x: pad + 98, y: 264, w: 174, h: 20, style: .plainText, tone: .neutral)
 
-        // 6 Suất Chiếu Vuốt Ngang (hScroll: "mm_cin_times")
         let times = ["10:30", "13:15", "15:40", "17:15", "20:00", "22:10"]
         for (i, t) in times.enumerated() {
             let tx = pad + 44.0 + Double(i) * 86.0
             pCin.badge(t, x: tx, y: 304, w: 78, h: 32, style: i == 4 ? .solidPill : .outlinePill, tone: .accent, tap: .toggleState, altText: "✓ \(t)", altTone: .green, hScroll: "mm_cin_times")
         }
+
+        pCin.frame(.singleRow, x: midX, y: 366, w: fullW, h: 52, radius: 14)
+        pCin.icon("ticket.fill", x: pad + 26, y: 366, size: 20, tone: .amber)
+        pCin.badge("CGV Vincom · 2D Phụ đề", x: pad + 132, y: 366, w: 174, h: 20, style: .plainText, tone: .neutral)
+        pCin.badge("Ghế H7", x: cw - pad - 42, y: 366, w: 64, h: 22, style: .softPill, tone: .accent)
+
         pCin.badge("Đặt vé · 110.000đ", x: midX, y: dockY - 62, w: fullW, h: 46, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "mm_sh_confirm", pin: .bottom)
         addMoMoDock(pCin, active: 0)
 
         // =====================================================================
-        // 11. ƯU ĐÃI & QUÀ CỦA TÔI (CUỘN DỌC + DẢI CHIP DANH MỤC VUỐT NGANG!)
+        // 11. ƯU ĐÃI & QUÀ CỦA TÔI (CUỘN DỌC + 6 CHIP VUỐT NGANG!)
         // =====================================================================
         let pDeals = PageCraft(
             id: "mm_deals", name: "Ưu Đãi",
-            contentHeight: max(840, ch + 110), builtHeight: ch,
+            contentHeight: 740, builtHeight: ch,
             topBleed: true, bottomBleed: true
         )
         pDeals.frame(.headerBar, x: midX, y: 44, w: cw, h: 88, accent: true, radius: 0, border: .none, pin: .top)
         pDeals.badge("Ưu đãi & Quà của tôi", x: pad + 92, y: 22, w: 170, h: 22, style: .plainText, tone: .onColor, pin: .top)
-        pDeals.frame(.searchBar, x: midX, y: 60, w: fullW, h: 36, border: .none, surface: .shadow, pin: .top)
+        pDeals.frame(.searchBar, x: midX, y: 60, w: fullW, h: 36, border: .none, surface: .shadow, pin: .top, placeholder: "Tìm voucher, thương hiệu...")
 
-        // 6 Chip Danh Mục Vuốt Ngang (hScroll: "mm_deal_cats")
         let dealCats = ["Tất cả", "Ăn uống", "Mua sắm", "Di chuyển", "Hóa đơn", "Hoàn tiền"]
         for (i, d) in dealCats.enumerated() {
             let dx = pad + 46.0 + Double(i) * 94.0
@@ -908,25 +924,24 @@ enum AppTemplateBuilder {
         for (i, v) in vouchers.enumerated() {
             let vy = 186.0 + Double(i) * 96.0
             pDeals.frame(.voucherTicket, x: midX, y: vy, w: fullW, h: 82, radius: 14)
-            pDeals.badge(v.0, x: pad + 172, y: vy - 12, w: 176, h: 20, style: .plainText, tone: .neutral)
+            pDeals.badge(v.0, x: pad + 174, y: vy - 12, w: 174, h: 20, style: .plainText, tone: .neutral)
             pDeals.badge(v.1, x: pad + 132, y: vy + 16, w: 80, h: 20, style: .softPill, tone: v.2)
-            pDeals.badge("Thu thập", x: cw - pad - 44, y: vy, w: 68, h: 28, style: .solidPill, tone: .accent, tap: .toggleState, altText: "Dùng ngay", altTone: .green, toast: "Đã lưu thẻ quà ✓")
+            pDeals.badge("Thu thập", x: cw - pad - 44, y: vy, w: 72, h: 28, style: .solidPill, tone: .accent, tap: .toggleState, altText: "Dùng ngay", altTone: .green, toast: "Đã lưu thẻ quà ✓")
         }
         addMoMoDock(pDeals, active: 1)
 
         // =====================================================================
-        // 12. LỊCH SỬ GIAO DỊCH (CUỘN DỌC + BỘ LỌC VUỐT NGANG!)
+        // 12. LỊCH SỬ GIAO DỊCH (CUỘN DỌC + 5 BỘ LỌC VUỐT NGANG!)
         // =====================================================================
         let pHist = PageCraft(
             id: "mm_hist", name: "Lịch Sử",
-            contentHeight: max(880, ch + 140), builtHeight: ch,
+            contentHeight: 770, builtHeight: ch,
             topBleed: true, bottomBleed: true
         )
         pHist.frame(.headerBar, x: midX, y: 44, w: cw, h: 88, accent: true, radius: 0, border: .none, pin: .top)
         pHist.badge("Lịch sử giao dịch", x: pad + 82, y: 22, w: 150, h: 22, style: .plainText, tone: .onColor, pin: .top)
-        pHist.frame(.searchBar, x: midX, y: 60, w: fullW, h: 36, border: .none, surface: .shadow, pin: .top)
+        pHist.frame(.searchBar, x: midX, y: 60, w: fullW, h: 36, border: .none, surface: .shadow, pin: .top, placeholder: "Tìm giao dịch, mã GD...")
 
-        // 5 Chip Lọc Vuốt Ngang (hScroll: "mm_hist_filters")
         let histFilters = ["Tất cả", "Tiền vào", "Tiền ra", "Đang xử lý", "Hoàn tiền"]
         for (i, hf) in histFilters.enumerated() {
             let hx = pad + 46.0 + Double(i) * 94.0
@@ -957,11 +972,11 @@ enum AppTemplateBuilder {
         addMoMoDock(pHist, active: 3)
 
         // =====================================================================
-        // 13. TÔI / HỒ SƠ & BẢO MẬT (CUỘN DỌC · HEADER HỒNG TRÀN VIỀN!)
+        // 13. TÔI / HỒ SƠ & BẢO MẬT (ĐẦY ĐỦ MỌI MỤC, KHÔNG TRỐNG CHÂN TRANG!)
         // =====================================================================
         let pProf = PageCraft(
             id: "mm_profile", name: "Tôi · Cài Đặt",
-            contentHeight: max(840, ch + 80), builtHeight: ch,
+            contentHeight: 740, builtHeight: ch,
             topBleed: true, bottomBleed: true
         )
         pProf.frame(.headerBar, x: midX, y: 54, w: cw, h: 108, accent: true, radius: 20, border: .none, pin: .top)
@@ -976,27 +991,37 @@ enum AppTemplateBuilder {
         pProf.badge("Quản lý Tài khoản / Thẻ", x: pad + 132, y: 154, w: 168, h: 22, style: .plainText, tone: .neutral, tap: .openSheet, targetPage: "mm_sh_source")
         pProf.icon("chevron.right", x: cw - pad - 18, y: 154, size: 14, tone: .muted)
 
-        pProf.frame(.singleRow, x: midX, y: 220, w: fullW, h: 56, radius: 14)
-        pProf.icon("checkmark.shield.fill", x: pad + 26, y: 220, size: 20, tone: .green)
-        pProf.badge("Trung tâm bảo mật", x: pad + 118, y: 220, w: 142, h: 22, style: .plainText, tone: .neutral)
-        pProf.badge("Đang bảo vệ", x: cw - pad - 60, y: 220, w: 96, h: 22, style: .iconPill, tone: .green, symbol: "checkmark.shield.fill")
+        pProf.frame(.singleRow, x: midX, y: 220, w: fullW, h: 56, radius: 14, tap: .navigatePage, targetPage: "mm_deals")
+        pProf.icon("gift.fill", x: pad + 26, y: 220, size: 20, tone: .red)
+        pProf.badge("Giới thiệu bạn · Nhận 500K", x: pad + 142, y: 220, w: 186, h: 22, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "mm_deals")
+        pProf.badge("Hot", x: cw - pad - 42, y: 220, w: 46, h: 20, style: .solidPill, tone: .red)
 
-        pProf.frame(.singleRow, x: midX, y: 286, w: fullW, h: 54, radius: 14)
-        pProf.icon("faceid", x: pad + 26, y: 286, size: 20, tone: .green)
-        pProf.badge("Xác thực Face ID", x: pad + 112, y: 286, w: 130, h: 22, style: .plainText, tone: .neutral)
-        pProf.frame(.switchToggle, x: cw - pad - 36, y: 286, w: 48, h: 26, accent: true, toggled: true, tap: .toggleState)
+        pProf.frame(.singleRow, x: midX, y: 286, w: fullW, h: 56, radius: 14)
+        pProf.icon("checkmark.shield.fill", x: pad + 26, y: 286, size: 20, tone: .green)
+        pProf.badge("Trung tâm bảo mật", x: pad + 118, y: 286, w: 142, h: 22, style: .plainText, tone: .neutral)
+        pProf.badge("Đang bảo vệ", x: cw - pad - 60, y: 286, w: 96, h: 22, style: .iconPill, tone: .green, symbol: "checkmark.shield.fill")
 
-        pProf.frame(.singleRow, x: midX, y: 352, w: fullW, h: 54, radius: 14, tap: .navigatePage, targetPage: "mm_otp")
-        pProf.icon("lock.fill", x: pad + 26, y: 352, size: 20, tone: .accent)
-        pProf.badge("Đổi mã PIN / Smart OTP", x: pad + 132, y: 352, w: 170, h: 22, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "mm_otp")
-        pProf.icon("chevron.right", x: cw - pad - 18, y: 352, size: 14, tone: .muted)
+        pProf.frame(.singleRow, x: midX, y: 352, w: fullW, h: 54, radius: 14)
+        pProf.icon("faceid", x: pad + 26, y: 352, size: 20, tone: .green)
+        pProf.badge("Xác thực Face ID", x: pad + 112, y: 352, w: 130, h: 22, style: .plainText, tone: .neutral)
+        pProf.frame(.switchToggle, x: cw - pad - 36, y: 352, w: 48, h: 26, accent: true, toggled: true, tap: .toggleState)
 
-        pProf.frame(.singleRow, x: midX, y: 418, w: fullW, h: 54, radius: 14, tap: .showToast, toast: "Tổng đài CSKH MoMo 1900 54 54 41")
-        pProf.icon("headphones", x: pad + 26, y: 418, size: 20, tone: .accent)
-        pProf.badge("Trung tâm Trợ giúp 24/7", x: pad + 132, y: 418, w: 170, h: 22, style: .plainText, tone: .neutral)
+        pProf.frame(.singleRow, x: midX, y: 418, w: fullW, h: 54, radius: 14, tap: .navigatePage, targetPage: "mm_otp")
+        pProf.icon("lock.fill", x: pad + 26, y: 418, size: 20, tone: .accent)
+        pProf.badge("Đổi mã PIN / Smart OTP", x: pad + 132, y: 418, w: 170, h: 22, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "mm_otp")
         pProf.icon("chevron.right", x: cw - pad - 18, y: 418, size: 14, tone: .muted)
 
-        pProf.badge("Đăng xuất", x: midX, y: 498, w: fullW, h: 44, style: .outlinePill, tone: .red, tap: .openAlert, targetPage: "mm_home", altText: "Đăng xuất khỏi Ví MoMo?", toast: "Bạn cần nhập lại mật khẩu cho lần đăng nhập tiếp theo.")
+        pProf.frame(.singleRow, x: midX, y: 484, w: fullW, h: 54, radius: 14)
+        pProf.icon("bell.badge.fill", x: pad + 26, y: 484, size: 20, tone: .amber)
+        pProf.badge("Thông báo biến động số dư", x: pad + 142, y: 484, w: 186, h: 22, style: .plainText, tone: .neutral)
+        pProf.frame(.switchToggle, x: cw - pad - 36, y: 484, w: 48, h: 26, accent: true, toggled: true, tap: .toggleState)
+
+        pProf.frame(.singleRow, x: midX, y: 550, w: fullW, h: 54, radius: 14, tap: .showToast, toast: "Tổng đài CSKH MoMo 1900 54 54 41")
+        pProf.icon("headphones", x: pad + 26, y: 550, size: 20, tone: .accent)
+        pProf.badge("Trung tâm Trợ giúp 24/7", x: pad + 132, y: 550, w: 170, h: 22, style: .plainText, tone: .neutral)
+        pProf.icon("chevron.right", x: cw - pad - 18, y: 550, size: 14, tone: .muted)
+
+        pProf.badge("Đăng xuất", x: midX, y: 632, w: fullW, h: 44, style: .outlinePill, tone: .red, tap: .openAlert, targetPage: "mm_home", altText: "Đăng xuất khỏi Ví MoMo?", toast: "Bạn cần nhập lại mật khẩu cho lần đăng nhập tiếp theo.")
         addMoMoDock(pProf, active: 4)
 
         // =====================================================================
@@ -1021,7 +1046,7 @@ enum AppTemplateBuilder {
         addMoMoDock(pNoti, active: 0)
 
         // =====================================================================
-        // 15. NHẬP MÃ PIN / SMART OTP (KHÓA CỨNG · BÀN PHÍM SỐ SÁT ĐÁY 0 KẼ HỞ!)
+        // 15. NHẬP MÃ PIN / SMART OTP (KHÓA CỨNG · BÀN PHÍM SỐ SÁT ĐÁY!)
         // =====================================================================
         let pOtp = PageCraft(id: "mm_otp", name: "Nhập PIN / OTP", builtHeight: ch, topBleed: false, bottomBleed: true)
         pOtp.icon("chevron.left", x: pad + 12, y: 28, size: 19, tone: .neutral, tap: .goBack, pin: .top)
@@ -1033,15 +1058,13 @@ enum AppTemplateBuilder {
         pOtp.badge("Smart OTP", x: midX - 54, y: 164, w: 92, h: 24, style: .softPill, tone: .accent)
         pOtp.badge("01:59", x: midX + 46, y: 164, w: 72, h: 24, style: .countdown, tone: .accent)
 
-        // 6 Ô PIN / OTP Tự Động Nhận Số Từ Bàn Phím Số Bên Dưới!
         pOtp.frame(.pinCodeRow, x: midX, y: 226, w: fullW - 24, h: 48, tap: .navigatePage, targetPage: "mm_receipt", toast: "Xác thực OTP thành công ✓")
         pOtp.badge("Gửi lại mã", x: midX, y: 278, w: 104, h: 26, style: .outlinePill, tone: .accent, tap: .showToast, toast: "Đã gửi lại mã Smart OTP mới ✓")
 
-        // Bàn Phím Số iOS 0–9 + Face ID + Xóa Ghim Sát Đáy Mọi Màn iPhone!
         pOtp.frame(.numPadGrid, x: midX, y: ch - 124, w: fullW, h: 236, radius: 12, tap: .navigatePage, targetPage: "mm_receipt", toast: "Xác thực thành công ✓", pin: .bottom)
 
         // =====================================================================
-        // 16. BIÊN LAI GIAO DỊCH THÀNH CÔNG (HEADER HỒNG TRÀN + RĂNG CƯA MOMO!)
+        // 16. BIÊN LAI GIAO DỊCH THÀNH CÔNG
         // =====================================================================
         let pRecp = PageCraft(id: "mm_receipt", name: "Biên Lai GD", builtHeight: ch, topBleed: true, bottomBleed: false)
         pRecp.frame(.headerBar, x: midX, y: 58, w: cw, h: 116, accent: true, radius: 24, border: .none, pin: .top)
@@ -1071,7 +1094,6 @@ enum AppTemplateBuilder {
         // 4 BẢNG TRƯỢT TƯƠNG TÁC (NATIVE FLUSH BOTTOM SHEETS!)
         // =====================================================================
 
-        // --- SHEET 1: XÁC NHẬN THANH TOÁN ---
         let shConf = PageCraft(id: "mm_sh_confirm", name: "Xác Nhận GD", kind: .sheet, sheetHeight: 350)
         shConf.badge("Xác nhận giao dịch", x: pad + 88, y: 34, w: 160, h: 24, style: .plainText, tone: .neutral)
         shConf.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .muted, tap: .goBack)
@@ -1091,7 +1113,6 @@ enum AppTemplateBuilder {
 
         shConf.badge("Xác nhận & Nhập PIN", x: midX, y: 286, w: fullW - 4, h: 46, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "mm_otp")
 
-        // --- SHEET 2: CHỌN NGUỒN TIỀN ---
         let shSrc = PageCraft(id: "mm_sh_source", name: "Chọn Nguồn Tiền", kind: .sheet, sheetHeight: 350)
         shSrc.badge("Chọn nguồn tiền", x: pad + 78, y: 34, w: 140, h: 24, style: .plainText, tone: .neutral)
         shSrc.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .muted, tap: .goBack)
@@ -1111,7 +1132,6 @@ enum AppTemplateBuilder {
             shSrc.icon(s.4 ? "checkmark.circle.fill" : "circle", x: cw - pad - 20, y: sy, size: 20, tone: s.4 ? .accent : .muted, tap: .toggleState, altSymbol: s.4 ? "circle" : "checkmark.circle.fill", altTone: .accent)
         }
 
-        // --- SHEET 3: TẤT CẢ DỊCH VỤ MOMO ---
         let shAll = PageCraft(id: "mm_sh_allservices", name: "Tất Cả Dịch Vụ", kind: .sheet, sheetHeight: 370)
         shAll.badge("Tất cả dịch vụ", x: pad + 68, y: 34, w: 126, h: 24, style: .plainText, tone: .neutral)
         shAll.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .muted, tap: .goBack)
@@ -1139,7 +1159,6 @@ enum AppTemplateBuilder {
             shAll.badge(it.1, x: sx, y: sy + 22, w: svcW - 2, h: 16, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: it.3)
         }
 
-        // --- SHEET 4: CHIA SẺ BIÊN LAI / MÃ QR ---
         let shShare = PageCraft(id: "mm_sh_share", name: "Chia Sẻ", kind: .sheet, sheetHeight: 260)
         shShare.badge("Chia sẻ nhanh", x: pad + 66, y: 34, w: 120, h: 24, style: .plainText, tone: .neutral)
         shShare.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .muted, tap: .goBack)

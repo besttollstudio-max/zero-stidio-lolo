@@ -233,6 +233,7 @@ struct PurePieceView: View {
     var stepperValue: Int = 1
     var onStepChange: ((Int) -> Void)? = nil
     var inputText: String = ""
+    var placeholderText: String = ""
     var onChangeInput: ((String) -> Void)? = nil
     var pinCount: Int = 0
     var onTapPin: (() -> Void)? = nil
@@ -244,9 +245,27 @@ struct PurePieceView: View {
         Group {
             switch kind {
             // ===== 1. KHUNG LỚN (14) =====
-            case .heroCard, .mediumBanner, .tallContainer, .largeSquare:
+            case .heroCard, .tallContainer, .largeSquare:
                 PureSurface(theme: theme, radius: radius, border: border, surface: surface, isAccent: accentOn) {
                     EmptyView()
+                }
+
+            case .mediumBanner:
+                if accentOn {
+                    let topGrad = theme.id == "momo_pink" ? theme.second : theme.accent
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [topGrad, theme.accent],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .shadow(color: theme.accent.opacity(0.22), radius: 8, y: 3)
+                } else {
+                    PureSurface(theme: theme, radius: radius, border: border, surface: surface, isAccent: false) {
+                        EmptyView()
+                    }
                 }
 
             case .sunkenPanel:
@@ -291,12 +310,16 @@ struct PurePieceView: View {
             case .headerBar:
                 if accentOn {
                     let topGrad = theme.id == "momo_pink" ? theme.second : theme.accent
-                    LinearGradient(
-                        colors: [topGrad, theme.accent],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .clipShape(StudioCornerRoundedShape(radius: radius, corners: [.bottomLeft, .bottomRight]))
+                    if radius <= 2 {
+                        Rectangle().fill(topGrad)
+                    } else {
+                        LinearGradient(
+                            colors: [topGrad, theme.accent],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .clipShape(StudioCornerRoundedShape(radius: radius, corners: [.bottomLeft, .bottomRight]))
+                    }
                 } else {
                     PureSurface(theme: theme, radius: radius, border: border, surface: surface, isAccent: false) {
                         EmptyView()
@@ -605,7 +628,7 @@ struct PurePieceView: View {
             case .inputField:
                 PureSurface(theme: theme, radius: innerR, border: border, surface: surface, isSunken: true) {
                     if isPreviewMode && !isDisabled, let onChange = onChangeInput {
-                        TextField("Nhập nội dung...", text: Binding(get: { inputText }, set: onChange))
+                        TextField(placeholderText.isEmpty ? "Nhập nội dung..." : placeholderText, text: Binding(get: { inputText }, set: onChange))
                             .font(.system(size: min(14, max(11, height * 0.32))))
                             .foregroundColor(theme.primaryText)
                             .padding(.horizontal, 12)
@@ -676,7 +699,7 @@ struct PurePieceView: View {
                             .font(.system(size: min(14, height * 0.36), weight: .semibold))
                             .foregroundColor(theme.mutedText)
                         if isPreviewMode && !isDisabled, let onChange = onChangeInput {
-                            TextField("Tìm kiếm...", text: Binding(get: { inputText }, set: onChange))
+                            TextField(placeholderText.isEmpty ? "Tìm kiếm..." : placeholderText, text: Binding(get: { inputText }, set: onChange))
                                 .font(.system(size: min(13.5, max(11, height * 0.34))))
                                 .foregroundColor(theme.primaryText)
                         }
@@ -1206,6 +1229,7 @@ struct CanvasPieceBodyView: View {
     var stepperValue: Int = 1
     var onStepChange: ((Int) -> Void)? = nil
     var inputText: String = ""
+    var placeholderText: String = ""
     var onChangeInput: ((String) -> Void)? = nil
     var pinCount: Int = 0
     var onTapPin: (() -> Void)? = nil
@@ -1234,6 +1258,7 @@ struct CanvasPieceBodyView: View {
                 stepperValue: stepperValue,
                 onStepChange: onStepChange,
                 inputText: inputText,
+                placeholderText: piece.badgeText,
                 onChangeInput: onChangeInput,
                 pinCount: pinCount,
                 onTapPin: onTapPin,
