@@ -1,35 +1,71 @@
 import SwiftUI
 
-enum StudioActiveSheet: Identifiable {
-    case vault(tab: StudioVaultTab)
-    case globalStyle
-    case inspector(String)
-    case textEditor(String)
+// MARK: - Silky 120Hz Zero-Lag Draggable Piece (ZERO Outer Wrapper Box!)
 
-    var id: String {
-        switch self {
-        case .vault(let t):       return "vault_\(t.rawValue)"
-        case .globalStyle:        return "globalStyle"
-        case .inspector(let id):  return "insp_\(id)"
-        case .textEditor(let id): return "txt_\(id)"
-        }
+struct DraggableCanvasPieceView: View {
+    let piece: CanvasPiece
+    let theme: StudioThemePack
+    let globalRadius: Double
+    let globalBorder: StudioBorderStyle
+    let globalSurface: StudioSurfaceStyle
+    let isSelected: Bool
+    let onSelect: () -> Void
+    let onCommitDrag: (CGSize) -> Void
+
+    @State private var dragDelta: CGSize = .zero
+    @State private var isDragging: Bool = false
+
+    var body: some View {
+        PurePieceView(
+            kind: piece.kind,
+            theme: theme,
+            width: CGFloat(piece.width),
+            height: CGFloat(piece.height),
+            radius: piece.effectiveRadius(global: globalRadius),
+            border: piece.effectiveBorder(global: globalBorder),
+            surface: piece.effectiveSurface(global: globalSurface),
+            accentOn: piece.accentOn,
+            isToggledOn: piece.isToggledOn
+        )
+        .scaleEffect(isDragging ? 1.02 : 1.0)
+        .shadow(
+            color: isDragging ? theme.accent.opacity(0.28) : (isSelected ? theme.accent.opacity(0.18) : .clear),
+            radius: isDragging ? 14 : (isSelected ? 8 : 0)
+        )
+        .contentShape(Rectangle())
+        .position(
+            x: CGFloat(piece.x) + dragDelta.width,
+            y: CGFloat(piece.y) + dragDelta.height
+        )
+        .zIndex(Double(piece.zIndex) + (isDragging ? 1000 : 0))
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { val in
+                    if !isDragging {
+                        isDragging = true
+                        onSelect()
+                    }
+                    dragDelta = val.translation
+                }
+                .onEnded { val in
+                    let finalDelta = val.translation
+                    dragDelta = .zero
+                    isDragging = false
+                    if abs(finalDelta.width) > 0.5 || abs(finalDelta.height) > 0.5 {
+                        onCommitDrag(finalDelta)
+                    }
+                }
+        )
     }
 }
 
-struct ContentView: View {
-    @StateObject private var store = StudioWorkspaceStore()
-    @State private var activeSheet: StudioActiveSheet? = nil
-    @State private var showClearConfirm: Bool = false
-    @State private var showPresetMenu: Bool = false
+// MARK: - Main Minimalist Canvas Screen
 
-    // Live Drag & Resize Transient State (60fps smooth!)
-    @State private var activeDragId: String? = nil
-    @State private var dragStartCenter: CGPoint? = nil
-    @State private var activeResizeId: String? = nil
-    @State private var resizeStartSize: CGSize? = nil
-    @State private var resizeAnchorTL: CGPoint? = nil
-    @State private var snapGuideX: CGFloat? = nil
-    @State private var snapGuideY: CGFloat? = nil
+struct ContentView: View {
+    @StateObject private var store = CanvasStore()
+    @State private var showVault: Bool = false
+    @State private var showSizeAdjust: Bool = false
+    @State private var showClearAlert: Bool = false
 
     var body: some View {
         ZStack {
@@ -38,621 +74,316 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 topBar
 
-                if store.items.isEmpty {
-                    emptyCanvasView
-                } else {
-                    freeFormCanvas
+                // Pure Blank Free-Form Canvas
+                GeometryReader { geo in
+                    ZStack(alignment: .topLeading) {
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                if store.selectedId != nil {
+                                    withAnimation(.easeOut(duration: 0.14)) {
+                                        store.selectedId = nil
+                                        showSizeAdjust = false
+                                    }
+                                }
+                            }
+
+                        if store.pieces.isEmpty {
+                            emptyHint
+                        } else {
+                            ForEach(store.sortedPieces) { piece in
+                                DraggableCanvasPieceView(
+                                    piece: piece,
+                                    theme: store.theme,
+                                    globalRadius: store.globalRadius,
+                                    globalBorder: store.globalBorder,
+                                    globalSurface: store.globalSurface,
+                                    isSelected: store.selectedId == piece.id,
+                                    onSelect: {
+                                        if store.selectedId != piece.id {
+                                            StudioHaptics.soft()
+                                            store.selectedId = piece.id
+                                        }
+                                    },
+                                    onCommitDrag: { delta in
+                                        store.commitPosition(id: piece.id, dx: Double(delta.width), dy: Double(delta.height))
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .clipped()
+                    .onAppear { store.canvasSize = geo.size }
+                    .onChange(of: geo.size) { newSize in store.canvasSize = newSize }
                 }
             }
 
-            // Contextual Quick Action Bar + Floating Bottom Dock
-            if !store.isCleanPreview {
+            // Ultra-Slim Floating Micro-Bar ONLY When a Piece is Selected (Zero Outer Box on the Piece!)
+            if let sel = store.selectedPiece {
                 VStack(spacing: 8) {
                     Spacer()
-                    if let sel = store.selectedItem {
-                        selectedQuickBar(sel)
+                    if showSizeAdjust {
+                        compactSizePopover(sel)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    floatingBottomDock
+                    selectedMicroBar(sel)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
-            // Crisp Top Toast
-            if let toast = store.toastMessage {
+            // Crisp Minimal Toast
+            if let toast = store.toastText {
                 VStack {
                     Text(toast)
-                        .font(.system(size: 11.2, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         .foregroundColor(store.theme.primaryText)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(store.theme.elevated.opacity(0.96))
+                        .padding(.horizontal, 13).padding(.vertical, 7)
+                        .background(store.theme.elevated.opacity(0.95))
                         .clipShape(Capsule())
-                        .overlay(Capsule().stroke(store.theme.accent.opacity(0.55), lineWidth: 1))
-                        .shadow(color: Color.black.opacity(store.theme.isLight ? 0.14 : 0.45), radius: 12, y: 6)
-                        .padding(.top, 56)
+                        .overlay(Capsule().stroke(store.theme.border, lineWidth: 0.9))
+                        .padding(.top, 54)
                     Spacer()
                 }
                 .allowsHitTesting(false)
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .transition(.opacity)
             }
         }
         .preferredColorScheme(store.theme.isLight ? .light : .dark)
-        .sheet(item: $activeSheet) { route in
-            switch route {
-            case .vault(let tab):
-                StudioVaultSheet(store: store, initialTab: tab)
-            case .globalStyle:
-                StudioGlobalStyleSheet(store: store)
-            case .inspector(let id):
-                StudioItemInspectorSheet(store: store, itemId: id) {
-                    activeSheet = .textEditor(id)
-                }
-            case .textEditor(let id):
-                StudioTextEditorSheet(store: store, itemId: id)
-            }
+        .sheet(isPresented: $showVault) {
+            VaultSheet(store: store)
         }
-        .confirmationDialog("Làm trống toàn bộ màn hình?", isPresented: $showClearConfirm, titleVisibility: .visible) {
-            Button("Xóa sạch tất cả khung & ô nhỏ", role: .destructive) { store.clearAll() }
-            Button("Hủy", role: .cancel) {}
-        }
-        .confirmationDialog("Nạp nhanh mẫu (mọi ô đều kéo tự do)", isPresented: $showPresetMenu, titleVisibility: .visible) {
-            Button("Mẫu 1: Hub 2×2 + Ô Nhỏ Tự Do") { store.loadStarterPreset(0) }
-            Button("Mẫu 2: Admin Bento Tự Do") { store.loadStarterPreset(1) }
-            Button("Mẫu 3: Cổng Đăng Nhập Tự Do") { store.loadStarterPreset(2) }
+        .confirmationDialog("Xóa toàn bộ khung trên màn hình?", isPresented: $showClearAlert, titleVisibility: .visible) {
+            Button("Xóa sạch", role: .destructive) { store.clearAll() }
             Button("Hủy", role: .cancel) {}
         }
     }
 
-    // MARK: - Top Bar
+    // MARK: - Minimal Top Bar (ONLY Brand + "Kho" Button)
 
     private var topBar: some View {
         HStack(spacing: 8) {
             HStack(spacing: 7) {
                 Circle()
                     .fill(store.theme.accent)
-                    .frame(width: 8, height: 8)
-                    .shadow(color: store.theme.accent.opacity(0.75), radius: 5)
+                    .frame(width: 7.5, height: 7.5)
                 Text("ZERO STUDIO")
-                    .font(.system(size: 12.2, weight: .bold, design: .monospaced))
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
                     .foregroundColor(store.theme.primaryText)
             }
 
             Spacer()
 
-            if !store.items.isEmpty && !store.isCleanPreview {
-                Button(action: { store.toggleSnap() }) {
-                    Image(systemName: "magnet")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(store.snapEnabled ? store.theme.second : store.theme.mutedText.opacity(0.5))
-                        .frame(width: 32, height: 32)
-                        .background(store.snapEnabled ? store.theme.second.opacity(0.14) : store.theme.card)
-                        .clipShape(Circle())
-                        .overlay(Circle().stroke(store.snapEnabled ? store.theme.second.opacity(0.55) : store.theme.border, lineWidth: 1))
-                }
-                .buttonStyle(StudioTapScaleStyle())
-            }
-
-            if !store.items.isEmpty {
-                Button(action: {
-                    StudioHaptics.selection()
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                        store.isCleanPreview.toggle()
-                        if store.isCleanPreview { store.selectedItemId = nil }
-                    }
-                }) {
-                    HStack(spacing: 5) {
-                        Image(systemName: store.isCleanPreview ? "pencil" : "eye")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text(store.isCleanPreview ? "Sửa" : "Xem Gọn")
-                            .font(.system(size: 11.2, weight: .semibold))
-                    }
-                    .foregroundColor(store.isCleanPreview ? store.theme.secondText : store.theme.mutedText)
-                    .padding(.horizontal, 11).frame(height: 32)
-                    .background(store.isCleanPreview ? store.theme.second : store.theme.card)
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(store.isCleanPreview ? store.theme.second : store.theme.border, lineWidth: 1))
-                }
-                .buttonStyle(StudioTapScaleStyle())
-            }
-
-            if !store.isCleanPreview {
+            if !store.pieces.isEmpty {
                 Button(action: {
                     StudioHaptics.light()
-                    activeSheet = .vault(tab: store.selectedItem?.itemType == .frame ? .atoms : .frames)
+                    showClearAlert = true
                 }) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "square.grid.2x2.fill").font(.system(size: 11, weight: .bold))
-                        Text("Kho").font(.system(size: 12, weight: .bold))
-                    }
-                    .foregroundColor(store.theme.accentText)
-                    .padding(.horizontal, 13).frame(height: 32)
-                    .background(store.theme.accent)
-                    .clipShape(Capsule())
+                    Image(systemName: "trash")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(store.theme.mutedText)
+                        .frame(width: 32, height: 32)
+                        .background(store.theme.card)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(store.theme.border, lineWidth: 0.9))
                 }
                 .buttonStyle(StudioTapScaleStyle())
             }
+
+            Button(action: {
+                StudioHaptics.light()
+                showVault = true
+            }) {
+                HStack(spacing: 5) {
+                    Image(systemName: "square.grid.2x2.fill")
+                        .font(.system(size: 11, weight: .bold))
+                    Text("Kho")
+                        .font(.system(size: 12.5, weight: .bold))
+                }
+                .foregroundColor(store.theme.accentText)
+                .padding(.horizontal, 14).frame(height: 32)
+                .background(store.theme.accent)
+                .clipShape(Capsule())
+            }
+            .buttonStyle(StudioTapScaleStyle())
         }
         .padding(.horizontal, 16)
         .padding(.top, 10)
-        .padding(.bottom, 10)
+        .padding(.bottom, 8)
     }
 
-    // MARK: - 360° Free-Drag & Corner-Resize Canvas
+    // MARK: - Clean Minimal Empty Hint (1 Tap -> Opens Kho)
 
-    private var freeFormCanvas: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .topLeading) {
-                // Tap empty background to deselect cleanly
-                Color.clear
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        if store.selectedItemId != nil {
-                            withAnimation(.easeOut(duration: 0.16)) {
-                                store.selectedItemId = nil
-                            }
-                        }
-                    }
-
-                // Subtle architectural dot grid in Edit Mode
-                if !store.isCleanPreview {
-                    Canvas { ctx, size in
-                        let step: CGFloat = 24
-                        let dotColor = store.theme.isLight ? Color.black.opacity(0.08) : Color.white.opacity(0.05)
-                        var x: CGFloat = step
-                        while x < size.width {
-                            var y: CGFloat = step
-                            while y < size.height {
-                                ctx.fill(Path(ellipseIn: CGRect(x: x - 0.8, y: y - 0.8, width: 1.6, height: 1.6)), with: .color(dotColor))
-                                y += step
-                            }
-                            x += step
-                        }
-                    }
-                    .allowsHitTesting(false)
-                }
-
-                // Render All Items Sorted by zIndex (Large Frames behind, Small Boxes on top!)
-                ForEach(store.sortedItems) { item in
-                    canvasInteractiveItem(item)
-                }
-
-                // Magnetic Cyan Snap Guides (Flash While Dragging!)
-                if let gx = snapGuideX {
-                    Rectangle()
-                        .fill(store.theme.accent.opacity(0.82))
-                        .frame(width: 1, height: geo.size.height)
-                        .position(x: gx, y: geo.size.height / 2)
-                        .allowsHitTesting(false)
-                }
-                if let gy = snapGuideY {
-                    Rectangle()
-                        .fill(store.theme.accent.opacity(0.82))
-                        .frame(width: geo.size.width, height: 1)
-                        .position(x: geo.size.width / 2, y: gy)
-                        .allowsHitTesting(false)
-                }
-            }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .coordinateSpace(name: "zero_canvas_space")
-            .clipped()
-            .onAppear {
-                store.canvasSize = geo.size
-            }
-            .onChange(of: geo.size) { newSize in
-                store.canvasSize = newSize
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func canvasInteractiveItem(_ item: StudioCanvasItem) -> some View {
-        let isSelected = !store.isCleanPreview && store.selectedItemId == item.id
-        let isDraggingOrResizing = (activeDragId == item.id || activeResizeId == item.id)
-        let w = CGFloat(item.width)
-        let h = CGFloat(item.height)
-        let rad = item.effectiveRadius(global: store.globalRadius)
-
-        ZStack {
-            // Actual Frame / Atom Visual
-            StudioCanvasItemBodyView(
-                item: item,
-                theme: store.theme,
-                globalRadius: store.globalRadius,
-                globalBorder: store.globalBorder,
-                globalSurface: store.globalSurface
-            )
-            .contentShape(Rectangle())
-            .onTapGesture(count: 2) {
-                guard !store.isCleanPreview else { return }
+    private var emptyHint: some View {
+        VStack(spacing: 14) {
+            Button(action: {
                 StudioHaptics.medium()
-                store.selectedItemId = item.id
-                activeSheet = .textEditor(item.id)
+                showVault = true
+            }) {
+                HStack(spacing: 8) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 14, weight: .bold))
+                    Text("Mở Kho Khung")
+                        .font(.system(size: 14.5, weight: .bold))
+                }
+                .foregroundColor(store.theme.accentText)
+                .padding(.horizontal, 22).frame(height: 46)
+                .background(store.theme.accent)
+                .clipShape(Capsule())
             }
-            .onTapGesture(count: 1) {
-                if store.isCleanPreview {
-                    if item.itemType == .atom && item.atomKind == .switchToggle {
-                        store.toggleSwitch(item.id)
-                    }
-                    return
-                }
-                StudioHaptics.selection()
-                withAnimation(.easeOut(duration: 0.14)) {
-                    store.selectedItemId = item.id
-                }
-            }
-            .highPriorityGesture(
-                DragGesture(minimumDistance: 3, coordinateSpace: .named("zero_canvas_space"))
-                    .onChanged { value in
-                        guard !store.isCleanPreview else { return }
-                        if store.selectedItemId != item.id {
-                            store.selectedItemId = item.id
-                        }
-                        guard !item.isLocked else { return }
+            .buttonStyle(StudioTapScaleStyle())
 
-                        if activeDragId != item.id {
-                            activeDragId = item.id
-                            dragStartCenter = CGPoint(x: item.x, y: item.y)
-                            StudioHaptics.soft()
-                        }
-                        let base = dragStartCenter ?? CGPoint(x: item.x, y: item.y)
-                        let proposed = CGPoint(
-                            x: base.x + value.translation.width,
-                            y: base.y + value.translation.height
-                        )
-                        let snapped = store.computeSnap(for: item, proposed: proposed)
-                        snapGuideX = snapped.guideX
-                        snapGuideY = snapped.guideY
-                        store.setItemPosition(item.id, point: snapped.point, persist: false)
-                    }
-                    .onEnded { _ in
-                        guard activeDragId == item.id else { return }
-                        store.setItemPosition(item.id, point: CGPoint(x: item.x, y: item.y), persist: true)
-                        activeDragId = nil
-                        dragStartCenter = nil
-                        snapGuideX = nil
-                        snapGuideY = nil
-                    }
-            )
-
-            // Crisp Selection Outline + Interactive Bottom-Right Resize Handle!
-            if isSelected {
-                let outlineShape = RoundedRectangle(cornerRadius: rad + 2, style: .continuous)
-                outlineShape
-                    .stroke(item.isLocked ? Color(studioHex: "#F8C040") : store.theme.accent, lineWidth: 1.5)
-                    .frame(width: w + 4, height: h + 4)
-                    .allowsHitTesting(false)
-
-                // Live Size Pill while dragging or resizing
-                if isDraggingOrResizing {
-                    Text("\(Int(item.width)) × \(Int(item.height))")
-                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                        .foregroundColor(store.theme.accentText)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(store.theme.accent)
-                        .clipShape(Capsule())
-                        .offset(y: -(h / 2) - 18)
-                        .allowsHitTesting(false)
-                }
-
-                // Bottom-Right 1-Finger Corner Resize Knob!
-                if !item.isLocked {
-                    ZStack {
-                        Circle()
-                            .fill(store.theme.accent)
-                            .frame(width: 20, height: 20)
-                            .shadow(color: Color.black.opacity(0.45), radius: 4)
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                            .font(.system(size: 8.5, weight: .black))
-                            .foregroundColor(store.theme.accentText)
-                    }
-                    .frame(width: 34, height: 34)
-                    .contentShape(Circle())
-                    .offset(x: w / 2 + 2, y: h / 2 + 2)
-                    .highPriorityGesture(
-                        DragGesture(minimumDistance: 1, coordinateSpace: .named("zero_canvas_space"))
-                            .onChanged { val in
-                                if activeResizeId != item.id {
-                                    activeResizeId = item.id
-                                    resizeStartSize = CGSize(width: item.width, height: item.height)
-                                    resizeAnchorTL = CGPoint(x: item.x - item.width / 2, y: item.y - item.height / 2)
-                                    StudioHaptics.soft()
-                                }
-                                let startS = resizeStartSize ?? CGSize(width: item.width, height: item.height)
-                                let newSize = CGSize(
-                                    width: startS.width + val.translation.width,
-                                    height: startS.height + val.translation.height
-                                )
-                                store.setItemSize(item.id, size: newSize, anchorTopLeft: resizeAnchorTL, persist: false)
-                            }
-                            .onEnded { _ in
-                                store.setItemSize(item.id, size: CGSize(width: item.width, height: item.height), anchorTopLeft: resizeAnchorTL, persist: true)
-                                activeResizeId = nil
-                                resizeStartSize = nil
-                                resizeAnchorTL = nil
-                            }
-                    )
-                }
-            }
+            Text("Chạm chọn khung rồi kéo tự do đi bất kỳ đâu")
+                .font(.system(size: 12))
+                .foregroundColor(store.theme.mutedText)
         }
-        .position(x: CGFloat(item.x), y: CGFloat(item.y))
-        .zIndex(Double(item.zIndex) + (isDraggingOrResizing ? 500 : 0))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    // MARK: - Minimalist Empty Screen
+    // MARK: - Ultra-Slim Bottom Pill (Only Visible When Tapping a Frame)
 
-    private var emptyCanvasView: some View {
-        GeometryReader { geo in
-            VStack(spacing: 0) {
-                Spacer()
-
-                VStack(alignment: .leading, spacing: 18) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(store.theme.card)
-                            .frame(width: 54, height: 54)
-                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(store.theme.border, lineWidth: 1))
-                        Image(systemName: "hand.draw.fill")
-                            .font(.system(size: 22, weight: .medium))
-                            .foregroundColor(store.theme.accent)
-                    }
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Kéo & Xếp Tự Do")
-                            .font(.system(size: 23, weight: .bold))
-                            .foregroundColor(store.theme.primaryText)
-                        Text("Thêm Khung Lớn, 38 Ô Nhỏ hoặc Chữ Tự Do rồi kéo đi bất kỳ đâu — chạm đúp vào bất kỳ khung nào để gõ & chỉnh chữ ngay.")
-                            .font(.system(size: 14))
-                            .foregroundColor(store.theme.mutedText)
-                            .lineSpacing(3)
-                    }
-
-                    VStack(spacing: 10) {
-                        HStack(spacing: 10) {
-                            Button(action: {
-                                StudioHaptics.medium()
-                                activeSheet = .vault(tab: .frames)
-                            }) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "square.grid.2x2.fill").font(.system(size: 13.5, weight: .bold))
-                                    Text("24 Khung Lớn").font(.system(size: 13.5, weight: .bold))
-                                }
-                                .foregroundColor(store.theme.accentText)
-                                .frame(maxWidth: .infinity).frame(height: 48)
-                                .background(store.theme.accent)
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            }
-                            .buttonStyle(StudioTapScaleStyle())
-
-                            Button(action: {
-                                StudioHaptics.medium()
-                                activeSheet = .vault(tab: .atoms)
-                            }) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "cube.fill").font(.system(size: 13.5, weight: .bold))
-                                    Text("38 Ô Nhỏ").font(.system(size: 13.5, weight: .bold))
-                                }
-                                .foregroundColor(store.theme.primaryText)
-                                .frame(maxWidth: .infinity).frame(height: 48)
-                                .background(store.theme.card)
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(store.theme.accent.opacity(0.65), lineWidth: 1.2))
-                            }
-                            .buttonStyle(StudioTapScaleStyle())
-                        }
-
-                        Button(action: {
-                            StudioHaptics.light()
-                            showPresetMenu = true
-                        }) {
-                            Text("Hoặc nạp 1 mẫu sẵn để kéo thử ngay")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundColor(store.theme.mutedText)
-                                .frame(maxWidth: .infinity).frame(height: 42)
-                                .background(store.theme.card.opacity(0.7))
-                                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(store.theme.border, lineWidth: 1))
-                        }
-                        .buttonStyle(StudioTapScaleStyle())
-                    }
-                    .padding(.top, 4)
-                }
-                .padding(.horizontal, 24)
-
-                Spacer()
-
-                Text("\(store.theme.name.uppercased()) · CHẠM ĐÚP SỬA CHỮ · KÉO TỰ DO")
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                    .foregroundColor(store.theme.mutedText.opacity(0.65))
-                    .padding(.bottom, 92)
-            }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .onAppear { store.canvasSize = geo.size }
-            .onChange(of: geo.size) { newSize in store.canvasSize = newSize }
-        }
-    }
-
-    // MARK: - Selected Item Contextual Pill Bar (Sits Neatly Above Dock!)
-
-    private func selectedQuickBar(_ sel: StudioCanvasItem) -> some View {
+    private func selectedMicroBar(_ sel: CanvasPiece) -> some View {
         HStack(spacing: 6) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(sel.displayTitle)
-                    .font(.system(size: 10.5, weight: .bold))
-                    .foregroundColor(store.theme.primaryText)
-                    .lineLimit(1)
-                Text("\(Int(sel.width))×\(Int(sel.height))")
-                    .font(.system(size: 9, design: .monospaced))
-                    .foregroundColor(store.theme.accent)
-            }
-            .padding(.leading, 6)
+            Text(sel.kind.title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(store.theme.primaryText)
+                .lineLimit(1)
+                .padding(.leading, 6)
 
             Spacer(minLength: 4)
 
             Button(action: {
-                StudioHaptics.light()
-                activeSheet = .textEditor(sel.id)
+                StudioHaptics.selection()
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
+                    showSizeAdjust.toggle()
+                }
             }) {
                 HStack(spacing: 4) {
-                    Image(systemName: "pencil").font(.system(size: 10.5, weight: .bold))
-                    Text("Chữ").font(.system(size: 11, weight: .bold))
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 10, weight: .bold))
+                    Text("\(Int(sel.width))×\(Int(sel.height))")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
                 }
-                .foregroundColor(store.theme.accentText)
-                .padding(.horizontal, 10).frame(height: 30)
-                .background(store.theme.accent)
+                .foregroundColor(showSizeAdjust ? store.theme.accentText : store.theme.accent)
+                .padding(.horizontal, 9).frame(height: 28)
+                .background(showSizeAdjust ? store.theme.accent : store.theme.sunken)
                 .clipShape(Capsule())
+                .overlay(Capsule().stroke(store.theme.accent.opacity(0.45), lineWidth: 0.8))
             }
-            .buttonStyle(StudioTapScaleStyle())
+            .buttonStyle(.plain)
 
-            if sel.itemType == .frame {
-                Button(action: {
-                    let newId = store.addFreeText(label: "", isBigNumber: false, intoFrameId: sel.id)
-                    activeSheet = .textEditor(newId)
-                }) {
-                    HStack(spacing: 3) {
-                        Image(systemName: "text.badge.plus").font(.system(size: 10.5, weight: .bold))
-                    }
-                    .foregroundColor(store.theme.secondText)
-                    .frame(width: 32, height: 30)
-                    .background(store.theme.second)
-                    .clipShape(Circle())
-                }
-                .buttonStyle(StudioTapScaleStyle())
+            microIconBtn("square.3.layers.3d.top.filled") { store.bringToFront(sel.id) }
+            microIconBtn("square.3.layers.3d.bottom.filled") { store.sendToBack(sel.id) }
+            microIconBtn("plus.square.on.square") { store.duplicate(sel.id) }
+            microIconBtn("trash", tint: Color(studioHex: "#F8525E")) {
+                showSizeAdjust = false
+                store.delete(sel.id)
             }
-
-            quickIconBtn("slider.horizontal.3") { activeSheet = .inspector(sel.id) }
-            quickIconBtn("square.3.layers.3d.top.filled") { store.bringToFront(sel.id) }
-            quickIconBtn("plus.square.on.square") { store.duplicateItem(sel.id) }
-            quickIconBtn("trash", tint: Color(studioHex: "#F8525E")) { store.deleteItem(sel.id) }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(store.theme.elevated.opacity(0.96))
+        .padding(.horizontal, 8).padding(.vertical, 6)
+        .background(store.theme.card.opacity(0.95))
         .clipShape(Capsule())
-        .overlay(Capsule().stroke(store.theme.accent.opacity(0.45), lineWidth: 1))
+        .overlay(Capsule().stroke(store.theme.border, lineWidth: 1))
         .shadow(color: Color.black.opacity(store.theme.isLight ? 0.12 : 0.45), radius: 12, y: 4)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 10)
     }
 
-    private func quickIconBtn(_ icon: String, tint: Color? = nil, action: @escaping () -> Void) -> some View {
+    private func microIconBtn(_ icon: String, tint: Color? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 11.5, weight: .semibold))
                 .foregroundColor(tint ?? store.theme.primaryText)
-                .frame(width: 30, height: 30)
+                .frame(width: 28, height: 28)
                 .background(store.theme.sunken)
                 .clipShape(Circle())
-                .overlay(Circle().stroke(store.theme.border, lineWidth: 0.8))
         }
         .buttonStyle(StudioTapScaleStyle())
     }
 
-    // MARK: - Floating Bottom Dock
+    // MARK: - Compact Size & Style Sliders (Zero Full-Screen Modal!)
 
-    private var floatingBottomDock: some View {
-        HStack(spacing: 7) {
-            Button(action: {
-                StudioHaptics.light()
-                activeSheet = .vault(tab: .frames)
-            }) {
-                HStack(spacing: 5) {
-                    Image(systemName: "square.grid.2x2.fill").font(.system(size: 11.5, weight: .bold))
-                    Text("Khung").font(.system(size: 11.5, weight: .bold))
-                }
-                .foregroundColor(store.theme.accentText)
-                .padding(.horizontal, 11).frame(height: 38)
-                .background(store.theme.accent)
-                .clipShape(Capsule())
+    private func compactSizePopover(_ sel: CanvasPiece) -> some View {
+        let maxW = Double(max(320, store.canvasSize.width) - 8)
+
+        return VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Text("Rộng").font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(store.theme.mutedText).frame(width: 34, alignment: .leading)
+                Slider(
+                    value: Binding(
+                        get: { sel.width },
+                        set: { store.setSize(id: sel.id, width: $0, height: sel.height) }
+                    ),
+                    in: Double(sel.kind.minSize.width)...maxW, step: 2
+                ).tint(store.theme.accent)
+                Text("\(Int(sel.width))").font(.system(size: 10, design: .monospaced)).foregroundColor(store.theme.accent).frame(width: 30, alignment: .trailing)
             }
-            .buttonStyle(StudioTapScaleStyle())
 
-            Button(action: {
-                StudioHaptics.light()
-                activeSheet = .vault(tab: .atoms)
-            }) {
-                HStack(spacing: 4) {
-                    Image(systemName: "cube.fill").font(.system(size: 11.5, weight: .bold))
-                    Text("Ô Nhỏ").font(.system(size: 11.5, weight: .bold))
-                }
-                .foregroundColor(store.theme.secondText)
-                .padding(.horizontal, 11).frame(height: 38)
-                .background(store.theme.second)
-                .clipShape(Capsule())
+            HStack(spacing: 10) {
+                Text("Cao").font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(store.theme.mutedText).frame(width: 34, alignment: .leading)
+                Slider(
+                    value: Binding(
+                        get: { sel.height },
+                        set: { store.setSize(id: sel.id, width: sel.width, height: $0) }
+                    ),
+                    in: Double(sel.kind.minSize.height)...420, step: 2
+                ).tint(store.theme.second)
+                Text("\(Int(sel.height))").font(.system(size: 10, design: .monospaced)).foregroundColor(store.theme.second).frame(width: 30, alignment: .trailing)
             }
-            .buttonStyle(StudioTapScaleStyle())
 
-            Button(action: {
-                let targetId = store.selectedItem?.itemType == .frame ? store.selectedItem?.id : nil
-                let newId = store.addFreeText(label: "", isBigNumber: false, intoFrameId: targetId)
-                activeSheet = .textEditor(newId)
-            }) {
-                HStack(spacing: 4) {
-                    Image(systemName: "text.badge.plus").font(.system(size: 12, weight: .bold))
-                    Text("Chữ").font(.system(size: 11.5, weight: .bold))
-                }
-                .foregroundColor(store.theme.primaryText)
-                .padding(.horizontal, 11).frame(height: 38)
-                .background(store.theme.sunken)
-                .clipShape(Capsule())
-                .overlay(Capsule().stroke(store.theme.accent.opacity(0.55), lineWidth: 1))
+            HStack(spacing: 10) {
+                Text("Bo").font(.system(size: 10.5, weight: .semibold, design: .monospaced)).foregroundColor(store.theme.mutedText).frame(width: 34, alignment: .leading)
+                Slider(
+                    value: Binding(
+                        get: { Double(sel.effectiveRadius(global: store.globalRadius)) },
+                        set: { v in store.updatePiece(sel.id) { $0.customRadius = v } }
+                    ),
+                    in: 0...32, step: 1
+                ).tint(store.theme.accent)
+                Text("\(Int(sel.effectiveRadius(global: store.globalRadius)))").font(.system(size: 10, design: .monospaced)).foregroundColor(store.theme.primaryText).frame(width: 30, alignment: .trailing)
             }
-            .buttonStyle(StudioTapScaleStyle())
 
-            Button(action: {
-                StudioHaptics.light()
-                activeSheet = .globalStyle
-            }) {
-                HStack(spacing: 5) {
-                    Circle().fill(store.theme.accent).frame(width: 7, height: 7)
-                    Text(store.theme.name)
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundColor(store.theme.primaryText)
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, 11).frame(height: 38)
-                .background(store.theme.sunken)
-                .clipShape(Capsule())
-                .overlay(Capsule().stroke(store.theme.border, lineWidth: 1))
-            }
-            .buttonStyle(StudioTapScaleStyle())
-
-            Button(action: {
-                StudioHaptics.light()
-                showPresetMenu = true
-            }) {
-                Image(systemName: "wand.and.stars")
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundColor(store.theme.mutedText)
-                    .frame(width: 38, height: 38)
-                    .background(store.theme.sunken)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(store.theme.border, lineWidth: 1))
-            }
-            .buttonStyle(StudioTapScaleStyle())
-
-            if !store.items.isEmpty {
+            HStack(spacing: 6) {
                 Button(action: {
-                    StudioHaptics.light()
-                    showClearConfirm = true
+                    StudioHaptics.selection()
+                    store.updatePiece(sel.id) { $0.accentOn.toggle() }
                 }) {
-                    Image(systemName: "trash")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(Color(studioHex: "#F8525E"))
-                        .frame(width: 38, height: 38)
-                        .background(store.theme.sunken)
-                        .clipShape(Circle())
-                        .overlay(Circle().stroke(store.theme.border, lineWidth: 1))
+                    Text(sel.accentOn ? "Màu Nhấn: BẬT" : "Màu Nhấn: TẮT")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundColor(sel.accentOn ? store.theme.accentText : store.theme.primaryText)
+                        .padding(.horizontal, 10).frame(height: 28)
+                        .background(sel.accentOn ? store.theme.accent : store.theme.sunken)
+                        .clipShape(Capsule())
                 }
-                .buttonStyle(StudioTapScaleStyle())
+                .buttonStyle(.plain)
+
+                if sel.kind == .switchToggle {
+                    Button(action: {
+                        StudioHaptics.selection()
+                        store.updatePiece(sel.id) { $0.isToggledOn.toggle() }
+                    }) {
+                        Text(sel.isToggledOn ? "Gạt: BẬT" : "Gạt: TẮT")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundColor(store.theme.secondText)
+                            .padding(.horizontal, 10).frame(height: 28)
+                            .background(store.theme.second)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Spacer()
+
+                Button("Đóng") {
+                    withAnimation(.easeOut(duration: 0.16)) { showSizeAdjust = false }
+                }
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(store.theme.mutedText)
             }
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 7)
-        .background(store.theme.card.opacity(0.95))
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(store.theme.border, lineWidth: 1))
-        .shadow(color: Color.black.opacity(store.theme.isLight ? 0.14 : 0.5), radius: 18, y: 8)
-        .padding(.bottom, 12)
+        .padding(12)
+        .background(store.theme.card.opacity(0.96))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(store.theme.border, lineWidth: 1))
+        .padding(.horizontal, 14)
     }
 }
