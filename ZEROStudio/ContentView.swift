@@ -266,7 +266,14 @@ struct ContentView: View {
     }
 
     private func topBleedAppearance(for page: StudioPage) -> (color: Color, forceDarkStatusBar: Bool, useSunkenOverscroll: Bool) {
-        if page.topSafeAreaAccent {
+        let hasCustomBg = !store.customBgHex.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if hasCustomBg || page.pieces.isEmpty {
+            return (store.effectiveBg, !store.theme.isLight, false)
+        }
+        let hasTopHeader = page.pieces.contains { p in
+            p.pinMode == .top && p.pieceType == .frame && p.kind == .headerBar
+        }
+        if page.topSafeAreaAccent && hasTopHeader {
             return (store.theme.headerTopColor, true, false)
         }
         let hasCinemaLiveStage = page.pieces.contains { p in
@@ -281,7 +288,7 @@ struct ContentView: View {
         if hasTopFullSunken {
             return (store.theme.sunken, !store.theme.isLight, true)
         }
-        return (store.theme.bg, !store.theme.isLight, false)
+        return (store.effectiveBg, !store.theme.isLight, false)
     }
 
     @ViewBuilder
@@ -430,7 +437,7 @@ struct ContentView: View {
             .ignoresSafeArea(edges: .top)
             .allowsHitTesting(false)
 
-            if activePage.bottomSafeAreaSurface || store.activePreviewSheet != nil {
+            if (activePage.bottomSafeAreaSurface && activePage.pieces.contains(where: { $0.pinMode == .bottom })) || store.activePreviewSheet != nil {
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     store.theme.card
@@ -880,7 +887,7 @@ struct ContentView: View {
                 .ignoresSafeArea(edges: .top)
                 .allowsHitTesting(false)
 
-                if store.currentPage.bottomSafeAreaSurface {
+                if store.currentPage.bottomSafeAreaSurface && store.currentPage.pieces.contains(where: { $0.pinMode == .bottom }) {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
                         store.theme.card
