@@ -198,7 +198,7 @@ extension AppTemplateBuilder {
         // =====================================================================
         let pTr = PageCraft(id: "bv_transfer", name: "Chuyển 24/7", builtHeight: ch, topBleed: true, bottomBleed: true)
         addBankVIPTopBar(pTr, title: "Chuyển tiền Napas 24/7", rightBadge: "Miễn phí")
-        pTr.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40)
+        pTr.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40, placeholder: "Nội bộ|Napas 24/7|Số thẻ")
         pTr.frame(.searchBar, x: midX, y: 134, w: fullW, h: 38, placeholder: "Tìm tên, số tài khoản, ngân hàng...")
 
         let contacts = ["Minh Quân", "BĐS Land", "Thu Thảo", "Chứng Khoán", "Đối Tác VIP"]

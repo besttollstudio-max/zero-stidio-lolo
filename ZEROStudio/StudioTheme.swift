@@ -143,8 +143,8 @@ struct StudioThemePack: Identifiable, Equatable {
         case "ecom_orange":   return Color(studioHex: "#DF3B1C")
         case "lazada_blue":   return Color(studioHex: "#0B0F5C")
         case "tiki_sky":      return Color(studioHex: "#0B74E5")
-        case "zalopay_blue":  return Color(studioHex: "#0052CC")
-        case "vnpay_qr":      return Color(studioHex: "#004488")
+        case "zalopay_blue":  return Color(studioHex: "#005CE6")
+        case "vnpay_qr":      return Color(studioHex: "#0068D6")
         case "bank_vip":      return Color(studioHex: "#0D1E3A")
         case "techcombank":   return Color(studioHex: "#C80410")
         case "mb_royal":      return Color(studioHex: "#141FA8")
@@ -163,6 +163,8 @@ struct StudioThemePack: Identifiable, Equatable {
         case "vcb_emerald":   return Color(studioHex: "#0D8A5E")
         case "mb_royal":      return Color(studioHex: "#2563EB")
         case "tpbank_purple": return Color(studioHex: "#7C3AED")
+        case "vnpay_qr":      return Color(studioHex: "#1B8AF5")
+        case "zalopay_blue":  return Color(studioHex: "#1884FF")
         default:              return accent
         }
     }
@@ -221,16 +223,16 @@ enum StudioThemeCatalog {
         StudioThemePack(
             id: "zalopay_blue", group: .service, name: "ZaloPay", badge: "ZPAY",
             subtitle: "Ví thanh toán nhanh · Xanh Zalo tràn viền 1-1", isLight: true,
-            bgHex: "#F2F5FA", cardHex: "#FFFFFF", sunkenHex: "#EDF3FB", elevatedHex: "#FFFFFF",
-            accentHex: "#0068FF", secondHex: "#00C853", borderHex: "#E2EAF4",
+            bgHex: "#FFFFFF", cardHex: "#FFFFFF", sunkenHex: "#F0F6FD", elevatedHex: "#FFFFFF",
+            accentHex: "#0068FF", secondHex: "#00C853", borderHex: "#E6EEF8",
             primaryTextHex: "#111D32", mutedTextHex: "#64748B", accentTextHex: "#FFFFFF", secondTextHex: "#FFFFFF",
             defaultRadius: 14, defaultBorder: .thin, defaultSurface: .flat
         ),
         StudioThemePack(
             id: "vnpay_qr", group: .service, name: "VNPay QR", badge: "VNPAY",
-            subtitle: "Cổng thanh toán QR · Xanh VNPAY tràn viền 1-1", isLight: true,
-            bgHex: "#F4F6FA", cardHex: "#FFFFFF", sunkenHex: "#ECF1F8", elevatedHex: "#FFFFFF",
-            accentHex: "#005BAA", secondHex: "#ED1C24", borderHex: "#E2E8F2",
+            subtitle: "Ví VNPAY · Xanh tươi & nền trắng chuẩn 1-1", isLight: true,
+            bgHex: "#FFFFFF", cardHex: "#FFFFFF", sunkenHex: "#EFF5FC", elevatedHex: "#FFFFFF",
+            accentHex: "#0068D6", secondHex: "#ED1C24", borderHex: "#E8EEF5",
             primaryTextHex: "#102033", mutedTextHex: "#64748B", accentTextHex: "#FFFFFF", secondTextHex: "#FFFFFF",
             defaultRadius: 14, defaultBorder: .thin, defaultSurface: .flat
         ),

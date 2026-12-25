@@ -71,6 +71,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     case alertStrip     = "alert_strip"
     case pushBannerCard = "push_banner_card"
     case inlineErrorBar = "inline_error_bar"
+    case posterCard     = "poster_card"
 
     // 3. Ô NHỎ & LINH KIỆN LẺ (22)
     case pillSingle     = "pill_single"
@@ -96,6 +97,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     case branchLine     = "branch_line"
     case dashedBox      = "dashed_box"
     case loadingHudBox  = "loading_hud_box"
+    case pagerDots      = "pager_dots"
 
     var id: String { rawValue }
 
@@ -108,7 +110,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .bentoSquare, .bentoTall, .bentoWide, .productCard, .voucherTicket,
              .routeTrackCard, .pinCodeRow, .bankCard, .kpiThirdTile, .shortcutTile,
              .singleRow, .richRow, .inputField, .textArea, .segmentedBar,
-             .primaryBtnWide, .outlineBtnWide, .searchBar, .alertStrip, .pushBannerCard, .inlineErrorBar:
+             .primaryBtnWide, .outlineBtnWide, .searchBar, .alertStrip, .pushBannerCard, .inlineErrorBar, .posterCard:
             return .medium
         default:
             return .small
@@ -163,6 +165,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .alertStrip:     return "Dải Cảnh Báo"
         case .pushBannerCard: return "Banner Đẩy Trên Cùng"
         case .inlineErrorBar: return "Thanh Lỗi Đỏ Tại Chỗ"
+        case .posterCard:     return "Thẻ Poster Phim"
 
         case .pillSingle:     return "Viên Thuốc"
         case .statusPill:     return "Viên Chấm Màu"
@@ -187,6 +190,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .branchLine:     return "Gạch Nối Nhánh"
         case .dashedBox:      return "Ô Viền Nét Đứt"
         case .loadingHudBox:  return "Ô Xoay Đang Xử Lý"
+        case .pagerDots:      return "Chấm Trang Trượt"
         }
     }
 
@@ -233,6 +237,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .alertStrip:     return CGSize(width: 320, height: 42)
         case .pushBannerCard: return CGSize(width: 346, height: 74)
         case .inlineErrorBar: return CGSize(width: 340, height: 38)
+        case .posterCard:     return CGSize(width: 146, height: 196)
 
         case .pillSingle:     return CGSize(width: 86,  height: 28)
         case .statusPill:     return CGSize(width: 96,  height: 28)
@@ -257,13 +262,14 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .branchLine:     return CGSize(width: 36,  height: 12)
         case .dashedBox:      return CGSize(width: 128, height: 64)
         case .loadingHudBox:  return CGSize(width: 108, height: 108)
+        case .pagerDots:      return CGSize(width: 76, height: 16)
         }
     }
 
     var minSize: CGSize {
         switch self {
         case .pulseDot, .countBubble: return CGSize(width: 22, height: 22)
-        case .dividerLine, .branchLine: return CGSize(width: 18, height: 8)
+        case .dividerLine, .branchLine, .pagerDots: return CGSize(width: 18, height: 8)
         case .progressThin:           return CGSize(width: 60, height: 12)
         default:                      return CGSize(width: 28, height: 24)
         }
@@ -287,7 +293,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
                 .stepperBox, .sliderThin, .switchToggle, .progressThin,
                 .receiptCard, .qrMiniBox, .sunkenPanel, .avatarStory,
                 .avatarLarge, .primaryBtnWide, .miniBtnPrimary, .miniBtnSub,
-                .circleIcon, .dividerLine, .floatingDock, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
+                .circleIcon, .pagerDots, .dividerLine, .floatingDock, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
         case "momo_pink":
             return [
@@ -296,7 +302,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
                 .singleRow, .richRow, .segmentedBar, .qrMiniBox,
                 .media16x9, .inputField, .pinCodeRow, .numPadGrid,
                 .receiptCard, .sunkenPanel, .progressThin, .switchToggle,
-                .avatarSmall, .avatarStory, .avatarLarge, .iconBoxSmall, .circleIcon,
+                .avatarSmall, .avatarStory, .avatarLarge, .iconBoxSmall, .circleIcon, .posterCard, .pagerDots,
                 .primaryBtnWide, .outlineBtnWide, .miniBtnPrimary, .dividerLine,
                 .alertStrip, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
@@ -349,7 +355,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
                 .segmentedBar, .qrMiniBox, .media16x9, .inputField,
                 .pinCodeRow, .numPadGrid, .receiptCard, .sunkenPanel,
                 .progressThin, .switchToggle, .avatarSmall, .avatarStory,
-                .circleIcon, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
+                .iconBoxSmall, .circleIcon, .pagerDots, .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
         case "vnpay_qr":
             return [
@@ -359,7 +365,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
                 .voucherTicket, .singleRow, .richRow, .segmentedBar,
                 .qrMiniBox, .media16x9, .inputField, .pinCodeRow,
                 .numPadGrid, .receiptCard, .sunkenPanel, .progressThin,
-                .switchToggle, .avatarSmall, .avatarStory, .circleIcon,
+                .switchToggle, .sliderThin, .dividerLine, .avatarSmall, .avatarStory, .iconBoxSmall, .circleIcon, .pillSingle, .posterCard, .pagerDots,
                 .sheetCard, .pushBannerCard, .inlineErrorBar, .skeletonCard, .emptyStateCard, .offlineErrorCard, .loadingHudBox
             ]
         case "bank_vip":
@@ -1319,10 +1325,16 @@ final class CanvasStore: ObservableObject {
             StudioHaptics.selection()
             withAnimation(.spring(response: 0.24, dampingFraction: 0.80)) {
                 if !piece.targetPieceId.isEmpty {
-                    if previewToggledVisibilityIds.contains(piece.targetPieceId) {
-                        previewToggledVisibilityIds.remove(piece.targetPieceId)
-                    } else {
-                        previewToggledVisibilityIds.insert(piece.targetPieceId)
+                    let targets = piece.targetPieceId
+                        .split(separator: ",")
+                        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        .filter { !$0.isEmpty }
+                    for tid in targets {
+                        if previewToggledVisibilityIds.contains(tid) {
+                            previewToggledVisibilityIds.remove(tid)
+                        } else {
+                            previewToggledVisibilityIds.insert(tid)
+                        }
                     }
                 }
                 if !piece.altSymbol.isEmpty || !piece.altText.isEmpty || piece.altTone != nil {

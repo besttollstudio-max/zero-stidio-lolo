@@ -174,7 +174,7 @@ extension AppTemplateBuilder {
         // =====================================================================
         let pTr = PageCraft(id: "tcb_transfer", name: "Chuyển Tiền", builtHeight: ch, topBleed: true, bottomBleed: true)
         addTCBTopBar(pTr, title: "Chuyển tiền & Thanh toán", rightBadge: "0đ phí")
-        pTr.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40)
+        pTr.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40, placeholder: "Nội bộ|Napas 24/7|Số thẻ")
         pTr.frame(.searchBar, x: midX, y: 134, w: fullW, h: 38, placeholder: "Tìm tên, STK, ngân hàng...")
 
         let contacts = ["Nguyễn Lan", "Tuấn Anh", "Minh Hải", "Gia Đình", "Chủ Nhà"]

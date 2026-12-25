@@ -381,28 +381,44 @@ struct PurePieceView: View {
 
             case .dockCenterFAB:
                 let isFlush = radius <= 2
+                let isCradle = isFlush && (theme.id == "vnpay_qr" || surface == .shadow)
                 let barH = isFlush ? max(44, height * 0.82) : max(36, height * 0.78)
-                let fabD = isFlush ? max(44, min(height * 0.86, 54)) : max(34, min(height * 0.86, 52))
+                let fabD = isCradle ? min(height * 0.74, 46) : (isFlush ? max(44, min(height * 0.86, 54)) : max(34, min(height * 0.86, 52)))
                 let fabTop = theme.headerTopColor
                 ZStack(alignment: .bottom) {
+                    if isCradle {
+                        Circle()
+                            .fill(theme.card)
+                            .frame(width: fabD + 20, height: fabD + 20)
+                            .shadow(color: Color.black.opacity(theme.isLight ? 0.08 : 0.32), radius: 8, y: -2)
+                            .offset(y: -(height - barH + 10))
+                    }
+
                     if isFlush {
                         Rectangle()
                             .fill(theme.card)
                             .overlay(
                                 VStack(spacing: 0) {
                                     Rectangle()
-                                        .fill(theme.border.opacity(0.95))
+                                        .fill(theme.border.opacity(isCradle ? 0.55 : 0.95))
                                         .frame(height: 0.6)
                                     Spacer(minLength: 0)
                                 }
                             )
-                            .shadow(color: Color.black.opacity(theme.isLight ? 0.06 : 0.35), radius: 8, y: -2)
+                            .shadow(color: Color.black.opacity(theme.isLight ? 0.05 : 0.35), radius: 8, y: -2)
                             .frame(width: width, height: barH)
                     } else {
                         PureSurface(theme: theme, radius: min(24, max(radius, 14)), border: border, surface: surface) {
                             EmptyView()
                         }
                         .frame(width: width, height: barH)
+                    }
+
+                    if isCradle {
+                        Circle()
+                            .fill(theme.card)
+                            .frame(width: fabD + 16, height: fabD + 16)
+                            .offset(y: -(height - barH + 11))
                     }
 
                     Circle()
@@ -416,12 +432,12 @@ struct PurePieceView: View {
                         .frame(width: fabD, height: fabD)
                         .overlay(
                             Circle().stroke(
-                                theme.id == "bank_vip" ? theme.accent.opacity(0.75) : (isFlush ? theme.card : theme.bg),
+                                theme.id == "bank_vip" ? theme.accent.opacity(0.75) : (isCradle ? Color.clear : (isFlush ? theme.card : theme.bg)),
                                 lineWidth: theme.id == "bank_vip" ? 2.2 : 3.2
                             )
                         )
-                        .shadow(color: theme.headerBottomColor.opacity(0.38), radius: 8, y: 2)
-                        .offset(y: isFlush ? -(height - barH + 5) : -(height - barH) * 0.65)
+                        .shadow(color: theme.headerBottomColor.opacity(0.32), radius: 6, y: 2)
+                        .offset(y: isCradle ? -(height - barH + 18) : (isFlush ? -(height - barH + 5) : -(height - barH) * 0.65))
                 }
 
             case .tabBarFlush:
@@ -765,21 +781,31 @@ struct PurePieceView: View {
                 }
 
             case .segmentedBar:
+                let parsedLabels = placeholderText
+                    .split(separator: "|")
+                    .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty }
+                let segLabels = parsedLabels.count >= 2 ? parsedLabels : ["Mục 1", "Mục 2", "Mục 3"]
+                let hasCustomLabels = parsedLabels.count >= 2
                 PureSurface(theme: theme, radius: innerR, border: border, surface: surface, isSunken: true) {
                     HStack(spacing: 4) {
-                        ForEach(0..<3, id: \.self) { idx in
-                            let on = (isPreviewMode ? segmentIndex : 0) == idx
+                        ForEach(0..<segLabels.count, id: \.self) { idx in
+                            let on = (isPreviewMode ? (segmentIndex % segLabels.count) : 0) == idx
                             let cell = RoundedRectangle(cornerRadius: max(0, innerR - 4), style: .continuous)
-                                .fill(on ? theme.accent.opacity(0.26) : Color.clear)
+                                .fill(on ? (theme.isLight ? theme.card : theme.accent.opacity(0.26)) : Color.clear)
+                                .shadow(color: (on && theme.isLight) ? Color.black.opacity(0.06) : .clear, radius: 3, y: 1)
                                 .overlay(
                                     RoundedRectangle(cornerRadius: max(0, innerR - 4), style: .continuous)
-                                        .stroke(on ? theme.accent.opacity(0.60) : Color.clear, lineWidth: 0.9)
+                                        .stroke(on ? theme.accent.opacity(theme.isLight ? 0.35 : 0.60) : Color.clear, lineWidth: 0.9)
                                 )
                                 .overlay(
-                                    Text("Mục \(idx + 1)")
-                                        .font(.system(size: max(9.5, min(12, height * 0.28)), weight: on ? .bold : .medium))
+                                    Text(segLabels[idx])
+                                        .font(.system(size: max(10, min(12.5, height * 0.30)), weight: on ? .bold : .medium))
                                         .foregroundColor(on ? theme.accent : theme.mutedText)
-                                        .opacity(isPreviewMode ? 1.0 : 0.0)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.75)
+                                        .padding(.horizontal, 4)
+                                        .opacity((isPreviewMode || hasCustomLabels) ? 1.0 : 0.0)
                                 )
                             if isPreviewMode && !isDisabled, let onSel = onSelectSegment {
                                 Button(action: { onSel(idx) }) { cell.contentShape(Rectangle()) }
@@ -807,17 +833,29 @@ struct PurePieceView: View {
                 )
 
             case .searchBar:
-                PureSurface(theme: theme, radius: 999, border: border, surface: surface, isSunken: surface != .shadow, isPill: true) {
+                PureSurface(theme: theme, radius: 999, border: border, surface: surface, isSunken: (surface != .shadow && !accentOn), isPill: true) {
                     HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: min(14, height * 0.36), weight: .semibold))
-                            .foregroundColor(theme.mutedText)
+                        if !accentOn {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: min(14, height * 0.36), weight: .semibold))
+                                .foregroundColor(theme.mutedText)
+                        }
                         if isPreviewMode && !isDisabled, let onChange = onChangeInput {
                             TextField(placeholderText.isEmpty ? "Tìm kiếm..." : placeholderText, text: Binding(get: { inputText }, set: onChange))
                                 .font(.system(size: min(13.5, max(11, height * 0.34))))
                                 .foregroundColor(theme.primaryText)
+                        } else if !placeholderText.isEmpty {
+                            Text(placeholderText)
+                                .font(.system(size: min(12.5, max(10.5, height * 0.33))))
+                                .foregroundColor(theme.mutedText.opacity(0.8))
+                                .lineLimit(1)
                         }
                         Spacer(minLength: 0)
+                        if accentOn {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: min(15.5, height * 0.42), weight: .semibold))
+                                .foregroundColor(theme.mutedText.opacity(0.85))
+                        }
                     }
                     .padding(.horizontal, 14)
                 }
@@ -885,7 +923,7 @@ struct PurePieceView: View {
                 }
 
             case .iconBoxSmall, .iconBoxLarge:
-                PureSurface(theme: theme, radius: max(6, min(radius, min(width, height) * 0.32)), border: border, surface: surface, isAccent: accentOn, isSunken: !accentOn) {
+                PureSurface(theme: theme, radius: max(6, min(radius, min(width, height) * 0.34)), border: border, surface: surface, isAccent: accentOn, isSunken: (!accentOn && surface != .flat && surface != .shadow)) {
                     EmptyView()
                 }
 
@@ -1075,6 +1113,55 @@ struct PurePieceView: View {
                                 .rotationEffect(.degrees(deg))
                         }
                     )
+
+            case .posterCard:
+                let rPost = max(10, min(radius, 18))
+                ZStack {
+                    LinearGradient(
+                        colors: accentOn
+                            ? [theme.headerTopColor, theme.headerBottomColor, Color(studioHex: "#0B1222")]
+                            : [Color(studioHex: "#1D2A44"), Color(studioHex: "#10182B"), Color(studioHex: "#070B14")],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.14), .clear, Color.black.opacity(0.58)],
+                        startPoint: .topLeading,
+                        endPoint: .bottom
+                    )
+                    VStack {
+                        Spacer()
+                        Image(systemName: "film.fill")
+                            .font(.system(size: max(18, min(width, height) * 0.22), weight: .light))
+                            .foregroundColor(Color.white.opacity(0.16))
+                        Spacer()
+                        Spacer()
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: rPost, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: rPost, style: .continuous)
+                        .stroke(Color.white.opacity(0.14), lineWidth: 0.8)
+                )
+                .shadow(color: Color.black.opacity(theme.isLight ? 0.14 : 0.35), radius: 8, y: 4)
+
+            case .pagerDots:
+                let dotCount = width >= 54 ? 6 : 2
+                let activeCol: Color = accentOn ? Color.white : theme.accent
+                let idleCol: Color = accentOn ? Color.white.opacity(0.45) : theme.border.opacity(0.95)
+                HStack(spacing: dotCount > 2 ? 5 : 4) {
+                    ForEach(0..<dotCount, id: \.self) { idx in
+                        if idx == 0 {
+                            Capsule()
+                                .fill(activeCol)
+                                .frame(width: dotCount > 2 ? 14 : 16, height: 4.5)
+                        } else {
+                            Circle()
+                                .fill(idleCol)
+                                .frame(width: 4.8, height: 4.8)
+                        }
+                    }
+                }
             }
         }
         .frame(width: width, height: height)

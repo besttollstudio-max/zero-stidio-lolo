@@ -164,7 +164,7 @@ extension AppTemplateBuilder {
         // =====================================================================
         let pTr = PageCraft(id: "vcb_transfer", name: "Chuyển Tiền VCB", builtHeight: ch, topBleed: true, bottomBleed: true)
         addVCBTopBar(pTr, title: "Chuyển tiền nhanh 24/7", rightBadge: "0đ phí")
-        pTr.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40)
+        pTr.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40, placeholder: "Nội bộ|Napas 24/7|Số thẻ")
         pTr.frame(.searchBar, x: midX, y: 134, w: fullW, h: 38, placeholder: "Tìm tên, số tài khoản VCB / NH...")
 
         let contacts = ["Hoàng Phúc", "Thanh Mai", "Công Ty", "Gia Đình", "Bố"]

@@ -159,7 +159,8 @@ extension AppTemplateBuilder {
         }
 
         // (D) DẢI THẺ QUÀ VOUCHER VUỐT NGANG (Cách Cuống Vé Trái Rõ Ràng, 0 Đè Chữ!)
-        pHome.badge("Ưu đãi nổi bật", x: pad + 60, y: 654, w: 118, h: 20, style: .plainText, tone: .neutral)
+        pHome.frame(.pagerDots, x: midX, y: 636, w: 60, h: 10, accent: false)
+        pHome.badge("Ưu đãi nổi bật", x: pad + 60, y: 658, w: 118, h: 20, style: .plainText, tone: .neutral)
         pHome.badge("Xem tất cả", x: cw - pad - 42, y: 654, w: 80, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "mm_deals")
 
         let vouW = 296.0
@@ -212,7 +213,7 @@ extension AppTemplateBuilder {
         let pTr = PageCraft(id: "mm_transfer", name: "Chuyển Tiền", builtHeight: ch, topBleed: true, bottomBleed: true)
         addMoMoTopBar(pTr, title: "Chuyển tiền", rightBadge: "Miễn phí")
 
-        pTr.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40)
+        pTr.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40, placeholder: "Ví MoMo|Ngân hàng|SĐT")
         pTr.frame(.searchBar, x: midX, y: 134, w: fullW, h: 38, placeholder: "Tìm tên, SĐT, ngân hàng...")
 
         let contacts = ["Minh An", "Linh Chi", "Tuấn Dev", "Ngọc Hà", "Mẹ", "Hải Nam", "Khánh Ly"]
@@ -251,7 +252,7 @@ extension AppTemplateBuilder {
         let pTop = PageCraft(id: "mm_topup", name: "Nạp / Rút Tiền", builtHeight: ch, topBleed: true, bottomBleed: true)
         addMoMoTopBar(pTop, title: "Nạp / Rút tiền")
 
-        pTop.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40)
+        pTop.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40, placeholder: "Nạp tiền|Rút tiền")
 
         pTop.frame(.heroCard, x: midX, y: 198, w: fullW, h: 158, radius: 16)
         pTop.badge("Số dư Ví MoMo: 12.850.000đ", x: pad + 114, y: 140, w: 202, h: 20, style: .plainText, tone: .muted)
@@ -365,7 +366,7 @@ extension AppTemplateBuilder {
         let pMob = PageCraft(id: "mm_mobile", name: "Nạp ĐT & Data", builtHeight: ch, topBleed: true, bottomBleed: true)
         addMoMoTopBar(pMob, title: "Nạp ĐT · Data 4G")
 
-        pMob.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40)
+        pMob.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40, placeholder: "Nạp ĐT|Data 4G/5G|Thẻ game")
         pMob.frame(.sunkenPanel, x: midX, y: 136, w: fullW, h: 42, radius: 12)
         pMob.icon("iphone", x: pad + 22, y: 136, size: 18, tone: .accent)
         pMob.badge("0988 ••• 686 · Viettel", x: pad + 118, y: 136, w: 168, h: 22, style: .plainText, tone: .neutral)
@@ -453,7 +454,9 @@ extension AppTemplateBuilder {
         let pCin = PageCraft(id: "mm_cinema", name: "Đặt Vé Phim", builtHeight: ch, topBleed: true, bottomBleed: true)
         addMoMoTopBar(pCin, title: "Mua vé xem phim")
 
-        pCin.frame(.media16x9, x: midX, y: 158, w: fullW, h: 162, radius: 16)
+        pCin.frame(.posterCard, x: midX, y: 158, w: fullW, h: 162, accent: true, radius: 16)
+        pCin.badge("Avengers: Doomsday · IMAX", x: pad + 124, y: 176, w: 218, h: 22, style: .plainText, tone: .onColor)
+        pCin.badge("CGV · Lotte · BHD · 2D Phụ đề", x: pad + 124, y: 202, w: 218, h: 16, style: .plainText, tone: .onColor)
         pCin.badge("HOT", x: pad + 36, y: 96, w: 48, h: 22, style: .solidPill, tone: .red)
         pCin.badge("4.9", x: cw - pad - 64, y: 96, w: 108, h: 22, style: .starRating, tone: .amber)
         pCin.badge("Chọn suất chiếu hôm nay", x: pad + 98, y: 264, w: 174, h: 20, style: .plainText, tone: .neutral)

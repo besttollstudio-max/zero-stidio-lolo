@@ -167,7 +167,8 @@ extension AppTemplateBuilder {
         }
 
         // (H) DẢI VOUCHER ZALOPAY VUỐT NGANG
-        pHome.badge("Ưu đãi nổi bật", x: pad + 60, y: 784, w: 118, h: 20, style: .plainText, tone: .neutral)
+        pHome.frame(.pagerDots, x: midX, y: 766, w: 60, h: 10, accent: false)
+        pHome.badge("Ưu đãi nổi bật", x: pad + 60, y: 788, w: 118, h: 20, style: .plainText, tone: .neutral)
         pHome.badge("Xem tất cả", x: cw - pad - 42, y: 784, w: 80, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "zp_deals")
 
         let vouW = 296.0
@@ -201,7 +202,7 @@ extension AppTemplateBuilder {
         // =====================================================================
         let pTr = PageCraft(id: "zp_transfer", name: "Chuyển Tiền", builtHeight: ch, topBleed: true, bottomBleed: true)
         addZaloPayTopBar(pTr, title: "Chuyển tiền 24/7", rightBadge: "Miễn phí")
-        pTr.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40)
+        pTr.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40, placeholder: "Bạn Zalo|Ngân hàng|Mã QR")
         pTr.frame(.searchBar, x: midX, y: 134, w: fullW, h: 38, placeholder: "Tìm bạn Zalo, SĐT, ngân hàng...")
 
         let friends = ["Hoàng Nam", "Thảo Vy", "Đức Anh", "Thu Hà", "Quốc Bảo", "Lan Anh"]
@@ -238,7 +239,7 @@ extension AppTemplateBuilder {
         // =====================================================================
         let pTop = PageCraft(id: "zp_topup", name: "Nạp / Rút Tiền", builtHeight: ch, topBleed: true, bottomBleed: true)
         addZaloPayTopBar(pTop, title: "Nạp / Rút tiền")
-        pTop.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40)
+        pTop.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40, placeholder: "Nạp tiền|Rút tiền")
 
         pTop.frame(.heroCard, x: midX, y: 198, w: fullW, h: 158, radius: 16)
         pTop.badge("Số dư ZaloPay: 8.420.000đ", x: pad + 110, y: 140, w: 196, h: 20, style: .plainText, tone: .muted)

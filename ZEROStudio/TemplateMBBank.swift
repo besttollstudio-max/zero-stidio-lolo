@@ -170,7 +170,7 @@ extension AppTemplateBuilder {
         // =====================================================================
         let pTr = PageCraft(id: "mb_transfer", name: "Chuyển Tiền MB", builtHeight: ch, topBleed: true, bottomBleed: true)
         addMBTopBar(pTr, title: "Chuyển tiền 24/7", rightBadge: "Miễn phí")
-        pTr.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40)
+        pTr.frame(.segmentedBar, x: midX, y: 84, w: fullW, h: 40, placeholder: "Nội bộ|Napas 24/7|Số thẻ")
         pTr.frame(.searchBar, x: midX, y: 134, w: fullW, h: 38, placeholder: "Tìm tên, số đẹp MB, ngân hàng...")
 
         let contacts = ["Đức Mạnh", "Hoài Thương", "Bảo Long", "Mẹ", "Đối Tác"]

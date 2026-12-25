@@ -174,6 +174,8 @@ extension AppTemplateBuilder {
             pHome.badge(b.1, x: bx, y: banY + 28, w: banW - 24, h: 18, style: .plainText, tone: i == 0 ? .onColor : .muted, hScroll: "sv_home_banners")
         }
 
+        pHome.frame(.pagerDots, x: midX, y: 960, w: 60, h: 10, accent: false)
+
         // (I) ĐƠN VỪA HOÀN THÀNH
         pHome.frame(.richRow, x: midX, y: 1018, w: fullW, h: 70, radius: 14, tap: .openSheet, targetPage: "sv_sh_detail")
         pHome.icon("checkmark.seal.fill", x: pad + 33, y: 1018, size: 22, tone: .green)
