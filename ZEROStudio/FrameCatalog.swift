@@ -38,6 +38,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     case headerBar      = "header_bar"
     case floatingDock   = "floating_dock"
     case dockCenterFAB  = "dock_center_fab"
+    case tabBarFlush    = "tab_bar_flush"
     case progressCard   = "progress_card"
     case sunkenPanel    = "sunken_panel"
     case mapCanvas      = "map_canvas"
@@ -94,7 +95,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
     var category: PieceCategory {
         switch self {
         case .heroCard, .mediumBanner, .tallContainer, .largeSquare, .media16x9,
-             .sheetCard, .topBar, .headerBar, .floatingDock, .dockCenterFAB,
+             .sheetCard, .topBar, .headerBar, .floatingDock, .dockCenterFAB, .tabBarFlush,
              .progressCard, .sunkenPanel, .mapCanvas, .receiptCard, .numPadGrid:
             return .large
         case .bentoSquare, .bentoTall, .bentoWide, .productCard, .voucherTicket,
@@ -124,6 +125,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .headerBar:      return "Đầu Trang Màu"
         case .floatingDock:   return "Dock Đáy"
         case .dockCenterFAB:  return "Dock 5 Nút Giữa"
+        case .tabBarFlush:    return "Thanh Tab Đáy Tràn"
         case .progressCard:   return "Thẻ Tiến Độ"
         case .sunkenPanel:    return "Khung Nền Chìm"
         case .mapCanvas:      return "Khung Bản Đồ"
@@ -187,6 +189,7 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         case .headerBar:      return CGSize(width: 358, height: 86)
         case .floatingDock:   return CGSize(width: 344, height: 58)
         case .dockCenterFAB:  return CGSize(width: 354, height: 64)
+        case .tabBarFlush:    return CGSize(width: 358, height: 56)
         case .progressCard:   return CGSize(width: 344, height: 64)
         case .sunkenPanel:    return CGSize(width: 344, height: 136)
         case .mapCanvas:      return CGSize(width: 354, height: 240)
@@ -259,12 +262,13 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
         switch theme.id {
         case "service_pro":
             return [
-                .headerBar, .heroCard, .shortcutTile, .bentoSquare,
+                .headerBar, .tabBarFlush, .heroCard, .mediumBanner,
+                .tallContainer, .searchBar, .shortcutTile, .bentoSquare,
                 .singleRow, .richRow, .segmentedBar, .inputField,
                 .stepperBox, .sliderThin, .switchToggle, .progressThin,
-                .receiptCard, .qrMiniBox, .sunkenPanel, .avatarLarge,
-                .primaryBtnWide, .miniBtnPrimary, .miniBtnSub, .circleIcon,
-                .dividerLine, .floatingDock
+                .receiptCard, .qrMiniBox, .sunkenPanel, .avatarStory,
+                .avatarLarge, .primaryBtnWide, .miniBtnPrimary, .miniBtnSub,
+                .circleIcon, .dividerLine, .floatingDock
             ]
         case "momo_pink":
             return [
@@ -279,16 +283,21 @@ enum StudioPieceKind: String, CaseIterable, Identifiable, Codable {
             ]
         case "super_green":
             return [
-                .headerBar, .searchBar, .shortcutTile, .mapCanvas,
-                .routeTrackCard, .voucherTicket, .productCard, .singleRow,
-                .richRow, .inputField, .bentoSquare, .avatarSmall,
-                .circleIcon, .primaryBtnWide, .outlineBtnWide, .miniBtnPrimary,
-                .miniBtnSub, .dividerLine, .floatingDock, .sheetCard
+                .headerBar, .tabBarFlush, .searchBar, .heroCard,
+                .mediumBanner, .tallContainer, .media16x9, .bankCard,
+                .shortcutTile, .mapCanvas, .routeTrackCard, .voucherTicket,
+                .productCard, .singleRow, .richRow, .inputField,
+                .sunkenPanel, .stepperBox, .switchToggle, .bentoSquare,
+                .avatarSmall, .avatarStory, .circleIcon, .primaryBtnWide,
+                .outlineBtnWide, .miniBtnPrimary, .miniBtnSub, .dividerLine,
+                .floatingDock, .sheetCard
             ]
         case "ecom_orange":
             return [
-                .headerBar, .searchBar, .heroCard, .media16x9, .shortcutTile,
-                .productCard, .voucherTicket, .singleRow, .richRow,
+                .headerBar, .tabBarFlush, .searchBar, .heroCard,
+                .mediumBanner, .tallContainer, .media16x9, .receiptCard,
+                .shortcutTile, .bentoSquare, .productCard, .voucherTicket,
+                .singleRow, .richRow, .inputField, .sunkenPanel,
                 .stepperBox, .avatarSmall, .avatarStory, .iconBoxLarge,
                 .circleIcon, .primaryBtnWide, .outlineBtnWide, .miniBtnPrimary,
                 .miniBtnSub, .progressThin, .dividerLine, .floatingDock,

@@ -441,10 +441,18 @@ enum StudioIconCatalog {
                 StudioIconPreset("chevron.left", "Quay Lại", .nav, .neutral),
                 StudioIconPreset("chevron.right", "Chi Tiết", .nav, .neutral),
                 StudioIconPreset("circle.fill", "Online", .status, .green, .pulse),
-                StudioIconPreset("flashlight.off.fill", "Đèn Flash Tắt", .nav, .neutral),
-        StudioIconPreset("flashlight.on.fill", "Đèn Flash Bật", .nav, .amber),
-        StudioIconPreset("arrow.down.left", "Tiền Vào", .nav, .green),
-        StudioIconPreset("rectangle.portrait.and.arrow.right", "Đăng Xuất", .nav, .red)
+                StudioIconPreset("terminal.fill", "Nhật Ký Live", .admin, .green),
+                StudioIconPreset("key.fill", "API Key", .finance, .amber),
+                StudioIconPreset("tag.fill", "Bảng Giá", .service, .amber),
+                StudioIconPreset("bag.fill", "Shopee", .service, .amber),
+                StudioIconPreset("bubble.left.fill", "Bình Luận", .social, .neutral),
+                StudioIconPreset("arrowshape.turn.up.right.fill", "Chia Sẻ", .social, .neutral),
+                StudioIconPreset("tv.fill", "Mắt Live", .social, .red),
+                StudioIconPreset("play.rectangle.fill", "YouTube", .service, .red),
+                StudioIconPreset("exclamationmark.triangle.fill", "Báo Lỗi", .status, .amber),
+                StudioIconPreset("magnifyingglass", "Tìm Kiếm", .social, .neutral),
+                StudioIconPreset("xmark", "Đóng ×", .nav, .neutral),
+                StudioIconPreset("rectangle.portrait.and.arrow.right", "Đăng Xuất", .nav, .red)
             ]
 
         // ===== 2. VÍ MOMO (100% Full Real MoMo Icons — Every Screen & Sheet!) =====
@@ -537,6 +545,20 @@ enum StudioIconCatalog {
                 StudioIconPreset("chevron.left", "Quay Lại", .nav, .neutral),
                 StudioIconPreset("chevron.right", "Tiếp", .nav, .neutral),
                 StudioIconPreset("xmark", "Đóng ×", .nav, .neutral),
+                StudioIconPreset("heart", "Yêu Thích", .outline, .neutral),
+                StudioIconPreset("heart.fill", "Đã Thích", .social, .red),
+                StudioIconPreset("ellipsis.circle.fill", "Tất Cả", .nav, .neutral),
+                StudioIconPreset("headphones", "Hỗ Trợ 24/7", .service, .accent),
+                StudioIconPreset("gearshape.fill", "Cài Đặt", .admin, .neutral),
+                StudioIconPreset("cart.fill", "Giỏ Đồ Ăn", .service, .accent),
+                StudioIconPreset("eye.fill", "Hiện Số Dư", .status, .neutral),
+                StudioIconPreset("eye.slash.fill", "Ẩn Số Dư", .status, .neutral),
+                StudioIconPreset("arrow.down.circle.fill", "Nạp Tiền", .service, .green),
+                StudioIconPreset("arrow.left.arrow.right", "Chuyển Tiền", .service, .accent),
+                StudioIconPreset("arrow.up.right", "Tiền Ra", .nav, .red),
+                StudioIconPreset("arrow.down.left", "Tiền Vào", .nav, .green),
+                StudioIconPreset("crown.fill", "Hạng Bạch Kim", .life, .amber),
+                StudioIconPreset("rectangle.portrait.and.arrow.right", "Đăng Xuất", .nav, .red),
                 StudioIconPreset("xmark.circle.fill", "Hủy Chuyến", .status, .red)
             ]
 
@@ -575,6 +597,15 @@ enum StudioIconCatalog {
                 StudioIconPreset("chevron.left", "Quay Lại", .nav, .neutral),
                 StudioIconPreset("chevron.right", "Xem Thêm", .nav, .neutral),
                 StudioIconPreset("xmark", "Đóng ×", .nav, .neutral),
+                StudioIconPreset("sparkles", "Shopee Xu", .service, .amber),
+                StudioIconPreset("bag.fill", "Túi Mua Live", .service, .accent),
+                StudioIconPreset("gift.fill", "Săn Sale / Quà", .service, .red),
+                StudioIconPreset("iphone", "Nạp Thẻ & DV", .service, .green),
+                StudioIconPreset("headphones", "Trợ Giúp", .service, .accent),
+                StudioIconPreset("doc.on.doc.fill", "Sao Chép Link", .admin, .neutral),
+                StudioIconPreset("crown.fill", "Thành Viên VIP", .life, .amber),
+                StudioIconPreset("tv.fill", "Shopee Live", .social, .red),
+                StudioIconPreset("paperplane.fill", "Gửi Tin", .social, .accent),
                 StudioIconPreset("xmark.circle.fill", "Hủy", .status, .red)
             ]
 

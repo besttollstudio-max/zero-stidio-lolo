@@ -193,7 +193,7 @@ struct ContentView: View {
 
     private var fullScreenPreviewView: some View {
         let activePage = store.activePreviewPage
-        let topBleedColor = store.theme.id == "momo_pink" ? store.theme.second : store.theme.accent
+        let topBleedColor = store.theme.headerTopColor
 
         return ZStack {
             store.theme.bg.ignoresSafeArea()
@@ -255,7 +255,7 @@ struct ContentView: View {
                             }
                             .frame(
                                 width: geo.size.width,
-                                height: activePage.bottomSafeAreaSurface ? max(200, geo.size.height - 48) : geo.size.height
+                                height: activePage.bottomSafeAreaSurface ? max(200, geo.size.height - 50) : geo.size.height
                             )
                             .clipped()
                         } else {
@@ -729,7 +729,7 @@ struct ContentView: View {
             }
             .buttonStyle(StudioTapScaleStyle())
 
-            Text("62 Khung · 220+ Icon · 150+ Nhãn · Dựng App 1-1")
+            Text("63 Khung · 220+ Icon · 150+ Nhãn · Dựng App 1-1")
                 .font(.system(size: 12))
                 .foregroundColor(store.theme.mutedText)
         }

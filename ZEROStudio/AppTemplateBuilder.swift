@@ -226,209 +226,492 @@ enum AppTemplateBuilder {
 
 
     // =========================================================================
-    // A. DỊCH VỤ PRO (SMM / BUFF MXH) — 5 MÀN HÌNH + 2 BẢNG TRƯỢT (CHUẨN 1-1 · KHÔNG SỐ GIẢ)
+    // A. DỊCH VỤ PRO (SMM) 1-1 TRÀN VIỀN — 8 MÀN HÌNH + 3 BẢNG TRƯỢT (0 KẼ HỞ · CUỘN DỌC + VUỐT NGANG!)
     // =========================================================================
     private static func buildServiceProApp(theme: StudioThemePack, cw: Double, ch: Double) -> [StudioPage] {
-        let pad = 16.0
+        let pad = 14.0
         let fullW = cw - pad * 2
         let midX = cw / 2.0
-        let dockTabs = [
-            ("house.fill", "sv_home"),
-            ("plus.circle.fill", "sv_order"),
-            ("list.bullet.rectangle.fill", "sv_history"),
-            ("person.fill", "sv_account")
-        ]
+        let dockH = 56.0
+        let dockY = ch - dockH / 2.0
 
-        // --- PAGE 1: TRANG CHỦ DỊCH VỤ PRO ---
-        let pHome = PageCraft(id: "sv_home", name: "Trang Chủ")
-        pHome.frame(.headerBar, x: midX, y: 46, w: fullW, h: 52, accent: false, radius: 16)
-        pHome.icon("circle.fill", x: pad + 18, y: 46, size: 10, tone: .green, motion: .pulse)
-        pHome.badge("Dịch Vụ Pro", x: pad + 82, y: 46, w: 112, h: 22, style: .plainText, tone: .neutral)
-        pHome.badge("Online", x: pad + 172, y: 46, w: 68, h: 22, style: .dotPill, tone: .green, motion: .pulse)
-        pHome.icon("headphones", x: cw - pad - 54, y: 46, size: 20, tone: .cyan, tap: .showToast, toast: "Hỗ trợ trực tuyến")
-        pHome.icon("bell.badge.fill", x: cw - pad - 20, y: 46, size: 20, tone: .red, tap: .showToast, toast: "Thông báo hệ thống")
-
-        // Thẻ Ví & Hạng Thành Viên
-        pHome.frame(.heroCard, x: midX, y: 156, w: fullW, h: 142)
-        pHome.badge("Số dư", x: pad + 48, y: 112, w: 72, h: 22, style: .plainText, tone: .neutral)
-        pHome.icon("eye.fill", x: pad + 96, y: 112, size: 18, tone: .neutral, tap: .toggleState, altSymbol: "eye.slash.fill", altTone: .neutral)
-        pHome.badge("VIP", x: cw - pad - 38, y: 112, w: 50, h: 22, style: .solidPill, tone: .amber, tap: .navigatePage, targetPage: "sv_account")
-        pHome.frame(.sunkenPanel, x: midX, y: 154, w: fullW - 28, h: 36, radius: 10)
-        pHome.badge("Auto", x: pad + 56, y: 154, w: 70, h: 22, style: .dotPill, tone: .green, motion: .pulse)
-        pHome.badge("Đã xác thực", x: cw - pad - 76, y: 154, w: 110, h: 22, style: .iconPill, tone: .green, symbol: "checkmark.seal.fill")
-        pHome.badge("Nạp tiền", x: pad + 72, y: 200, w: 112, h: 32, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sv_topup")
-        pHome.badge("Tạo đơn", x: cw - pad - 72, y: 200, w: 112, h: 32, style: .solidPill, tone: .cyan, tap: .navigatePage, targetPage: "sv_order")
-
-        // 4 Lối Tắt Nền Tảng MXH (Icon rời + Ô rời)
-        let gap = 10.0
-        let sw = (fullW - gap * 3) / 4.0
-        let sy = 272.0
-        let plats: [(String, StudioSemanticTone)] = [
-            ("hand.thumbsup.fill", .accent),
-            ("paperplane.fill", .cyan),
-            ("heart.fill", .red),
-            ("play.circle.fill", .amber)
-        ]
-        for (i, pl) in plats.enumerated() {
-            let sx = pad + Double(i) * (sw + gap) + sw / 2
-            pHome.frame(.shortcutTile, x: sx, y: sy, w: sw, h: 66, tap: .navigatePage, targetPage: "sv_order")
-            pHome.icon(pl.0, x: sx, y: sy, size: 24, tone: pl.1, tap: .navigatePage, targetPage: "sv_order")
+        func addServiceDock(_ p: PageCraft, active: Int) {
+            p.frame(.tabBarFlush, x: midX, y: dockY, w: cw, h: dockH, radius: 0, border: .none, pin: .bottom)
+            let step = cw / 4.0
+            let items: [(String, String, String)] = [
+                ("house.fill", "Trang chủ", "sv_home"),
+                ("plus.circle.fill", "Tạo đơn", "sv_order"),
+                ("list.bullet.rectangle.fill", "Đơn hàng", "sv_history"),
+                ("person.fill", "Tài khoản", "sv_account")
+            ]
+            for (idx, it) in items.enumerated() {
+                let ix = step * (Double(idx) + 0.5)
+                p.icon(
+                    it.0, x: ix, y: dockY - 7, size: 20,
+                    tone: active == idx ? .accent : .muted,
+                    tap: active == idx ? .none : .navigatePage,
+                    targetPage: it.2,
+                    pin: .bottom
+                )
+                p.badge(
+                    it.1, x: ix, y: dockY + 13, w: step - 4, h: 14,
+                    style: .plainText,
+                    tone: active == idx ? .accent : .muted,
+                    tap: active == idx ? .none : .navigatePage,
+                    targetPage: it.2,
+                    pin: .bottom
+                )
+            }
         }
 
-        // Lưới 2×2 Dịch Vụ Chính
-        let bw = (fullW - gap) / 2.0
-        let bh = 96.0
-        let by1 = 370.0
-        let by2 = by1 + bh + gap
-        let cards: [(String, String, StudioSemanticTone, String)] = [
-            ("Nhanh", "bolt.fill", .amber, "sv_order"),
-            ("Bảo hành", "shield.fill", .green, "sv_order"),
-            ("Đơn hàng", "list.bullet.rectangle.fill", .cyan, "sv_history"),
-            ("Nạp tiền", "qrcode.viewfinder", .accent, "sv_topup")
-        ]
-        let coords = [(pad + bw / 2, by1), (cw - pad - bw / 2, by1), (pad + bw / 2, by2), (cw - pad - bw / 2, by2)]
-        for i in 0..<4 {
-            pHome.frame(.bentoSquare, x: coords[i].0, y: coords[i].1, w: bw, h: bh, tap: .navigatePage, targetPage: cards[i].3)
-            pHome.icon(cards[i].1, x: coords[i].0 - bw / 2 + 26, y: coords[i].1 - 18, size: 22, tone: cards[i].2, tap: .navigatePage, targetPage: cards[i].3)
-            pHome.badge(cards[i].0, x: coords[i].0, y: coords[i].1 + 20, w: bw - 22, h: 24, style: .softPill, tone: cards[i].2, tap: .navigatePage, targetPage: cards[i].3)
+        func addServiceTopBar(_ p: PageCraft, title: String, rightBadge: String? = nil, rightPage: String = "") {
+            p.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
+            p.icon("chevron.left", x: pad + 10, y: 27, size: 19, tone: .onColor, tap: .goBack, pin: .top)
+            p.badge(title, x: midX, y: 27, w: 190, h: 24, style: .plainText, tone: .onColor, pin: .top)
+            if let rb = rightBadge {
+                p.badge(rb, x: cw - pad - 38, y: 27, w: 72, h: 22, style: .solidPill, tone: .onColor, tap: rightPage.isEmpty ? .none : .navigatePage, targetPage: rightPage, pin: .top)
+            }
         }
-        addNavDock(to: pHome, cw: cw, ch: ch, activeIndex: 0, tabs: dockTabs)
 
-        // --- PAGE 2: TẠO ĐƠN DỊCH VỤ ---
-        let pOrd = PageCraft(id: "sv_order", name: "Tạo Đơn")
-        pOrd.icon("chevron.left", x: pad + 14, y: 44, size: 20, tone: .neutral, tap: .goBack)
-        pOrd.badge("Tạo đơn", x: midX, y: 44, w: 112, h: 24, style: .plainText, tone: .neutral)
-        pOrd.icon("server.rack", x: cw - pad - 16, y: 44, size: 20, tone: .accent, tap: .openSheet, targetPage: "sv_sh_server")
+        // =====================================================================
+        // 1. TRANG CHỦ DỊCH VỤ PRO (CUỘN DỌC 1060pt · 2 DẢI VUỐT NGANG!)
+        // =====================================================================
+        let pHome = PageCraft(
+            id: "sv_home", name: "Dịch Vụ Pro",
+            contentHeight: 1064, builtHeight: ch,
+            topBleed: true, topOverscroll: true, bottomBleed: true
+        )
 
-        pOrd.frame(.segmentedBar, x: midX, y: 92, w: fullW, h: 40)
+        // (A) Header Xanh Ghim Cứng Trên Cùng
+        pHome.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
+        pHome.icon("circle.fill", x: pad + 12, y: 27, size: 9, tone: .green, motion: .pulse, pin: .top)
+        pHome.badge("Dịch Vụ Pro", x: pad + 72, y: 27, w: 106, h: 22, style: .plainText, tone: .onColor, pin: .top)
+        pHome.badge("Online", x: pad + 158, y: 27, w: 66, h: 22, style: .dotPill, tone: .green, motion: .pulse, pin: .top)
+        pHome.icon("headphones", x: cw - pad - 50, y: 27, size: 20, tone: .onColor, tap: .showToast, toast: "Hỗ trợ Telegram 24/7", pin: .top)
+        pHome.icon("bell.badge.fill", x: cw - pad - 16, y: 27, size: 20, tone: .onColor, tap: .navigatePage, targetPage: "sv_noti", pin: .top)
+        pHome.badge("2", x: cw - pad - 8, y: 17, w: 17, h: 17, style: .counterDot, tone: .red, pin: .top)
 
-        pOrd.badge("Link mục tiêu", x: pad + 58, y: 136, w: 110, h: 20, style: .plainText, tone: .neutral)
-        pOrd.frame(.inputField, x: midX, y: 170, w: fullW, h: 44)
-        pOrd.icon("link", x: cw - pad - 24, y: 170, size: 18, tone: .cyan, tap: .showToast, toast: "Đã dán link")
+        // (B) Vùng Xanh Mở Rộng Cuộn Liền Khối (0px Kẽ Hở!)
+        pHome.frame(.headerBar, x: midX, y: 97, w: cw, h: 98, accent: true, radius: 22, border: .none)
+        let statStep = fullW / 3.0
+        let quickStats: [(String, String, String)] = [
+            ("Đang chạy: 4", "bolt.fill", "sv_history"),
+            ("Hoàn thành: 128", "checkmark.seal.fill", "sv_history"),
+            ("Log trực tiếp", "terminal.fill", "sv_logs")
+        ]
+        for (i, st) in quickStats.enumerated() {
+            let sx = pad + statStep * (Double(i) + 0.5)
+            pHome.icon(st.1, x: sx, y: 76, size: 18, tone: .onColor, tap: .navigatePage, targetPage: st.2)
+            pHome.badge(st.0, x: sx, y: 99, w: statStep - 4, h: 16, style: .plainText, tone: .onColor, tap: .navigatePage, targetPage: st.2)
+        }
 
-        pOrd.frame(.singleRow, x: midX, y: 230, w: fullW, h: 50, tap: .openSheet, targetPage: "sv_sh_server")
-        pOrd.icon("server.rack", x: pad + 24, y: 230, size: 20, tone: .accent, tap: .openSheet, targetPage: "sv_sh_server")
-        pOrd.badge("Chọn server", x: pad + 98, y: 230, w: 108, h: 24, style: .outlinePill, tone: .accent, tap: .openSheet, targetPage: "sv_sh_server")
-        pOrd.badge("Nhanh", x: cw - pad - 68, y: 230, w: 62, h: 22, style: .softPill, tone: .cyan, tap: .openSheet, targetPage: "sv_sh_server")
-        pOrd.icon("chevron.right", x: cw - pad - 18, y: 230, size: 14, tone: .neutral, tap: .openSheet, targetPage: "sv_sh_server")
+        // Thẻ Số Dư & Hạng CTV VIP (Bấm Mắt Ẩn/Hiện Đồng Bộ!)
+        pHome.frame(.heroCard, x: midX, y: 178, w: fullW, h: 106, radius: 16, border: .thin, surface: .shadow)
+        pHome.badge("Số dư tài khoản", x: pad + 62, y: 146, w: 112, h: 18, style: .plainText, tone: .muted)
+        pHome.badge("CTV VIP", x: cw - pad - 48, y: 146, w: 72, h: 22, style: .solidPill, tone: .amber, tap: .navigatePage, targetPage: "sv_pricing")
+        let svBalId = pHome.badge("4.850.000đ", id: "sv_home_bal", x: pad + 76, y: 176, w: 132, h: 28, style: .plainText, tone: .cyan, tap: .toggleState, altText: "••••••••••", altTone: .muted)
+        pHome.icon("eye.fill", x: pad + 154, y: 176, size: 19, tone: .muted, tap: .toggleState, targetPiece: svBalId, altSymbol: "eye.slash.fill", altTone: .muted)
+        pHome.badge("+ Nạp tiền", x: cw - pad - 56, y: 176, w: 88, h: 28, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sv_topup")
+        pHome.badge("Auto VietQR 10s", x: pad + 78, y: 212, w: 128, h: 22, style: .dotPill, tone: .green, motion: .pulse, tap: .navigatePage, targetPage: "sv_topup")
+        pHome.badge("Tạo đơn nhanh", x: cw - pad - 68, y: 212, w: 112, h: 22, style: .softPill, tone: .cyan, tap: .navigatePage, targetPage: "sv_order")
 
-        pOrd.badge("Số lượng", x: pad + 44, y: 282, w: 80, h: 20, style: .plainText, tone: .neutral)
-        pOrd.frame(.stepperBox, x: cw - pad - 56, y: 282, w: 106, h: 32)
-        pOrd.frame(.sliderThin, x: midX, y: 320, w: fullW, h: 24)
+        // Lưới 4×2 Nền Tảng MXH (Phẳng Trong 1 Khung Sạch, Icon Tròn)
+        pHome.frame(.tallContainer, x: midX, y: 332, w: fullW, h: 176, radius: 16, border: .thin, surface: .flat)
+        let svcW = (fullW - 12) / 4.0
+        let platRows: [[(String, String, StudioSemanticTone, String)]] = [
+            [
+                ("hand.thumbsup.fill", "Facebook", .accent, "sv_order"),
+                ("play.circle.fill", "TikTok", .red, "sv_order"),
+                ("heart.fill", "Instagram", .purple, "sv_order"),
+                ("paperplane.fill", "Telegram", .cyan, "sv_order")
+            ],
+            [
+                ("play.rectangle.fill", "YouTube", .red, "sv_order"),
+                ("bag.fill", "Shopee", .amber, "sv_order"),
+                ("tag.fill", "Bảng giá", .green, "sv_pricing"),
+                ("terminal.fill", "Log Live", .cyan, "sv_logs")
+            ]
+        ]
+        for r in 0..<2 {
+            let ry = 288.0 + Double(r) * 78.0
+            for c in 0..<4 {
+                let it = platRows[r][c]
+                let tx = pad + 6 + svcW * (Double(c) + 0.5)
+                pHome.frame(.circleIcon, x: tx, y: ry - 8, w: 42, h: 42, border: .none, surface: .sunken, tap: .navigatePage, targetPage: it.3)
+                pHome.icon(it.0, x: tx, y: ry - 8, size: 20, tone: it.2, tap: .navigatePage, targetPage: it.3)
+                pHome.badge(it.1, x: tx, y: ry + 22, w: svcW - 2, h: 16, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: it.3)
+            }
+        }
 
-        pOrd.frame(.singleRow, x: midX, y: 374, w: fullW, h: 48)
-        pOrd.icon("shield.fill", x: pad + 24, y: 374, size: 18, tone: .green)
-        pOrd.badge("Bảo hành", x: pad + 82, y: 374, w: 84, h: 24, style: .softPill, tone: .green)
-        pOrd.frame(.switchToggle, x: cw - pad - 36, y: 374, w: 48, h: 26, accent: true, toggled: true, tap: .toggleState)
+        // (C) DẢI BANNER KHUYẾN MÃI VUỐT NGANG (hScroll: "sv_home_banners")
+        pHome.badge("Ưu đãi hệ thống", x: pad + 64, y: 446, w: 128, h: 20, style: .plainText, tone: .neutral)
+        let banW = 286.0
+        let banY = 516.0
+        let svBanners: [(String, String, String, StudioSemanticTone, String)] = [
+            ("Thưởng Nạp VietQR +10%", "Tự động cộng tiền sau 10 giây", "AUTO", .accent, "sv_topup"),
+            ("Server VIP Tốc Độ Cao", "Bảo hành 30 ngày · Không tụt", "VIP", .amber, "sv_pricing"),
+            ("Chiết Khấu Đại Lý 25%", "Hỗ trợ API & Webhook riêng", "PRO", .cyan, "sv_account")
+        ]
+        for (i, b) in svBanners.enumerated() {
+            let bx = pad + banW / 2.0 + Double(i) * (banW + 12.0)
+            pHome.frame(.mediumBanner, x: bx, y: banY, w: banW, h: 106, accent: i == 0, radius: 16, border: i == 0 ? .none : .thin, tap: .navigatePage, targetPage: b.4, hScroll: "sv_home_banners")
+            pHome.badge(b.2, x: bx - banW / 2.0 + 44, y: banY - 26, w: 62, h: 22, style: .solidPill, tone: i == 0 ? .onColor : b.3, hScroll: "sv_home_banners")
+            pHome.badge(b.0, x: bx, y: banY + 4, w: banW - 24, h: 22, style: .plainText, tone: i == 0 ? .onColor : .neutral, tap: .navigatePage, targetPage: b.4, hScroll: "sv_home_banners")
+            pHome.badge(b.1, x: bx, y: banY + 28, w: banW - 24, h: 18, style: .plainText, tone: i == 0 ? .onColor : .muted, hScroll: "sv_home_banners")
+        }
 
-        pOrd.frame(.primaryBtnWide, x: midX, y: 448, w: fullW, h: 46, accent: true, tap: .navigatePage, targetPage: "sv_history", toast: "Đã gửi đơn lên hệ thống")
-        pOrd.badge("Tạo đơn", x: midX, y: 448, w: 120, h: 26, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sv_history", toast: "Đã gửi đơn lên hệ thống")
-        addNavDock(to: pOrd, cw: cw, ch: ch, activeIndex: 1, tabs: dockTabs)
+        // (D) DẢI DỊCH VỤ HOT VUỐT NGANG (hScroll: "sv_home_hot")
+        pHome.badge("Gói chạy nhiều nhất", x: pad + 92, y: 596, w: 182, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Bảng giá", x: cw - pad - 38, y: 596, w: 72, h: 18, style: .plainText, tone: .cyan, tap: .navigatePage, targetPage: "sv_pricing")
 
-        // --- PAGE 3: QUẢN LÝ ĐƠN HÀNG ---
-        let pHist = PageCraft(id: "sv_history", name: "Đơn Hàng")
-        pHist.badge("Đơn hàng", x: pad + 52, y: 44, w: 96, h: 24, style: .plainText, tone: .neutral)
-        pHist.icon("slider.horizontal.3", x: cw - pad - 18, y: 44, size: 20, tone: .neutral, tap: .showToast, toast: "Lọc đơn hàng")
+        let hotW = 166.0
+        let hotY = 664.0
+        let hotSvcs: [(String, String, String, StudioSemanticTone)] = [
+            ("Buff Like FB", "15đ / lượt", "Nhanh", .accent),
+            ("View TikTok", "8đ / lượt", "Auto", .cyan),
+            ("Follow IG", "42đ / lượt", "Bảo hành", .purple),
+            ("Mem Telegram", "35đ / lượt", "VIP", .green)
+        ]
+        for (i, h) in hotSvcs.enumerated() {
+            let hx = pad + hotW / 2.0 + Double(i) * (hotW + 10.0)
+            pHome.frame(.bentoSquare, x: hx, y: hotY, w: hotW, h: 98, radius: 14, tap: .navigatePage, targetPage: "sv_order", hScroll: "sv_home_hot")
+            pHome.badge(h.2, x: hx - hotW / 2.0 + 42, y: hotY - 26, w: 68, h: 20, style: .softPill, tone: h.3, hScroll: "sv_home_hot")
+            pHome.badge(h.0, x: hx, y: hotY + 4, w: hotW - 14, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "sv_order", hScroll: "sv_home_hot")
+            pHome.badge(h.1, x: hx, y: hotY + 28, w: hotW - 14, h: 18, style: .plainText, tone: .cyan, hScroll: "sv_home_hot")
+        }
 
-        pHist.badge("Đang chạy", x: pad + 52, y: 88, w: 96, h: 26, style: .dotPill, tone: .cyan, motion: .pulse)
-        pHist.badge("Chờ duyệt", x: pad + 150, y: 88, w: 86, h: 26, style: .softPill, tone: .amber)
-        pHist.badge("Hoàn thành", x: cw - pad - 54, y: 88, w: 98, h: 26, style: .dotPill, tone: .green)
+        // (E) ĐƠN HÀNG ĐANG CHẠY TRỰC TIẾP
+        pHome.badge("Đơn đang chạy", x: pad + 56, y: 742, w: 112, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Tất cả", x: cw - pad - 28, y: 742, w: 54, h: 18, style: .plainText, tone: .cyan, tap: .navigatePage, targetPage: "sv_history")
 
-        // Thẻ Đơn Đang Chạy
-        pHist.frame(.heroCard, x: midX, y: 196, w: fullW, h: 144, tap: .openSheet, targetPage: "sv_sh_detail")
-        pHist.icon("arrow.triangle.2.circlepath", x: pad + 24, y: 152, size: 18, tone: .cyan, motion: .spin)
-        pHist.badge("Đang chạy", x: pad + 92, y: 152, w: 96, h: 24, style: .dotPill, tone: .cyan, motion: .pulse)
-        pHist.badge("Nhanh", x: cw - pad - 44, y: 152, w: 64, h: 22, style: .softPill, tone: .cyan)
-        pHist.frame(.progressThin, x: midX, y: 196, w: fullW - 32, h: 14, motion: .progressRun)
-        pHist.badge("Chi tiết", x: pad + 58, y: 238, w: 84, h: 28, style: .outlinePill, tone: .neutral, tap: .openSheet, targetPage: "sv_sh_detail")
-        pHist.badge("Tạm dừng", x: cw - pad - 58, y: 238, w: 86, h: 28, style: .softPill, tone: .amber, tap: .toggleState, altText: "Đang chạy", altTone: .cyan)
+        pHome.frame(.heroCard, x: midX, y: 822, w: fullW, h: 124, radius: 16, tap: .openSheet, targetPage: "sv_sh_detail")
+        pHome.icon("arrow.triangle.2.circlepath", x: pad + 24, y: 782, size: 17, tone: .cyan, motion: .spin)
+        pHome.badge("#ORD-9824 · Follow TikTok", x: pad + 132, y: 782, w: 182, h: 20, style: .plainText, tone: .neutral, tap: .openSheet, targetPage: "sv_sh_detail")
+        pHome.badge("68%", x: cw - pad - 30, y: 782, w: 42, h: 20, style: .plainText, tone: .cyan)
+        pHome.frame(.progressThin, x: midX, y: 816, w: fullW - 28, h: 12, motion: .progressRun)
+        pHome.badge("680 / 1.000 · Delay 5s", x: pad + 88, y: 852, w: 156, h: 18, style: .plainText, tone: .muted)
+        pHome.badge("Xem Log", x: cw - pad - 48, y: 852, w: 76, h: 26, style: .softPill, tone: .cyan, tap: .navigatePage, targetPage: "sv_logs")
 
-        // Thẻ Đơn Hoàn Thành
-        pHist.frame(.richRow, x: midX, y: 322, w: fullW, h: 74, tap: .openSheet, targetPage: "sv_sh_detail")
-        pHist.icon("checkmark.seal.fill", x: pad + 30, y: 322, size: 22, tone: .green)
-        pHist.badge("Hoàn thành", x: pad + 114, y: 312, w: 102, h: 22, style: .dotPill, tone: .green)
-        pHist.badge("Bảo hành", x: pad + 106, y: 336, w: 82, h: 20, style: .softPill, tone: .green)
-        pHist.icon("chevron.right", x: cw - pad - 18, y: 322, size: 14, tone: .neutral, tap: .openSheet, targetPage: "sv_sh_detail")
+        pHome.frame(.richRow, x: midX, y: 942, w: fullW, h: 70, radius: 14, tap: .openSheet, targetPage: "sv_sh_detail")
+        pHome.icon("checkmark.seal.fill", x: pad + 33, y: 942, size: 22, tone: .green)
+        pHome.badge("#ORD-9821 · Like FB", x: pad + 144, y: 930, w: 160, h: 20, style: .plainText, tone: .neutral, tap: .openSheet, targetPage: "sv_sh_detail")
+        pHome.badge("500 / 500 · Bảo hành", x: pad + 144, y: 954, w: 160, h: 16, style: .plainText, tone: .muted)
+        pHome.badge("Hoàn thành", x: cw - pad - 54, y: 942, w: 88, h: 22, style: .dotPill, tone: .green)
 
-        // Thẻ Đơn Đã Hủy / Hoàn Tiền
-        pHist.frame(.richRow, x: midX, y: 408, w: fullW, h: 74, tap: .openSheet, targetPage: "sv_sh_detail")
-        pHist.icon("xmark.circle.fill", x: pad + 30, y: 408, size: 22, tone: .red)
-        pHist.badge("Đã hủy", x: pad + 98, y: 398, w: 74, h: 22, style: .softPill, tone: .red)
-        pHist.badge("Hoàn tiền", x: pad + 106, y: 422, w: 84, h: 20, style: .softPill, tone: .cyan)
-        pHist.icon("chevron.right", x: cw - pad - 18, y: 408, size: 14, tone: .neutral, tap: .openSheet, targetPage: "sv_sh_detail")
-        addNavDock(to: pHist, cw: cw, ch: ch, activeIndex: 2, tabs: dockTabs)
+        addServiceDock(pHome, active: 0)
 
-        // --- PAGE 4: NẠP TIỀN TỰ ĐỘNG ---
-        let pTop = PageCraft(id: "sv_topup", name: "Nạp Tiền")
-        pTop.icon("chevron.left", x: pad + 14, y: 44, size: 20, tone: .neutral, tap: .goBack)
-        pTop.badge("Nạp tiền", x: midX, y: 44, w: 112, h: 24, style: .plainText, tone: .neutral)
-        pTop.badge("Auto", x: cw - pad - 38, y: 44, w: 62, h: 22, style: .dotPill, tone: .green, motion: .pulse)
+        // =====================================================================
+        // 2. TẠO ĐƠN DỊCH VỤ (CUỘN DỌC 760pt · 2 DẢI CHIP VUỐT NGANG!)
+        // =====================================================================
+        let pOrd = PageCraft(
+            id: "sv_order", name: "Tạo Đơn",
+            contentHeight: 770, builtHeight: ch,
+            topBleed: true, bottomBleed: true
+        )
+        addServiceTopBar(pOrd, title: "Tạo đơn dịch vụ", rightBadge: "Bảng giá", rightPage: "sv_pricing")
 
-        pTop.frame(.receiptCard, x: midX, y: 200, w: fullW, h: 230)
-        pTop.frame(.qrMiniBox, x: midX, y: 158, w: 120, h: 120)
-        pTop.badge("Sao chép", x: pad + 78, y: 274, w: 96, h: 28, style: .outlinePill, tone: .accent, tap: .showToast, toast: "Đã sao chép nội dung")
-        pTop.badge("Xác nhận", x: cw - pad - 78, y: 274, w: 96, h: 28, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sv_home", toast: "Đang kiểm tra giao dịch")
+        // Dải Nền Tảng Vuốt Ngang
+        let ordPlats = ["Facebook", "TikTok", "Instagram", "Telegram", "YouTube", "Shopee"]
+        for (i, pl) in ordPlats.enumerated() {
+            let px = pad + 48.0 + Double(i) * 96.0
+            pOrd.badge(pl, x: px, y: 80, w: 88, h: 28, style: i == 1 ? .solidPill : .outlinePill, tone: .accent, tap: .toggleState, altText: "✓ \(pl)", altTone: .green, hScroll: "sv_ord_plats")
+        }
 
-        pTop.frame(.singleRow, x: midX, y: 364, w: fullW, h: 52)
-        pTop.icon("creditcard.fill", x: pad + 26, y: 364, size: 20, tone: .accent)
-        pTop.badge("Auto", x: pad + 88, y: 364, w: 68, h: 22, style: .dotPill, tone: .green)
-        pTop.badge("Online", x: cw - pad - 48, y: 364, w: 72, h: 22, style: .dotPill, tone: .green)
-        addNavDock(to: pTop, cw: cw, ch: ch, activeIndex: 0, tabs: dockTabs)
+        // Dải Loại Dịch Vụ Vuốt Ngang
+        let ordTypes = ["Tăng Follow", "Tăng Like", "Tăng View", "Mắt Live", "Bình luận", "Share"]
+        for (i, tp) in ordTypes.enumerated() {
+            let tx = pad + 52.0 + Double(i) * 102.0
+            pOrd.badge(tp, x: tx, y: 120, w: 94, h: 26, style: i == 0 ? .softPill : .outlinePill, tone: .cyan, tap: .toggleState, altText: "✓ \(tp)", altTone: .cyan, hScroll: "sv_ord_types")
+        }
 
-        // --- PAGE 5: TÀI KHOẢN ---
-        let pAcc = PageCraft(id: "sv_account", name: "Tài Khoản")
-        pAcc.frame(.avatarLarge, x: midX, y: 92, w: 72, h: 72)
-        pAcc.badge("VIP", x: midX - 54, y: 150, w: 54, h: 24, style: .solidPill, tone: .amber)
-        pAcc.badge("Đã xác thực", x: midX + 34, y: 150, w: 108, h: 24, style: .iconPill, tone: .green, symbol: "checkmark.seal.fill")
+        // Link Mục Tiêu (Sạch 100%, Không Đè Placeholder!)
+        pOrd.badge("Link mục tiêu / ID kênh", x: pad + 88, y: 164, w: 174, h: 18, style: .plainText, tone: .muted)
+        pOrd.frame(.inputField, x: midX, y: 198, w: fullW, h: 44, radius: 12, placeholder: "Dán link bài viết, kênh hoặc ID...")
 
-        let accRows: [(String, String, StudioSemanticTone)] = [
-            ("Đơn hàng", "list.bullet.rectangle.fill", .cyan),
-            ("Nạp tiền", "wallet.pass.fill", .green),
-            ("Hỗ trợ", "headphones", .accent)
+        // Chọn Server
+        pOrd.badge("Máy chủ (Server)", x: pad + 64, y: 242, w: 126, h: 18, style: .plainText, tone: .muted)
+        pOrd.frame(.singleRow, x: midX, y: 278, w: fullW, h: 52, radius: 14, tap: .openSheet, targetPage: "sv_sh_server")
+        pOrd.icon("server.rack", x: pad + 24, y: 278, size: 19, tone: .cyan)
+        pOrd.badge("SV3 · Tốc độ nhanh · 18đ", x: pad + 132, y: 278, w: 176, h: 20, style: .plainText, tone: .neutral, tap: .openSheet, targetPage: "sv_sh_server")
+        pOrd.badge("Online", x: cw - pad - 60, y: 278, w: 66, h: 22, style: .dotPill, tone: .green)
+        pOrd.icon("chevron.right", x: cw - pad - 16, y: 278, size: 14, tone: .muted)
+
+        // Số Lượng & Time Delay
+        pOrd.frame(.heroCard, x: midX, y: 394, w: fullW, h: 152, radius: 16)
+        pOrd.badge("Số lượng (mặc định 1.000)", x: pad + 98, y: 344, w: 174, h: 18, style: .plainText, tone: .neutral)
+        pOrd.frame(.stepperBox, x: cw - pad - 56, y: 344, w: 94, h: 30)
+        pOrd.frame(.sliderThin, x: midX, y: 382, w: fullW - 28, h: 22)
+
+        pOrd.badge("Time Delay (giây giữa các phiên)", x: pad + 114, y: 416, w: 206, h: 18, style: .plainText, tone: .muted)
+        pOrd.badge("5s", x: cw - pad - 32, y: 416, w: 42, h: 22, style: .softPill, tone: .amber)
+        pOrd.frame(.sliderThin, x: midX, y: 446, w: fullW - 28, h: 22)
+
+        // Bảo Hành & Tóm Tắt Chi Phí
+        pOrd.frame(.singleRow, x: midX, y: 506, w: fullW, h: 50, radius: 14)
+        pOrd.icon("shield.fill", x: pad + 24, y: 506, size: 18, tone: .green)
+        pOrd.badge("Bảo hành tự động 30 ngày", x: pad + 130, y: 506, w: 174, h: 20, style: .plainText, tone: .neutral)
+        pOrd.frame(.switchToggle, x: cw - pad - 36, y: 506, w: 48, h: 26, accent: true, toggled: true, tap: .toggleState)
+
+        pOrd.frame(.sunkenPanel, x: midX, y: 576, w: fullW, h: 64, radius: 14)
+        pOrd.badge("Tổng thanh toán", x: pad + 68, y: 562, w: 118, h: 18, style: .plainText, tone: .muted)
+        pOrd.badge("18.000đ", x: cw - pad - 52, y: 562, w: 86, h: 24, style: .plainText, tone: .cyan)
+        pOrd.badge("Chiết khấu CTV VIP -15%", x: pad + 92, y: 590, w: 164, h: 18, style: .softPill, tone: .green)
+
+        pOrd.badge("Thanh toán & Chạy Đơn · 18.000đ", x: midX, y: 654, w: fullW, h: 46, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "sv_sh_confirm")
+        addServiceDock(pOrd, active: 1)
+
+        // =====================================================================
+        // 3. QUẢN LÝ ĐƠN HÀNG (CUỘN DỌC 790pt · 6 CHIP LỌC VUỐT NGANG!)
+        // =====================================================================
+        let pHist = PageCraft(
+            id: "sv_history", name: "Đơn Hàng",
+            contentHeight: 790, builtHeight: ch,
+            topBleed: true, bottomBleed: true
+        )
+        pHist.frame(.headerBar, x: midX, y: 44, w: cw, h: 88, accent: true, radius: 0, border: .none, pin: .top)
+        pHist.badge("Đơn hàng của tôi", x: pad + 78, y: 22, w: 152, h: 22, style: .plainText, tone: .onColor, pin: .top)
+        pHist.frame(.searchBar, x: midX, y: 60, w: fullW, h: 36, border: .none, surface: .flat, pin: .top, placeholder: "Tìm mã đơn #ORD, link...")
+
+        let svFilters = ["Tất cả", "Đang chạy", "Chờ duyệt", "Hoàn thành", "Tạm dừng", "Hoàn tiền"]
+        for (i, f) in svFilters.enumerated() {
+            let fx = pad + 48.0 + Double(i) * 98.0
+            pHist.badge(f, x: fx, y: 116, w: 90, h: 28, style: i == 0 ? .solidPill : .outlinePill, tone: .accent, tap: .toggleState, altText: "✓ \(f)", altTone: .cyan, hScroll: "sv_hist_filters")
+        }
+
+        // Đơn 1 Đang Chạy (Có Progress Live)
+        pHist.frame(.heroCard, x: midX, y: 214, w: fullW, h: 134, radius: 16, tap: .openSheet, targetPage: "sv_sh_detail")
+        pHist.icon("arrow.triangle.2.circlepath", x: pad + 24, y: 170, size: 17, tone: .cyan, motion: .spin)
+        pHist.badge("#ORD-9824 · Follow TikTok", x: pad + 132, y: 170, w: 182, h: 20, style: .plainText, tone: .neutral, tap: .openSheet, targetPage: "sv_sh_detail")
+        pHist.badge("Đang chạy", x: cw - pad - 54, y: 170, w: 86, h: 22, style: .dotPill, tone: .cyan, motion: .pulse)
+        pHist.frame(.progressThin, x: midX, y: 210, w: fullW - 28, h: 12, motion: .progressRun)
+        pHist.badge("680 / 1.000 · SV3", x: pad + 76, y: 250, w: 130, h: 18, style: .plainText, tone: .muted)
+        pHist.badge("Xem Log", x: cw - pad - 122, y: 250, w: 72, h: 26, style: .softPill, tone: .cyan, tap: .navigatePage, targetPage: "sv_logs")
+        pHist.badge("Tạm dừng", x: cw - pad - 44, y: 250, w: 74, h: 26, style: .softPill, tone: .amber, tap: .toggleState, altText: "Chạy tiếp", altTone: .green)
+
+        // 4 Đơn Tiếp Theo
+        let svOrders: [(String, String, String, String, StudioSemanticTone)] = [
+            ("checkmark.seal.fill", "#ORD-9821 · Like Bài Viết FB", "500/500 · 7.500đ", "Hoàn thành", .green),
+            ("arrow.triangle.2.circlepath", "#ORD-9819 · Mem Telegram", "200/500 · 17.500đ", "Đang chạy", .cyan),
+            ("checkmark.seal.fill", "#ORD-9815 · View Video IG", "10K/10K · 80.000đ", "Hoàn thành", .green),
+            ("xmark.circle.fill", "#ORD-9808 · Mắt Live FB", "0/200 · Hoàn 12.000đ", "Hoàn tiền", .red)
+        ]
+        for (i, o) in svOrders.enumerated() {
+            let oy = 336.0 + Double(i) * 84.0
+            pHist.frame(.richRow, x: midX, y: oy, w: fullW, h: 72, radius: 14, tap: .openSheet, targetPage: "sv_sh_detail")
+            pHist.icon(o.0, x: pad + 33, y: oy, size: 20, tone: o.4)
+            pHist.badge(o.1, x: pad + 150, y: oy - 12, w: 174, h: 19, style: .plainText, tone: .neutral, tap: .openSheet, targetPage: "sv_sh_detail")
+            pHist.badge(o.2, x: pad + 138, y: oy + 12, w: 150, h: 16, style: .plainText, tone: .muted)
+            pHist.badge(o.3, x: cw - pad - 50, y: oy, w: 82, h: 22, style: .softPill, tone: o.4)
+        }
+        addServiceDock(pHist, active: 2)
+
+        // =====================================================================
+        // 4. NẠP TIỀN VIETQR TỰ ĐỘNG (CUỘN DỌC 740pt + MỆNH GIÁ VUỐT NGANG!)
+        // =====================================================================
+        let pTop = PageCraft(
+            id: "sv_topup", name: "Nạp Tiền QR",
+            contentHeight: 740, builtHeight: ch,
+            topBleed: true, bottomBleed: true
+        )
+        addServiceTopBar(pTop, title: "Nạp tiền tự động", rightBadge: "Auto 10s")
+
+        let topChips = ["50K", "100K", "200K", "500K", "1TR", "2TR"]
+        for (i, tc) in topChips.enumerated() {
+            let tx = pad + 42.0 + Double(i) * 82.0
+            pTop.badge(tc, x: tx, y: 82, w: 72, h: 28, style: i == 3 ? .solidPill : .outlinePill, tone: .accent, tap: .toggleState, altText: "✓ \(tc)", altTone: .green, hScroll: "sv_topup_amts")
+        }
+
+        pTop.frame(.receiptCard, x: midX, y: 266, w: fullW, h: 312, radius: 18)
+        pTop.badge("MB Bank · VietQR 24/7", x: midX, y: 132, w: 180, h: 22, style: .plainText, tone: .cyan)
+        pTop.frame(.qrMiniBox, x: midX, y: 224, w: 140, h: 140)
+        pTop.badge("Nội dung CK: NAPPRO8824", x: midX, y: 334, w: 208, h: 26, style: .softPill, tone: .amber, tap: .showToast, toast: "Đã sao chép NAPPRO8824 ✓")
+        pTop.badge("Sao chép STK", x: pad + 78, y: 382, w: 112, h: 32, style: .outlinePill, tone: .cyan, tap: .showToast, toast: "Đã sao chép STK MB Bank ✓")
+        pTop.badge("Tôi đã chuyển", x: cw - pad - 78, y: 382, w: 118, h: 32, style: .solidPill, tone: .accent, tap: .showToast, toast: "Hệ thống đang kiểm tra giao dịch...")
+
+        pTop.badge("Lịch sử nạp gần đây", x: pad + 78, y: 454, w: 150, h: 20, style: .plainText, tone: .neutral)
+        pTop.frame(.richRow, x: midX, y: 508, w: fullW, h: 66, radius: 14)
+        pTop.icon("creditcard.fill", x: pad + 32, y: 508, size: 20, tone: .green)
+        pTop.badge("MB Bank · Auto VietQR", x: pad + 144, y: 496, w: 162, h: 19, style: .plainText, tone: .neutral)
+        pTop.badge("25/12 · Thành công", x: pad + 132, y: 520, w: 138, h: 16, style: .plainText, tone: .muted)
+        pTop.badge("+500.000đ", x: cw - pad - 50, y: 508, w: 86, h: 22, style: .softPill, tone: .green)
+
+        pTop.frame(.richRow, x: midX, y: 586, w: fullW, h: 66, radius: 14)
+        pTop.icon("creditcard.fill", x: pad + 32, y: 586, size: 20, tone: .cyan)
+        pTop.badge("Vietcombank · Auto", x: pad + 138, y: 574, w: 150, h: 19, style: .plainText, tone: .neutral)
+        pTop.badge("22/12 · Thành công", x: pad + 132, y: 598, w: 138, h: 16, style: .plainText, tone: .muted)
+        pTop.badge("+200.000đ", x: cw - pad - 50, y: 586, w: 86, h: 22, style: .softPill, tone: .green)
+
+        addServiceDock(pTop, active: 0)
+
+        // =====================================================================
+        // 5. BẢNG GIÁ & CẤP BẬC VIP
+        // =====================================================================
+        let pPrice = PageCraft(
+            id: "sv_pricing", name: "Bảng Giá VIP",
+            contentHeight: 720, builtHeight: ch,
+            topBleed: true, bottomBleed: true
+        )
+        addServiceTopBar(pPrice, title: "Bảng giá & Cấp bậc")
+
+        pPrice.frame(.heroCard, x: midX, y: 132, w: fullW, h: 122, radius: 16)
+        pPrice.icon("crown.fill", x: pad + 26, y: 94, size: 22, tone: .amber)
+        pPrice.badge("Hạng CTV VIP · Giảm 15%", x: pad + 136, y: 94, w: 184, h: 22, style: .plainText, tone: .amber)
+        pPrice.frame(.progressThin, x: midX, y: 134, w: fullW - 28, h: 12, motion: .progressRun)
+        pPrice.badge("Nạp thêm 2.15M lên Đại Lý (-25%)", x: pad + 126, y: 166, w: 224, h: 18, style: .plainText, tone: .muted)
+
+        let prices: [(String, String, String, StudioSemanticTone)] = [
+            ("hand.thumbsup.fill", "Facebook Like Bài Viết", "15đ / lượt", .accent),
+            ("play.circle.fill", "TikTok View Video Nhanh", "8đ / lượt", .cyan),
+            ("person.2.fill", "TikTok Follow Thật", "38đ / lượt", .red),
+            ("paperplane.fill", "Telegram Member Kênh", "35đ / lượt", .cyan),
+            ("heart.fill", "Instagram Follow VIP", "42đ / lượt", .purple)
+        ]
+        for (i, pr) in prices.enumerated() {
+            let py = 242.0 + Double(i) * 74.0
+            pPrice.frame(.singleRow, x: midX, y: py, w: fullW, h: 62, radius: 14, tap: .navigatePage, targetPage: "sv_order")
+            pPrice.icon(pr.0, x: pad + 24, y: py, size: 20, tone: pr.3)
+            pPrice.badge(pr.1, x: pad + 132, y: py, w: 178, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "sv_order")
+            pPrice.badge(pr.2, x: cw - pad - 54, y: py, w: 88, h: 24, style: .softPill, tone: pr.3)
+        }
+        addServiceDock(pPrice, active: 0)
+
+        // =====================================================================
+        // 6. NHẬT KÝ CHẠY LIVE (EXECUTION LOGS)
+        // =====================================================================
+        let pLogs = PageCraft(id: "sv_logs", name: "Nhật Ký Live", builtHeight: ch, topBleed: true, bottomBleed: true)
+        addServiceTopBar(pLogs, title: "Nhật ký chạy Live", rightBadge: "LIVE")
+
+        pLogs.frame(.heroCard, x: midX, y: 116, w: fullW, h: 92, radius: 16)
+        pLogs.badge("#ORD-9824 · Follow TikTok", x: pad + 114, y: 94, w: 196, h: 20, style: .plainText, tone: .neutral)
+        pLogs.badge("68%", x: cw - pad - 34, y: 94, w: 46, h: 22, style: .softPill, tone: .cyan)
+        pLogs.frame(.progressThin, x: midX, y: 132, w: fullW - 28, h: 12, motion: .progressRun)
+
+        pLogs.frame(.sunkenPanel, x: midX, y: 314, w: fullW, h: 268, radius: 16)
+        let logLines: [(String, StudioSemanticTone)] = [
+            ("[13:30:02] Khởi tạo phiên #ORD-9824", .muted),
+            ("[13:30:04] Kết nối SV3 · Ping 22ms ✓", .green),
+            ("[13:30:09] Bắt đầu chạy · Delay 5 giây", .cyan),
+            ("[13:30:15] Hoàn tất đợt 1: +220 follow", .green),
+            ("[13:30:22] Hoàn tất đợt 2: +460 follow", .green),
+            ("[13:30:28] Đang chạy đợt 3 · 680/1000", .amber)
+        ]
+        for (i, ll) in logLines.enumerated() {
+            pLogs.badge(ll.0, x: midX, y: 208.0 + Double(i) * 38.0, w: fullW - 24, h: 20, style: .plainText, tone: ll.1)
+        }
+
+        let halfW = (fullW - 10) / 2.0
+        pLogs.badge("Tạm dừng", x: pad + halfW / 2, y: dockY - 62, w: halfW, h: 44, style: .outlinePill, tone: .amber, tap: .toggleState, altText: "Chạy tiếp", altTone: .green, pin: .bottom)
+        pLogs.badge("Sao chép Log", x: cw - pad - halfW / 2, y: dockY - 62, w: halfW, h: 44, style: .solidPill, tone: .accent, tap: .showToast, toast: "Đã sao chép nhật ký chạy ✓", pin: .bottom)
+        addServiceDock(pLogs, active: 2)
+
+        // =====================================================================
+        // 7. THÔNG BÁO HỆ THỐNG
+        // =====================================================================
+        let pNoti = PageCraft(id: "sv_noti", name: "Thông Báo", builtHeight: ch, topBleed: true, bottomBleed: true)
+        addServiceTopBar(pNoti, title: "Thông báo")
+
+        let svNotis = [
+            ("Đơn #ORD-9821 đã hoàn thành 100%", "Vừa xong · Đơn hàng", "sv_history"),
+            ("Cộng +500.000đ qua MB Bank Auto", "18 phút trước · Nạp tiền", "sv_topup"),
+            ("Mở mới SV3 TikTok siêu tốc 18đ", "Hôm nay · Hệ thống", "sv_pricing"),
+            ("Phiên #ORD-9824 đạt tiến độ 68%", "Hôm nay · Log Live", "sv_logs")
+        ]
+        for (i, n) in svNotis.enumerated() {
+            let ny = 104.0 + Double(i) * 82.0
+            pNoti.frame(.richRow, x: midX, y: ny, w: fullW, h: 70, radius: 14, tap: .navigatePage, targetPage: n.2)
+            pNoti.icon("bell.badge.fill", x: pad + 33, y: ny, size: 20, tone: i == 0 ? .green : .cyan)
+            pNoti.badge(n.0, x: pad + 172, y: ny - 10, w: 214, h: 19, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: n.2)
+            pNoti.badge(n.1, x: pad + 146, y: ny + 14, w: 162, h: 16, style: .plainText, tone: .muted)
+        }
+        addServiceDock(pNoti, active: 0)
+
+        // =====================================================================
+        // 8. TÀI KHOẢN & API KEY
+        // =====================================================================
+        let pAcc = PageCraft(
+            id: "sv_account", name: "Tài Khoản",
+            contentHeight: 720, builtHeight: ch,
+            topBleed: true, bottomBleed: true
+        )
+        pAcc.frame(.headerBar, x: midX, y: 54, w: cw, h: 108, accent: true, radius: 20, border: .none, pin: .top)
+        pAcc.frame(.avatarStory, x: pad + 34, y: 54, w: 56, h: 56, pin: .top)
+        pAcc.badge("HUYNH NGUYEN", x: pad + 134, y: 36, w: 140, h: 22, style: .plainText, tone: .onColor, pin: .top)
+        pAcc.badge("ID #8824 · CTV VIP", x: pad + 130, y: 60, w: 132, h: 18, style: .plainText, tone: .onColor, pin: .top)
+        pAcc.badge("VIP", x: cw - pad - 34, y: 44, w: 50, h: 24, style: .solidPill, tone: .amber, pin: .top)
+        pAcc.badge("Đã xác thực", x: pad + 124, y: 84, w: 106, h: 20, style: .iconPill, tone: .onColor, symbol: "checkmark.seal.fill", pin: .top)
+
+        let accRows: [(String, String, StudioSemanticTone, String)] = [
+            ("Lịch sử nạp tiền VietQR", "wallet.pass.fill", .green, "sv_topup"),
+            ("Bảng giá & Cấp bậc VIP", "tag.fill", .amber, "sv_pricing"),
+            ("Nhật ký chạy trực tiếp", "terminal.fill", .cyan, "sv_logs"),
+            ("Hỗ trợ Telegram 24/7", "headphones", .accent, "sv_noti")
         ]
         for (i, r) in accRows.enumerated() {
-            let ry = 216.0 + Double(i) * 62.0
-            pAcc.frame(.singleRow, x: midX, y: ry, w: fullW, h: 52, tap: .navigatePage, targetPage: i == 0 ? "sv_history" : (i == 1 ? "sv_topup" : "sv_home"))
-            pAcc.icon(r.1, x: pad + 24, y: ry, size: 20, tone: r.2)
-            pAcc.badge(r.0, x: pad + 92, y: ry, w: 100, h: 22, style: .plainText, tone: .neutral)
-            pAcc.icon("chevron.right", x: cw - pad - 18, y: ry, size: 14, tone: .neutral)
+            let ry = 154.0 + Double(i) * 64.0
+            pAcc.frame(.singleRow, x: midX, y: ry, w: fullW, h: 54, radius: 14, tap: .navigatePage, targetPage: r.3)
+            pAcc.icon(r.1, x: pad + 24, y: ry, size: 19, tone: r.2)
+            pAcc.badge(r.0, x: pad + 136, y: ry, w: 178, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: r.3)
+            pAcc.icon("chevron.right", x: cw - pad - 18, y: ry, size: 14, tone: .muted)
         }
-        pAcc.frame(.singleRow, x: midX, y: 410, w: fullW, h: 50, tap: .openAlert, toast: "Đăng xuất khỏi phiên hiện tại?")
-        pAcc.icon("rectangle.portrait.and.arrow.right", x: pad + 24, y: 410, size: 20, tone: .red)
-        pAcc.badge("Đã hủy", x: pad + 88, y: 410, w: 74, h: 22, style: .softPill, tone: .red, tap: .openAlert, altText: "Đăng xuất?", toast: "Xác nhận đăng xuất tài khoản")
-        addNavDock(to: pAcc, cw: cw, ch: ch, activeIndex: 3, tabs: dockTabs)
 
-        // --- SHEET 1: CHỌN SERVER ---
-        let shSrv = PageCraft(id: "sv_sh_server", name: "Chọn Server", kind: .sheet, sheetHeight: 330)
-        shSrv.badge("Chọn server", x: pad + 66, y: 34, w: 112, h: 24, style: .outlinePill, tone: .accent)
-        shSrv.icon("xmark.circle.fill", x: cw - pad - 18, y: 34, size: 22, tone: .neutral, tap: .goBack)
+        pAcc.frame(.singleRow, x: midX, y: 410, w: fullW, h: 54, radius: 14)
+        pAcc.icon("key.fill", x: pad + 24, y: 410, size: 19, tone: .amber)
+        pAcc.badge("API Key: sk_live_••••88", x: pad + 134, y: 410, w: 174, h: 20, style: .plainText, tone: .cyan, tap: .toggleState, altText: "API Key: Đã sao chép ✓", altTone: .green)
+        pAcc.icon("doc.on.doc.fill", x: cw - pad - 20, y: 410, size: 18, tone: .muted, tap: .showToast, toast: "Đã sao chép API Key ✓")
 
-        let srvOpts: [(String, StudioSemanticTone, String)] = [
-            ("Nhanh", .cyan, "bolt.fill"),
-            ("Bảo hành", .green, "shield.fill"),
-            ("VIP", .amber, "crown.fill"),
-            ("Bảo trì", .amber, "pause.circle.fill")
+        pAcc.frame(.singleRow, x: midX, y: 474, w: fullW, h: 54, radius: 14)
+        pAcc.icon("bell.badge.fill", x: pad + 24, y: 474, size: 19, tone: .cyan)
+        pAcc.badge("Báo khi đơn hoàn thành", x: pad + 132, y: 474, w: 172, h: 20, style: .plainText, tone: .neutral)
+        pAcc.frame(.switchToggle, x: cw - pad - 36, y: 474, w: 48, h: 26, accent: true, toggled: true, tap: .toggleState)
+
+        pAcc.badge("Đăng xuất", x: midX, y: 556, w: fullW, h: 44, style: .outlinePill, tone: .red, tap: .openAlert, targetPage: "sv_home", altText: "Đăng xuất Dịch Vụ Pro?", toast: "Xác nhận kết thúc phiên đăng nhập hiện tại.")
+        addServiceDock(pAcc, active: 3)
+
+        // =====================================================================
+        // 3 BẢNG TRƯỢT TƯƠNG TÁC
+        // =====================================================================
+        let shSrv = PageCraft(id: "sv_sh_server", name: "Chọn Server", kind: .sheet, sheetHeight: 340)
+        shSrv.badge("Chọn máy chủ chạy đơn", x: pad + 96, y: 34, w: 174, h: 22, style: .plainText, tone: .neutral)
+        shSrv.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .muted, tap: .goBack)
+        let srvList: [(String, String, String, StudioSemanticTone)] = [
+            ("bolt.fill", "SV3 · Nhanh · 18đ", "Online", .cyan),
+            ("shield.fill", "SV5 · Bảo hành · 32đ", "Online", .green),
+            ("crown.fill", "SV8 · VIP Thật · 45đ", "Online", .amber),
+            ("pause.circle.fill", "SV1 · Giá rẻ · 12đ", "Bảo trì", .red)
         ]
-        for (i, s) in srvOpts.enumerated() {
-            let sy = 92.0 + Double(i) * 56.0
-            shSrv.frame(.singleRow, x: midX, y: sy, w: fullW, h: 46, tap: .goBack, toast: "Đã chọn server")
-            shSrv.icon(s.2, x: pad + 24, y: sy, size: 18, tone: s.1)
-            shSrv.badge(s.0, x: pad + 92, y: sy, w: 92, h: 24, style: .softPill, tone: s.1, tap: .goBack)
-            shSrv.badge(i == 3 ? "Bảo trì" : "Online", x: cw - pad - 48, y: sy, w: 74, h: 22, style: .dotPill, tone: i == 3 ? .amber : .green)
+        for (i, s) in srvList.enumerated() {
+            let sy = 92.0 + Double(i) * 58.0
+            shSrv.frame(.singleRow, x: midX, y: sy, w: fullW, h: 50, radius: 14, tap: .goBack, toast: "Đã chọn \(s.1)")
+            shSrv.icon(s.0, x: pad + 24, y: sy, size: 18, tone: s.3)
+            shSrv.badge(s.1, x: pad + 128, y: sy, w: 168, h: 20, style: .plainText, tone: .neutral, tap: .goBack)
+            shSrv.badge(s.2, x: cw - pad - 46, y: sy, w: 72, h: 22, style: .dotPill, tone: i == 3 ? .amber : .green)
         }
 
-        // --- SHEET 2: CHI TIẾT ĐƠN HÀNG ---
-        let shDet = PageCraft(id: "sv_sh_detail", name: "Chi Tiết Đơn", kind: .sheet, sheetHeight: 340)
-        shDet.badge("Chi tiết", x: pad + 52, y: 34, w: 86, h: 24, style: .outlinePill, tone: .neutral)
-        shDet.icon("xmark.circle.fill", x: cw - pad - 18, y: 34, size: 22, tone: .neutral, tap: .goBack)
-        shDet.frame(.receiptCard, x: midX, y: 158, w: fullW, h: 176)
-        shDet.badge("Đang chạy", x: pad + 72, y: 102, w: 100, h: 24, style: .dotPill, tone: .cyan, motion: .pulse)
-        shDet.badge("Bảo hành", x: cw - pad - 60, y: 102, w: 88, h: 24, style: .softPill, tone: .green)
-        shDet.frame(.progressThin, x: midX, y: 196, w: fullW - 36, h: 14, motion: .progressRun)
-        shDet.badge("Hoàn tiền", x: pad + 72, y: 282, w: 112, h: 34, style: .softPill, tone: .cyan, tap: .openAlert, altText: "Yêu cầu hoàn tiền?", toast: "Gửi yêu cầu hoàn tiền đơn này")
-        shDet.badge("Đóng", x: cw - pad - 72, y: 282, w: 112, h: 34, style: .outlinePill, tone: .neutral, tap: .goBack)
+        let shConf = PageCraft(id: "sv_sh_confirm", name: "Xác Nhận Đơn", kind: .sheet, sheetHeight: 330)
+        shConf.badge("Xác nhận tạo đơn mới", x: pad + 92, y: 34, w: 170, h: 22, style: .plainText, tone: .neutral)
+        shConf.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .muted, tap: .goBack)
+        shConf.frame(.sunkenPanel, x: midX, y: 132, w: fullW, h: 120, radius: 14)
+        shConf.badge("Dịch vụ: Follow TikTok · SV3", x: pad + 116, y: 98, w: 206, h: 20, style: .plainText, tone: .neutral)
+        shConf.badge("Số lượng: 1.000 · Delay 5s", x: pad + 110, y: 130, w: 194, h: 18, style: .plainText, tone: .muted)
+        shConf.badge("Tổng trừ ví: 18.000đ", x: pad + 96, y: 164, w: 168, h: 22, style: .plainText, tone: .cyan)
+        shConf.badge("Xác nhận & Chạy Ngay", x: midX, y: 248, w: fullW - 6, h: 46, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sv_logs", toast: "Đã đẩy đơn #ORD-9825 vào hàng đợi ✓")
 
-        return [pHome.build(), pOrd.build(), pHist.build(), pTop.build(), pAcc.build(), shSrv.build(), shDet.build()]
+        let shDet = PageCraft(id: "sv_sh_detail", name: "Chi Tiết Đơn", kind: .sheet, sheetHeight: 360)
+        shDet.badge("Chi tiết #ORD-9824", x: pad + 82, y: 34, w: 152, h: 22, style: .plainText, tone: .neutral)
+        shDet.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .muted, tap: .goBack)
+        shDet.frame(.receiptCard, x: midX, y: 166, w: fullW, h: 186, radius: 16)
+        shDet.badge("Đang chạy · 680/1.000", x: pad + 96, y: 106, w: 164, h: 24, style: .dotPill, tone: .cyan, motion: .pulse)
+        shDet.badge("Bảo hành", x: cw - pad - 54, y: 106, w: 84, h: 24, style: .softPill, tone: .green)
+        shDet.frame(.progressThin, x: midX, y: 194, w: fullW - 32, h: 12, motion: .progressRun)
+        shDet.badge("SV3 · Delay 5s · 18.000đ", x: midX, y: 226, w: 206, h: 18, style: .plainText, tone: .muted)
+        shDet.badge("Xem Log Live", x: pad + halfW / 2, y: 298, w: halfW, h: 42, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sv_logs")
+        shDet.badge("Hoàn tiền", x: cw - pad - halfW / 2, y: 298, w: halfW, h: 42, style: .outlinePill, tone: .red, tap: .openAlert, targetPage: "sv_history", altText: "Yêu cầu hoàn tiền?", toast: "Hệ thống sẽ hoàn số lượng chưa chạy về ví.")
+
+        return [
+            pHome.build(), pOrd.build(), pHist.build(), pTop.build(),
+            pPrice.build(), pLogs.build(), pNoti.build(), pAcc.build(),
+            shSrv.build(), shConf.build(), shDet.build()
+        ]
     }
 
     // =========================================================================
@@ -1186,334 +1469,994 @@ enum AppTemplateBuilder {
     }
 
     // =========================================================================
-    // C. GRAB XANH — 5 MÀN HÌNH + 2 BẢNG TRƯỢT (CHUẨN 1-1 · KHÔNG SỐ GIẢ)
+    // C. GRAB XANH 1-1 TRÀN VIỀN — 9 MÀN HÌNH + 3 BẢNG TRƯỢT (0 KẼ HỞ · CUỘN DỌC + VUỐT NGANG!)
     // =========================================================================
     private static func buildGrabApp(theme: StudioThemePack, cw: Double, ch: Double) -> [StudioPage] {
-        let pad = 16.0
-        let fullW = cw - pad * 2
-        let midX = cw / 2.0
-        let dockTabs = [
-            ("house.fill", "gr_home"),
-            ("list.bullet.rectangle.fill", "gr_activity"),
-            ("wallet.pass.fill", "gr_map"),
-            ("person.fill", "gr_home")
-        ]
-
-        // --- PAGE 1: TRANG CHỦ GRAB ---
-        let pHome = PageCraft(id: "gr_home", name: "Trang Chủ")
-        pHome.frame(.headerBar, x: midX, y: 54, w: fullW, h: 68, accent: true, radius: 18)
-        pHome.frame(.searchBar, x: pad + (fullW - 56) / 2, y: 54, w: fullW - 56, h: 38, tap: .navigatePage, targetPage: "gr_route")
-        pHome.icon("qrcode.viewfinder", x: cw - pad - 22, y: 54, size: 22, tone: .neutral, tap: .openSheet, targetPage: "gr_sh_pay")
-
-        // 4 Lối Tắt Chính Grab (Ô tô · Xe máy · Đồ ăn · Giao hàng)
-        let gap = 10.0
-        let sw = (fullW - gap * 3) / 4.0
-        let sy = 140.0
-        let gSvcs: [(String, String, StudioSemanticTone, String)] = [
-            ("car.fill", "Ô tô", .green, "gr_route"),
-            ("bicycle", "Xe máy", .green, "gr_route"),
-            ("fork.knife", "Đồ ăn", .amber, "gr_food"),
-            ("shippingbox.fill", "Giao hàng", .green, "gr_route")
-        ]
-        for (i, s) in gSvcs.enumerated() {
-            let sx = pad + Double(i) * (sw + gap) + sw / 2
-            pHome.frame(.shortcutTile, x: sx, y: sy, w: sw, h: 72, tap: .navigatePage, targetPage: s.3)
-            pHome.icon(s.0, x: sx, y: sy - 10, size: 24, tone: s.2, tap: .navigatePage, targetPage: s.3)
-            pHome.badge(s.1, x: sx, y: sy + 20, w: sw - 4, h: 18, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: s.3)
-        }
-
-        // Thanh Ví & Ưu Đãi
-        let hw = (fullW - gap) / 2.0
-        pHome.frame(.singleRow, x: pad + hw / 2, y: 214, w: hw, h: 46, tap: .openSheet, targetPage: "gr_sh_pay")
-        pHome.icon("wallet.pass.fill", x: pad + 24, y: 214, size: 18, tone: .accent)
-        pHome.badge("Thẻ / Ví", x: pad + hw / 2 + 12, y: 214, w: 80, h: 22, style: .outlinePill, tone: .accent, tap: .openSheet, targetPage: "gr_sh_pay")
-
-        pHome.frame(.singleRow, x: cw - pad - hw / 2, y: 214, w: hw, h: 46, tap: .openSheet, targetPage: "gr_sh_pay")
-        pHome.icon("tag.fill", x: cw - pad - hw + 24, y: 214, size: 18, tone: .red)
-        pHome.badge("Ưu đãi", x: cw - pad - hw / 2 + 12, y: 214, w: 74, h: 22, style: .softPill, tone: .amber, tap: .openSheet, targetPage: "gr_sh_pay")
-
-        // Bản Đồ Gợi Ý Chuyến Đi
-        pHome.frame(.mapCanvas, x: midX, y: 332, w: fullW, h: 158, tap: .navigatePage, targetPage: "gr_map")
-        pHome.badge("Đặt xe", x: cw - pad - 54, y: 386, w: 82, h: 28, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "gr_map")
-
-        // Thẻ Khuyến Mãi
-        pHome.frame(.voucherTicket, x: midX, y: 466, w: fullW, h: 74, tap: .openSheet, targetPage: "gr_sh_pay")
-        pHome.badge("Khuyến mãi", x: pad + 138, y: 454, w: 92, h: 22, style: .softPill, tone: .red)
-        pHome.badge("Tiết kiệm", x: pad + 132, y: 482, w: 84, h: 20, style: .softPill, tone: .green)
-        addNavDock(to: pHome, cw: cw, ch: ch, activeIndex: 0, tabs: dockTabs)
-
-        // --- PAGE 2: CHỌN LỘ TRÌNH A → B ---
-        let pRoute = PageCraft(id: "gr_route", name: "Chọn Lộ Trình")
-        pRoute.icon("chevron.left", x: pad + 14, y: 44, size: 20, tone: .neutral, tap: .goBack)
-        pRoute.badge("Lộ trình", x: midX, y: 44, w: 100, h: 24, style: .plainText, tone: .neutral)
-        pRoute.icon("map.fill", x: cw - pad - 18, y: 44, size: 20, tone: .green, tap: .navigatePage, targetPage: "gr_map")
-
-        pRoute.frame(.routeTrackCard, x: midX, y: 138, w: fullW, h: 112)
-        pRoute.badge("Điểm đón", x: pad + 78, y: 112, w: 86, h: 22, style: .plainText, tone: .neutral)
-        pRoute.badge("Điểm đến", x: pad + 78, y: 164, w: 86, h: 22, style: .plainText, tone: .accent)
-        pRoute.icon("arrow.up.arrow.down", x: cw - pad - 24, y: 138, size: 18, tone: .neutral, tap: .showToast, toast: "Đã đổi điểm đón / đến")
-
-        pRoute.frame(.singleRow, x: midX, y: 238, w: fullW, h: 52, tap: .navigatePage, targetPage: "gr_map")
-        pRoute.icon("house.fill", x: pad + 26, y: 238, size: 20, tone: .accent)
-        pRoute.badge("Nhà riêng", x: pad + 92, y: 238, w: 88, h: 22, style: .plainText, tone: .neutral)
-        pRoute.icon("chevron.right", x: cw - pad - 18, y: 238, size: 14, tone: .neutral)
-
-        pRoute.frame(.singleRow, x: midX, y: 300, w: fullW, h: 52, tap: .navigatePage, targetPage: "gr_map")
-        pRoute.icon("building.2.fill", x: pad + 26, y: 300, size: 20, tone: .neutral)
-        pRoute.badge("Công ty", x: pad + 86, y: 300, w: 78, h: 22, style: .plainText, tone: .neutral)
-        pRoute.icon("chevron.right", x: cw - pad - 18, y: 300, size: 14, tone: .neutral)
-
-        pRoute.badge("Tiếp tục", x: midX, y: 382, w: fullW, h: 46, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "gr_map")
-
-        // --- PAGE 3: ĐẶT XE TRÊN BẢN ĐỒ ---
-        let pMap = PageCraft(id: "gr_map", name: "Đặt Xe")
-        pMap.frame(.mapCanvas, x: midX, y: 168, w: fullW, h: 266, radius: 20)
-        pMap.icon("chevron.left", x: pad + 22, y: 54, size: 20, tone: .neutral, tap: .goBack)
-        pMap.icon("scope", x: cw - pad - 24, y: 274, size: 22, tone: .accent, tap: .showToast, toast: "Về vị trí hiện tại")
-
-        // Chọn Loại Xe
-        pMap.frame(.singleRow, x: midX, y: 344, w: fullW, h: 54, accent: false)
-        pMap.icon("bicycle", x: pad + 26, y: 344, size: 22, tone: .green)
-        pMap.badge("Xe máy", x: pad + 84, y: 344, w: 74, h: 22, style: .plainText, tone: .neutral)
-        pMap.badge("Tiết kiệm", x: cw - pad - 54, y: 344, w: 82, h: 22, style: .softPill, tone: .green)
-
-        pMap.frame(.singleRow, x: midX, y: 408, w: fullW, h: 54)
-        pMap.icon("car.fill", x: pad + 26, y: 408, size: 22, tone: .green)
-        pMap.badge("Ô tô", x: pad + 76, y: 408, w: 62, h: 22, style: .plainText, tone: .neutral)
-        pMap.badge("Ưu tiên", x: cw - pad - 50, y: 408, w: 74, h: 22, style: .softPill, tone: .accent)
-
-        // Thanh Thanh Toán + Đặt Xe
-        pMap.badge("Tiền mặt", x: pad + 56, y: 472, w: 88, h: 28, style: .outlinePill, tone: .neutral, tap: .openSheet, targetPage: "gr_sh_pay")
-        pMap.badge("Ưu đãi", x: cw - pad - 50, y: 472, w: 78, h: 28, style: .softPill, tone: .amber, tap: .openSheet, targetPage: "gr_sh_pay")
-        pMap.badge("Đặt xe", x: midX, y: 526, w: fullW, h: 46, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "gr_sh_driver")
-
-        // --- PAGE 4: HOẠT ĐỘNG ---
-        let pAct = PageCraft(id: "gr_activity", name: "Hoạt Động")
-        pAct.badge("Hoạt động", x: pad + 56, y: 44, w: 102, h: 24, style: .plainText, tone: .neutral)
-        pAct.badge("Tài xế đang đến", x: pad + 78, y: 92, w: 132, h: 26, style: .dotPill, tone: .green, motion: .pulse)
-
-        pAct.frame(.routeTrackCard, x: midX, y: 176, w: fullW, h: 112, tap: .openSheet, targetPage: "gr_sh_driver")
-        pAct.badge("Điểm đón", x: pad + 78, y: 150, w: 86, h: 20, style: .plainText, tone: .neutral)
-        pAct.badge("Điểm đến", x: pad + 78, y: 202, w: 86, h: 20, style: .plainText, tone: .accent)
-        pAct.badge("Chi tiết", x: cw - pad - 48, y: 176, w: 72, h: 26, style: .outlinePill, tone: .neutral, tap: .openSheet, targetPage: "gr_sh_driver")
-
-        pAct.frame(.richRow, x: midX, y: 286, w: fullW, h: 68)
-        pAct.icon("car.fill", x: pad + 28, y: 286, size: 22, tone: .green)
-        pAct.badge("Hoàn tất", x: pad + 104, y: 286, w: 84, h: 24, style: .softPill, tone: .green)
-        pAct.badge("Đánh giá", x: cw - pad - 68, y: 286, w: 112, h: 24, style: .starRating, tone: .amber)
-
-        pAct.frame(.richRow, x: midX, y: 368, w: fullW, h: 68)
-        pAct.icon("bicycle", x: pad + 28, y: 368, size: 22, tone: .neutral)
-        pAct.badge("Đã hủy", x: pad + 98, y: 368, w: 76, h: 24, style: .softPill, tone: .red)
-        addNavDock(to: pAct, cw: cw, ch: ch, activeIndex: 1, tabs: dockTabs)
-
-        // --- PAGE 5: ĐỒ ĂN GRABFOOD ---
-        let pFood = PageCraft(id: "gr_food", name: "Đồ Ăn")
-        pFood.icon("chevron.left", x: pad + 14, y: 44, size: 20, tone: .neutral, tap: .goBack)
-        pFood.badge("Đồ ăn", x: midX, y: 44, w: 82, h: 24, style: .plainText, tone: .neutral)
-        pFood.frame(.searchBar, x: midX, y: 90, w: fullW, h: 38)
-
-        pFood.badge("Freeship", x: pad + 48, y: 136, w: 82, h: 24, style: .softPill, tone: .green)
-        pFood.badge("Khuyến mãi", x: pad + 144, y: 136, w: 94, h: 24, style: .softPill, tone: .red)
-        pFood.badge("Bán chạy", x: cw - pad - 48, y: 136, w: 82, h: 24, style: .softPill, tone: .red)
-
-        let fw = (fullW - gap) / 2.0
-        for i in 0..<2 {
-            let fx = (i == 0) ? (pad + fw / 2) : (cw - pad - fw / 2)
-            pFood.frame(.productCard, x: fx, y: 266, w: fw, h: 196, tap: .openSheet, targetPage: "gr_sh_pay")
-            pFood.badge("Freeship", x: fx - fw / 2 + 44, y: 192, w: 74, h: 20, style: .softPill, tone: .green)
-            pFood.badge("Đánh giá", x: fx, y: 320, w: fw - 16, h: 24, style: .starRating, tone: .amber)
-            pFood.badge("Ưu đãi", x: fx, y: 348, w: 72, h: 20, style: .softPill, tone: .amber)
-        }
-        addNavDock(to: pFood, cw: cw, ch: ch, activeIndex: 0, tabs: dockTabs)
-
-        // --- SHEET 1: TÌM TÀI XẾ & AN TOÀN CHUYẾN ĐI ---
-        let shDrv = PageCraft(id: "gr_sh_driver", name: "Tài Xế", kind: .sheet, sheetHeight: 330)
-        shDrv.badge("Đang tìm xe", x: pad + 72, y: 36, w: 120, h: 26, style: .dotPill, tone: .amber, tap: .toggleState, altText: "Tài xế đang đến", altTone: .green, motion: .pulse)
-        shDrv.icon("xmark", x: cw - pad - 16, y: 36, size: 18, tone: .neutral, tap: .goBack)
-
-        shDrv.frame(.singleRow, x: midX, y: 102, w: fullW, h: 66)
-        shDrv.frame(.avatarSmall, x: pad + 32, y: 102, w: 44, h: 44)
-        shDrv.badge("Đánh giá", x: pad + 124, y: 102, w: 112, h: 24, style: .starRating, tone: .amber)
-        shDrv.icon("phone.fill", x: cw - pad - 60, y: 102, size: 22, tone: .green, tap: .showToast, toast: "Đang gọi tài xế")
-        shDrv.icon("bubble.left.fill", x: cw - pad - 24, y: 102, size: 22, tone: .accent, tap: .showToast, toast: "Mở nhắn tin tài xế")
-
-        shDrv.badge("An toàn", x: pad + 60, y: 174, w: 94, h: 30, style: .iconPill, tone: .cyan, symbol: "shield.fill", tap: .showToast, toast: "Trung tâm an toàn")
-        shDrv.badge("Đang di chuyển", x: cw - pad - 72, y: 174, w: 124, h: 26, style: .dotPill, tone: .cyan, motion: .pulse)
-
-        shDrv.badge("Hủy chuyến", x: midX, y: 256, w: fullW - 12, h: 42, style: .outlinePill, tone: .red, tap: .openAlert, targetPage: "gr_home", altText: "Hủy chuyến xe?", toast: "Xác nhận hủy chuyến hiện tại")
-
-        // --- SHEET 2: THANH TOÁN & ƯU ĐÃI ---
-        let shPay = PageCraft(id: "gr_sh_pay", name: "Thanh Toán", kind: .sheet, sheetHeight: 320)
-        shPay.badge("Thẻ / Ví", x: pad + 52, y: 34, w: 86, h: 24, style: .outlinePill, tone: .accent)
-        shPay.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .neutral, tap: .goBack)
-
-        shPay.frame(.singleRow, x: midX, y: 92, w: fullW, h: 48)
-        shPay.icon("banknote.fill", x: pad + 24, y: 92, size: 20, tone: .green)
-        shPay.badge("Tiền mặt", x: pad + 88, y: 92, w: 82, h: 24, style: .outlinePill, tone: .neutral)
-        shPay.icon("checkmark.circle.fill", x: cw - pad - 22, y: 92, size: 20, tone: .green, tap: .toggleState, altSymbol: "circle", altTone: .neutral)
-
-        shPay.frame(.singleRow, x: midX, y: 150, w: fullW, h: 48)
-        shPay.icon("creditcard.fill", x: pad + 24, y: 150, size: 20, tone: .accent)
-        shPay.badge("Đã liên kết", x: pad + 104, y: 150, w: 104, h: 24, style: .iconPill, tone: .green, symbol: "checkmark.circle.fill")
-        shPay.icon("circle", x: cw - pad - 22, y: 150, size: 20, tone: .neutral, tap: .toggleState, altSymbol: "checkmark.circle.fill", altTone: .green)
-
-        shPay.badge("Xác nhận", x: midX, y: 244, w: fullW - 12, h: 42, style: .solidPill, tone: .accent, tap: .goBack)
-
-        return [pHome.build(), pRoute.build(), pMap.build(), pAct.build(), pFood.build(), shDrv.build(), shPay.build()]
-    }
-
-    // =========================================================================
-    // D. SHOPEE CAM — 5 MÀN HÌNH + 2 BẢNG TRƯỢT (CHUẨN 1-1 · KHÔNG SỐ GIẢ)
-    // =========================================================================
-    private static func buildShopeeApp(theme: StudioThemePack, cw: Double, ch: Double) -> [StudioPage] {
         let pad = 14.0
         let fullW = cw - pad * 2
         let midX = cw / 2.0
-        let dockY = ch - 44.0
+        let dockH = 56.0
+        let dockY = ch - dockH / 2.0
+
+        func addGrabDock(_ p: PageCraft, active: Int) {
+            p.frame(.tabBarFlush, x: midX, y: dockY, w: cw, h: dockH, radius: 0, border: .none, pin: .bottom)
+            let step = cw / 4.0
+            let items: [(String, String, String)] = [
+                ("house.fill", "Trang chủ", "gr_home"),
+                ("list.bullet.rectangle.fill", "Hoạt động", "gr_activity"),
+                ("wallet.pass.fill", "Thanh toán", "gr_pay"),
+                ("person.fill", "Tài khoản", "gr_account")
+            ]
+            for (idx, it) in items.enumerated() {
+                let ix = step * (Double(idx) + 0.5)
+                p.icon(
+                    it.0, x: ix, y: dockY - 7, size: 20,
+                    tone: active == idx ? .accent : .muted,
+                    tap: active == idx ? .none : .navigatePage,
+                    targetPage: it.2,
+                    pin: .bottom
+                )
+                p.badge(
+                    it.1, x: ix, y: dockY + 13, w: step - 4, h: 14,
+                    style: .plainText,
+                    tone: active == idx ? .accent : .muted,
+                    tap: active == idx ? .none : .navigatePage,
+                    targetPage: it.2,
+                    pin: .bottom
+                )
+            }
+        }
+
+        func addGrabTopBar(_ p: PageCraft, title: String, rightIcon: String? = nil, rightPage: String = "") {
+            p.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
+            p.icon("chevron.left", x: pad + 10, y: 27, size: 19, tone: .onColor, tap: .goBack, pin: .top)
+            p.badge(title, x: midX, y: 27, w: 196, h: 24, style: .plainText, tone: .onColor, pin: .top)
+            if let ri = rightIcon {
+                p.icon(ri, x: cw - pad - 16, y: 27, size: 20, tone: .onColor, tap: rightPage.isEmpty ? .showToast : .navigatePage, targetPage: rightPage, pin: .top)
+            }
+        }
+
+        // =====================================================================
+        // 1. TRANG CHỦ GRAB (CUỘN DỌC 1090pt · 2 DẢI VUỐT NGANG!)
+        // =====================================================================
+        let pHome = PageCraft(
+            id: "gr_home", name: "Grab · Trang Chủ",
+            contentHeight: 1096, builtHeight: ch,
+            topBleed: true, topOverscroll: true, bottomBleed: true
+        )
+
+        // (A) Header Xanh Grab Ghim Cứng Trên Cùng
+        pHome.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
+        pHome.frame(.searchBar, x: pad + (fullW - 44) / 2, y: 27, w: fullW - 44, h: 36, border: .none, surface: .shadow, tap: .navigatePage, targetPage: "gr_route", pin: .top, placeholder: "Bạn muốn đi đâu hôm nay?")
+        pHome.icon("qrcode.viewfinder", x: cw - pad - 16, y: 27, size: 22, tone: .onColor, tap: .navigatePage, targetPage: "gr_pay", pin: .top)
+
+        // (B) Vùng Xanh Nối Liền Khối Xuống Thân (0 Kẽ Hở Khi Kéo Xuống!)
+        pHome.frame(.headerBar, x: midX, y: 74, w: cw, h: 52, accent: true, radius: 20, border: .none)
+
+        // Lưới 4×2 Dịch Vụ Grab Phẳng Trong Mảng Trắng Sạch
+        pHome.frame(.tallContainer, x: midX, y: 170, w: fullW, h: 174, radius: 16, border: .thin, surface: .shadow)
+        let svcW = (fullW - 12) / 4.0
+        let grabSvcs: [[(String, String, StudioSemanticTone, String)]] = [
+            [
+                ("car.fill", "Ô tô", .green, "gr_route"),
+                ("bicycle", "Xe máy", .green, "gr_route"),
+                ("fork.knife", "Đồ ăn", .amber, "gr_food"),
+                ("shippingbox.fill", "Giao hàng", .green, "gr_express")
+            ],
+            [
+                ("bag.fill", "Đi chợ", .green, "gr_food"),
+                ("wallet.pass.fill", "Thanh toán", .accent, "gr_pay"),
+                ("tag.fill", "Ưu đãi", .red, "gr_sh_pay"),
+                ("ellipsis.circle.fill", "Tất cả", .muted, "gr_sh_all")
+            ]
+        ]
+        for r in 0..<2 {
+            let ry = 128.0 + Double(r) * 76.0
+            for c in 0..<4 {
+                let it = grabSvcs[r][c]
+                let tx = pad + 6 + svcW * (Double(c) + 0.5)
+                let isSheet = it.3.hasPrefix("gr_sh")
+                let act: StudioTapActionType = isSheet ? .openSheet : .navigatePage
+                pHome.frame(.circleIcon, x: tx, y: ry - 8, w: 42, h: 42, border: .none, surface: .sunken, tap: act, targetPage: it.3)
+                pHome.icon(it.0, x: tx, y: ry - 8, size: 20, tone: it.2, tap: act, targetPage: it.3)
+                pHome.badge(it.1, x: tx, y: ry + 22, w: svcW - 2, h: 16, style: .plainText, tone: .neutral, tap: act, targetPage: it.3)
+            }
+        }
+
+        // Hai Thẻ Ví Grab & Điểm Thưởng
+        let gap = 10.0
+        let halfW = (fullW - gap) / 2.0
+        pHome.frame(.singleRow, x: pad + halfW / 2, y: 294, w: halfW, h: 56, radius: 14, tap: .navigatePage, targetPage: "gr_pay")
+        pHome.icon("wallet.pass.fill", x: pad + 22, y: 294, size: 20, tone: .accent)
+        pHome.badge("Ví Grab", x: pad + 78, y: 282, w: 72, h: 16, style: .plainText, tone: .muted)
+        pHome.badge("1.250.000đ", x: pad + 90, y: 304, w: 98, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "gr_pay")
+
+        pHome.frame(.singleRow, x: cw - pad - halfW / 2, y: 294, w: halfW, h: 56, radius: 14, tap: .navigatePage, targetPage: "gr_account")
+        pHome.icon("crown.fill", x: cw - pad - halfW + 22, y: 294, size: 20, tone: .amber)
+        pHome.badge("Điểm thưởng", x: cw - pad - halfW + 90, y: 282, w: 92, h: 16, style: .plainText, tone: .muted)
+        pHome.badge("2.450 điểm", x: cw - pad - halfW + 86, y: 304, w: 88, h: 20, style: .plainText, tone: .amber, tap: .navigatePage, targetPage: "gr_account")
+
+        // (C) DẢI BANNER ƯU ĐÃI VUỐT NGANG (hScroll: "gr_home_banners")
+        pHome.badge("Khám phá cùng Grab", x: pad + 78, y: 350, w: 154, h: 20, style: .plainText, tone: .neutral)
+        let banW = 286.0
+        let banY = 420.0
+        let grBanners: [(String, String, String, StudioSemanticTone, String)] = [
+            ("Giảm 25% GrabCar & Bike", "Áp dụng khung giờ cao điểm", "Ưu đãi", .accent, "gr_map"),
+            ("GrabFood Freeship 0đ", "Đặt quán ngon gần bạn giao 15p", "Freeship", .green, "gr_food"),
+            ("GrabExpress Siêu Tốc", "Giao nội thành chỉ từ 19.000đ", "Nhanh", .cyan, "gr_express")
+        ]
+        for (i, b) in grBanners.enumerated() {
+            let bx = pad + banW / 2.0 + Double(i) * (banW + 12.0)
+            pHome.frame(.mediumBanner, x: bx, y: banY, w: banW, h: 106, accent: i == 0, radius: 16, border: i == 0 ? .none : .thin, tap: .navigatePage, targetPage: b.4, hScroll: "gr_home_banners")
+            pHome.badge(b.2, x: bx - banW / 2.0 + 48, y: banY - 26, w: 72, h: 22, style: .solidPill, tone: i == 0 ? .onColor : b.3, hScroll: "gr_home_banners")
+            pHome.badge(b.0, x: bx, y: banY + 4, w: banW - 24, h: 22, style: .plainText, tone: i == 0 ? .onColor : .neutral, tap: .navigatePage, targetPage: b.4, hScroll: "gr_home_banners")
+            pHome.badge(b.1, x: bx, y: banY + 28, w: banW - 24, h: 18, style: .plainText, tone: i == 0 ? .onColor : .muted, hScroll: "gr_home_banners")
+        }
+
+        // (D) DẢI QUÁN NGON GRABFOOD VUỐT NGANG (hScroll: "gr_home_food")
+        pHome.badge("Quán ngon gần bạn", x: pad + 72, y: 500, w: 142, h: 20, style: .plainText, tone: .neutral)
+        pHome.badge("Xem tất cả", x: cw - pad - 42, y: 500, w: 80, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "gr_food")
+
+        let foodW = 168.0
+        let foodY = 614.0
+        let grFoods: [(String, String, String)] = [
+            ("Phở Thìn 13 Lò Đúc", "4.9", "Freeship"),
+            ("Highlands Coffee", "4.8", "Giảm 30K"),
+            ("Bún Chả Hương Liên", "4.9", "Bán chạy")
+        ]
+        for (i, fd) in grFoods.enumerated() {
+            let fx = pad + foodW / 2.0 + Double(i) * (foodW + 10.0)
+            pHome.frame(.productCard, x: fx, y: foodY, w: foodW, h: 184, radius: 14, tap: .navigatePage, targetPage: "gr_food_detail", hScroll: "gr_home_food")
+            pHome.badge(fd.2, x: fx - foodW / 2.0 + 44, y: foodY - 72, w: 72, h: 20, style: .solidPill, tone: i == 0 ? .green : .red, hScroll: "gr_home_food")
+            pHome.badge(fd.0, x: fx, y: foodY + 38, w: foodW - 14, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "gr_food_detail", hScroll: "gr_home_food")
+            pHome.badge(fd.1, x: fx - 20, y: foodY + 66, w: 106, h: 20, style: .starRating, tone: .amber, hScroll: "gr_home_food")
+        }
+
+        // (E) ĐỊA ĐIỂM ĐÃ LƯU & ĐẶT XE NHANH
+        pHome.badge("Đặt xe nhanh từ vị trí của bạn", x: pad + 112, y: 734, w: 222, h: 20, style: .plainText, tone: .neutral)
+
+        pHome.frame(.singleRow, x: midX, y: 786, w: fullW, h: 58, radius: 14, tap: .navigatePage, targetPage: "gr_map")
+        pHome.icon("house.fill", x: pad + 24, y: 786, size: 20, tone: .accent)
+        pHome.badge("Nhà riêng", x: pad + 92, y: 774, w: 86, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "gr_map")
+        pHome.badge("128 Nguyễn Trãi, Thanh Xuân", x: pad + 148, y: 798, w: 196, h: 16, style: .plainText, tone: .muted)
+        pHome.icon("chevron.right", x: cw - pad - 18, y: 786, size: 14, tone: .muted)
+
+        pHome.frame(.singleRow, x: midX, y: 854, w: fullW, h: 58, radius: 14, tap: .navigatePage, targetPage: "gr_map")
+        pHome.icon("building.2.fill", x: pad + 24, y: 854, size: 20, tone: .cyan)
+        pHome.badge("Công ty", x: pad + 86, y: 842, w: 74, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "gr_map")
+        pHome.badge("Keangnam Landmark 72", x: pad + 136, y: 866, w: 174, h: 16, style: .plainText, tone: .muted)
+        pHome.icon("chevron.right", x: cw - pad - 18, y: 854, size: 14, tone: .muted)
+
+        // Bản Đồ Mini
+        pHome.frame(.mapCanvas, x: midX, y: 974, w: fullW, h: 152, radius: 16, tap: .navigatePage, targetPage: "gr_map")
+        pHome.badge("Đặt xe ngay", x: cw - pad - 60, y: 1024, w: 98, h: 30, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "gr_map")
+
+        addGrabDock(pHome, active: 0)
+
+        // =====================================================================
+        // 2. CHỌN LỘ TRÌNH A → B (HARD-LOCKED)
+        // =====================================================================
+        let pRoute = PageCraft(id: "gr_route", name: "Chọn Điểm Đến", builtHeight: ch, topBleed: true, bottomBleed: false)
+        addGrabTopBar(pRoute, title: "Chọn điểm đón & đến", rightIcon: "map.fill", rightPage: "gr_map")
+
+        pRoute.frame(.routeTrackCard, x: midX, y: 128, w: fullW, h: 112, radius: 16)
+        pRoute.badge("Vị trí hiện tại · Hoàn Kiếm", x: pad + 138, y: 100, w: 196, h: 20, style: .plainText, tone: .neutral)
+        pRoute.frame(.inputField, x: pad + 168, y: 154, w: fullW - 96, h: 36, radius: 10, placeholder: "Nhập địa chỉ điểm đến...")
+        pRoute.icon("arrow.up.arrow.down", x: cw - pad - 22, y: 128, size: 18, tone: .muted, tap: .showToast, toast: "Đã đảo điểm đón / đến")
+
+        // Dải Địa Điểm Lưu Vuốt Ngang
+        let savedChips = ["Nhà riêng", "Công ty", "Sân bay Nội Bài", "Hồ Gươm", "Vincom"]
+        for (i, sc) in savedChips.enumerated() {
+            let sx = pad + 56.0 + Double(i) * 116.0
+            pRoute.badge(sc, x: sx, y: 214, w: 106, h: 28, style: i == 0 ? .softPill : .outlinePill, tone: .accent, tap: .navigatePage, targetPage: "gr_map", hScroll: "gr_saved_chips")
+        }
+
+        let recents = [
+            ("Keangnam Landmark 72", "Phạm Hùng, Nam Từ Liêm"),
+            ("Aeon Mall Long Biên", "27 Cổ Linh, Long Biên"),
+            ("Ga Hà Nội", "120 Lê Duẩn, Hoàn Kiếm")
+        ]
+        for (i, r) in recents.enumerated() {
+            let ry = 278.0 + Double(i) * 68.0
+            pRoute.frame(.singleRow, x: midX, y: ry, w: fullW, h: 58, radius: 14, tap: .navigatePage, targetPage: "gr_map")
+            pRoute.icon("mappin.and.ellipse", x: pad + 24, y: ry, size: 19, tone: .red)
+            pRoute.badge(r.0, x: pad + 132, y: ry - 10, w: 180, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "gr_map")
+            pRoute.badge(r.1, x: pad + 132, y: ry + 12, w: 180, h: 16, style: .plainText, tone: .muted)
+            pRoute.icon("chevron.right", x: cw - pad - 16, y: ry, size: 14, tone: .muted)
+        }
+
+        pRoute.badge("Chọn trực tiếp trên bản đồ", x: midX, y: ch - 42, w: fullW, h: 46, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "gr_map", pin: .bottom)
+
+        // =====================================================================
+        // 3. ĐẶT XE TRÊN BẢN ĐỒ (FULL-BLEED MAP + BOTTOM BOOKING PANEL!)
+        // =====================================================================
+        let pMap = PageCraft(id: "gr_map", name: "Đặt Xe Bản Đồ", builtHeight: ch, topBleed: false, bottomBleed: true)
+
+        // Bản Đồ Tràn Kín Từ Đỉnh Tới Sau Bảng Chọn Xe (0 Kẽ Hở Mọi Cỡ iPhone!)
+        let mapH = max(340.0, ch - 340.0)
+        pMap.frame(.mapCanvas, x: midX, y: mapH / 2.0, w: cw, h: mapH, radius: 0, border: .none)
+        pMap.frame(.circleIcon, x: pad + 20, y: 34, w: 38, h: 38, border: .none, surface: .shadow, tap: .goBack, pin: .top)
+        pMap.icon("chevron.left", x: pad + 20, y: 34, size: 17, tone: .neutral, tap: .goBack, pin: .top)
+        pMap.badge("An toàn", x: cw - pad - 48, y: 34, w: 86, h: 28, style: .iconPill, tone: .cyan, symbol: "shield.fill", tap: .showToast, toast: "Trung tâm An toàn Grab", pin: .top)
+        pMap.frame(.circleIcon, x: cw - pad - 20, y: ch - 404, w: 38, h: 38, border: .none, surface: .shadow, tap: .showToast, toast: "Định vị GPS chính xác", pin: .bottom)
+        pMap.icon("scope", x: cw - pad - 20, y: ch - 404, size: 19, tone: .accent, tap: .showToast, toast: "Định vị GPS chính xác", pin: .bottom)
+
+        // Bảng Chọn Xe Trắng Liền Khối Bên Dưới
+        pMap.frame(.tallContainer, x: midX, y: ch - 190, w: cw, h: 380, radius: 22, border: .thin, surface: .flat, pin: .bottom)
+        let vehicles: [(String, String, String, String, Bool)] = [
+            ("car.fill", "GrabCar 4 chỗ", "4 phút · Tiêu chuẩn", "58.000đ", true),
+            ("bicycle", "GrabBike", "2 phút · Tiết kiệm", "24.000đ", false),
+            ("car.fill", "GrabCar 7 chỗ", "6 phút · Rộng rãi", "74.000đ", false)
+        ]
+        for (i, v) in vehicles.enumerated() {
+            let vy = ch - 322.0 + Double(i) * 66.0
+            pMap.frame(.singleRow, x: midX, y: vy, w: fullW, h: 56, accent: false, radius: 14, border: v.4 ? .bold : .thin, tap: .toggleState, toast: "Đã chọn \(v.1)", pin: .bottom)
+            pMap.icon(v.0, x: pad + 24, y: vy, size: 22, tone: .green, pin: .bottom)
+            pMap.badge(v.1, x: pad + 114, y: vy - 10, w: 132, h: 19, style: .plainText, tone: .neutral, pin: .bottom)
+            pMap.badge(v.2, x: pad + 118, y: vy + 12, w: 140, h: 15, style: .plainText, tone: .muted, pin: .bottom)
+            pMap.badge(v.3, x: cw - pad - 48, y: vy, w: 78, h: 22, style: .plainText, tone: v.4 ? .accent : .neutral, pin: .bottom)
+        }
+
+        // Thanh Ví + Khuyến Mãi + Nút Đặt Xe Sát Đáy
+        pMap.badge("Ví Grab", x: pad + 52, y: ch - 118, w: 88, h: 28, style: .outlinePill, tone: .accent, tap: .openSheet, targetPage: "gr_sh_pay", pin: .bottom)
+        pMap.badge("Ưu đãi -15K", x: cw - pad - 58, y: ch - 118, w: 102, h: 28, style: .softPill, tone: .amber, tap: .openSheet, targetPage: "gr_sh_pay", pin: .bottom)
+        pMap.badge("Đặt GrabCar · 58.000đ", x: midX, y: ch - 62, w: fullW, h: 48, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "gr_sh_driver", pin: .bottom)
+
+        // =====================================================================
+        // 4. GRABFOOD ĐỒ ĂN (CUỘN DỌC 900pt · 2 DẢI VUỐT NGANG!)
+        // =====================================================================
+        let pFood = PageCraft(
+            id: "gr_food", name: "GrabFood",
+            contentHeight: 900, builtHeight: ch,
+            topBleed: true, bottomBleed: true
+        )
+        pFood.frame(.headerBar, x: midX, y: 44, w: cw, h: 88, accent: true, radius: 0, border: .none, pin: .top)
+        pFood.icon("chevron.left", x: pad + 10, y: 22, size: 19, tone: .onColor, tap: .goBack, pin: .top)
+        pFood.badge("Giao đến: 128 Nguyễn Trãi", x: midX, y: 22, w: 204, h: 20, style: .plainText, tone: .onColor, pin: .top)
+        pFood.icon("cart.fill", x: cw - pad - 16, y: 22, size: 20, tone: .onColor, tap: .openSheet, targetPage: "gr_sh_pay", pin: .top)
+        pFood.frame(.searchBar, x: midX, y: 60, w: fullW, h: 36, border: .none, surface: .shadow, pin: .top, placeholder: "Bạn đang thèm món gì?")
+
+        let foodCats = ["Tất cả", "Cơm · Phở", "Trà sữa", "Gà rán", "Ăn vặt", "Freeship"]
+        for (i, fc) in foodCats.enumerated() {
+            let fx = pad + 48.0 + Double(i) * 96.0
+            pFood.badge(fc, x: fx, y: 116, w: 88, h: 28, style: i == 0 ? .solidPill : .outlinePill, tone: .accent, tap: .toggleState, altText: "✓ \(fc)", altTone: .green, hScroll: "gr_food_cats")
+        }
+
+        // Quán Nổi Bật Vuốt Ngang
+        pFood.badge("Quán đối tác Freeship", x: pad + 82, y: 158, w: 162, h: 20, style: .plainText, tone: .neutral)
+        for (i, fd) in grFoods.enumerated() {
+            let fx = pad + foodW / 2.0 + Double(i) * (foodW + 10.0)
+            pFood.frame(.productCard, x: fx, y: 272, w: foodW, h: 184, radius: 14, tap: .navigatePage, targetPage: "gr_food_detail", hScroll: "gr_food_deals")
+            pFood.badge(fd.2, x: fx - foodW / 2.0 + 44, y: 200, w: 72, h: 20, style: .solidPill, tone: i == 0 ? .green : .red, hScroll: "gr_food_deals")
+            pFood.badge(fd.0, x: fx, y: 310, w: foodW - 14, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "gr_food_detail", hScroll: "gr_food_deals")
+            pFood.badge(fd.1, x: fx - 20, y: 338, w: 106, h: 20, style: .starRating, tone: .amber, hScroll: "gr_food_deals")
+        }
+
+        // Danh Sách Quán Dọc
+        pFood.badge("Đề xuất quanh bạn", x: pad + 72, y: 394, w: 142, h: 20, style: .plainText, tone: .neutral)
+        let foodRows = [
+            ("Phở Thìn 13 Lò Đúc", "15 phút · 1.2 km · Freeship", "4.9"),
+            ("Cơm Tấm Sài Gòn 88", "20 phút · 1.8 km · Giảm 25K", "4.8"),
+            ("Trà Sữa Gong Cha", "12 phút · 0.9 km · Freeship", "4.9"),
+            ("Lotteria Gà Rán", "22 phút · 2.1 km · Combo -35%", "4.7")
+        ]
+        for (i, fr) in foodRows.enumerated() {
+            let ry = 456.0 + Double(i) * 92.0
+            pFood.frame(.richRow, x: midX, y: ry, w: fullW, h: 78, radius: 14, tap: .navigatePage, targetPage: "gr_food_detail")
+            pFood.icon("fork.knife", x: pad + 35, y: ry, size: 22, tone: .amber)
+            pFood.badge(fr.0, x: pad + 150, y: ry - 16, w: 168, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "gr_food_detail")
+            pFood.badge(fr.1, x: pad + 154, y: ry + 8, w: 176, h: 16, style: .plainText, tone: .muted)
+            pFood.badge(fr.2, x: cw - pad - 56, y: ry - 14, w: 96, h: 20, style: .starRating, tone: .amber)
+        }
+        addGrabDock(pFood, active: 0)
+
+        // =====================================================================
+        // 5. CHI TIẾT QUÁN & CHỌN MÓN
+        // =====================================================================
+        let pFdDet = PageCraft(
+            id: "gr_food_detail", name: "Chi Tiết Quán",
+            contentHeight: 740, builtHeight: ch,
+            topBleed: false, bottomBleed: true
+        )
+        pFdDet.frame(.media16x9, x: midX, y: 96, w: cw, h: 192, radius: 0, border: .none)
+        pFdDet.frame(.circleIcon, x: pad + 20, y: 34, w: 38, h: 38, border: .none, surface: .shadow, tap: .goBack, pin: .top)
+        pFdDet.icon("chevron.left", x: pad + 20, y: 34, size: 17, tone: .neutral, tap: .goBack, pin: .top)
+        pFdDet.frame(.circleIcon, x: cw - pad - 20, y: 34, w: 38, h: 38, border: .none, surface: .shadow, tap: .toggleState, pin: .top)
+        pFdDet.icon("heart", x: cw - pad - 20, y: 34, size: 19, tone: .neutral, tap: .toggleState, altSymbol: "heart.fill", altTone: .red, pin: .top)
+
+        pFdDet.frame(.heroCard, x: midX, y: 226, w: fullW, h: 98, radius: 16, surface: .shadow)
+        pFdDet.badge("Phở Thìn 13 Lò Đúc", x: pad + 102, y: 202, w: 178, h: 22, style: .plainText, tone: .neutral)
+        pFdDet.badge("Freeship", x: cw - pad - 48, y: 202, w: 74, h: 22, style: .softPill, tone: .green)
+        pFdDet.badge("4.9", x: pad + 68, y: 242, w: 108, h: 22, style: .starRating, tone: .amber)
+        pFdDet.badge("Giao 15 phút · 1.2 km", x: cw - pad - 82, y: 242, w: 142, h: 18, style: .plainText, tone: .muted)
+
+        pFdDet.badge("Thực đơn bán chạy", x: pad + 72, y: 302, w: 142, h: 20, style: .plainText, tone: .neutral)
+        let menuItems = [
+            ("Phở Tái Lăn Đặc Biệt", "65.000đ"),
+            ("Quẩy Nóng Giòn (Đĩa)", "10.000đ"),
+            ("Trà Đá Chanh Tươi", "5.000đ")
+        ]
+        for (i, mi) in menuItems.enumerated() {
+            let my = 362.0 + Double(i) * 86.0
+            pFdDet.frame(.richRow, x: midX, y: my, w: fullW, h: 74, radius: 14)
+            pFdDet.icon("fork.knife", x: pad + 34, y: my, size: 20, tone: .amber)
+            pFdDet.badge(mi.0, x: pad + 146, y: my - 12, w: 158, h: 19, style: .plainText, tone: .neutral)
+            pFdDet.badge(mi.1, x: pad + 108, y: my + 14, w: 82, h: 20, style: .plainText, tone: .accent)
+            pFdDet.frame(.stepperBox, x: cw - pad - 50, y: my, w: 84, h: 30)
+        }
+
+        // Thanh Giỏ Hàng Ghim Đáy
+        pFdDet.frame(.tabBarFlush, x: midX, y: ch - 34, w: cw, h: 68, radius: 0, border: .none, pin: .bottom)
+        pFdDet.badge("Giỏ hàng · 75.000đ", x: midX, y: ch - 34, w: fullW, h: 46, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "gr_sh_pay", pin: .bottom)
+
+        // =====================================================================
+        // 6. GRABEXPRESS GIAO HÀNG
+        // =====================================================================
+        let pExp = PageCraft(id: "gr_express", name: "GrabExpress", builtHeight: ch, topBleed: true, bottomBleed: true)
+        addGrabTopBar(pExp, title: "GrabExpress · Giao nhanh")
+
+        pExp.frame(.routeTrackCard, x: midX, y: 128, w: fullW, h: 112, radius: 16)
+        pExp.badge("Người gửi · 128 Nguyễn Trãi", x: pad + 142, y: 100, w: 202, h: 20, style: .plainText, tone: .neutral)
+        pExp.badge("Người nhận · Duy Tân, Cầu Giấy", x: pad + 148, y: 156, w: 214, h: 20, style: .plainText, tone: .accent)
+
+        let expTypes = ["Siêu tốc 30p", "Tiết kiệm 2h", "Tài liệu", "Đồ ăn", "Dễ vỡ"]
+        for (i, et) in expTypes.enumerated() {
+            let ex = pad + 56.0 + Double(i) * 114.0
+            pExp.badge(et, x: ex, y: 216, w: 104, h: 28, style: i == 0 ? .solidPill : .outlinePill, tone: .accent, tap: .toggleState, altText: "✓ \(et)", altTone: .green, hScroll: "gr_exp_types")
+        }
+
+        pExp.frame(.singleRow, x: midX, y: 278, w: fullW, h: 52, radius: 14)
+        pExp.icon("banknote.fill", x: pad + 24, y: 278, size: 19, tone: .green)
+        pExp.badge("Thu hộ tiền mặt (COD)", x: pad + 124, y: 278, w: 162, h: 20, style: .plainText, tone: .neutral)
+        pExp.frame(.switchToggle, x: cw - pad - 36, y: 278, w: 48, h: 26, accent: true, toggled: false, tap: .toggleState)
+
+        pExp.frame(.singleRow, x: midX, y: 344, w: fullW, h: 52, radius: 14, tap: .openSheet, targetPage: "gr_sh_pay")
+        pExp.icon("wallet.pass.fill", x: pad + 24, y: 344, size: 19, tone: .accent)
+        pExp.badge("Thanh toán: Ví Grab", x: pad + 118, y: 344, w: 150, h: 20, style: .plainText, tone: .neutral)
+        pExp.badge("32.000đ", x: cw - pad - 44, y: 344, w: 72, h: 22, style: .softPill, tone: .green)
+
+        pExp.badge("Giao hàng ngay · 32.000đ", x: midX, y: dockY - 62, w: fullW, h: 46, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "gr_sh_driver", pin: .bottom)
+        addGrabDock(pExp, active: 0)
+
+        // =====================================================================
+        // 7. HOẠT ĐỘNG & LỊCH SỬ CHUYẾN
+        // =====================================================================
+        let pAct = PageCraft(
+            id: "gr_activity", name: "Hoạt Động",
+            contentHeight: 740, builtHeight: ch,
+            topBleed: true, bottomBleed: true
+        )
+        pAct.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
+        pAct.badge("Hoạt động của tôi", x: pad + 78, y: 27, w: 152, h: 22, style: .plainText, tone: .onColor, pin: .top)
+
+        let actFilters = ["Đang diễn ra", "Ô tô", "Xe máy", "Đồ ăn", "Giao hàng"]
+        for (i, af) in actFilters.enumerated() {
+            let ax = pad + 52.0 + Double(i) * 104.0
+            pAct.badge(af, x: ax, y: 80, w: 96, h: 28, style: i == 0 ? .solidPill : .outlinePill, tone: .accent, tap: .toggleState, altText: "✓ \(af)", altTone: .green, hScroll: "gr_act_filters")
+        }
+
+        // Chuyến Đang Diễn Ra
+        pAct.badge("Tài xế đang đến · 2 phút", x: pad + 92, y: 122, w: 178, h: 24, style: .dotPill, tone: .green, motion: .pulse)
+        pAct.frame(.routeTrackCard, x: midX, y: 196, w: fullW, h: 108, radius: 16, tap: .openSheet, targetPage: "gr_sh_driver")
+        pAct.badge("128 Nguyễn Trãi", x: pad + 110, y: 170, w: 138, h: 19, style: .plainText, tone: .neutral)
+        pAct.badge("Keangnam Landmark 72", x: pad + 128, y: 222, w: 172, h: 19, style: .plainText, tone: .accent)
+        pAct.badge("Chi tiết", x: cw - pad - 44, y: 196, w: 68, h: 26, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "gr_sh_driver")
+
+        // Lịch Sử Đã Đi
+        pAct.badge("Lịch sử gần đây", x: pad + 64, y: 278, w: 126, h: 20, style: .plainText, tone: .neutral)
+        let pastTrips: [(String, String, String, String, StudioSemanticTone)] = [
+            ("car.fill", "GrabCar · Aeon Mall", "24/12 · Hoàn tất", "62.000đ", .green),
+            ("fork.knife", "GrabFood · Phở Thìn", "23/12 · Hoàn tất", "75.000đ", .amber),
+            ("bicycle", "GrabBike · Hồ Gươm", "21/12 · Hoàn tất", "22.000đ", .green),
+            ("shippingbox.fill", "GrabExpress · Cầu Giấy", "19/12 · Đã hủy", "0đ", .red)
+        ]
+        for (i, tr) in pastTrips.enumerated() {
+            let ty = 338.0 + Double(i) * 82.0
+            pAct.frame(.richRow, x: midX, y: ty, w: fullW, h: 70, radius: 14, tap: .openSheet, targetPage: "gr_sh_driver")
+            pAct.icon(tr.0, x: pad + 33, y: ty, size: 20, tone: tr.4)
+            pAct.badge(tr.1, x: pad + 144, y: ty - 12, w: 160, h: 19, style: .plainText, tone: .neutral)
+            pAct.badge(tr.2, x: pad + 132, y: ty + 12, w: 136, h: 16, style: .plainText, tone: .muted)
+            pAct.badge(tr.3, x: cw - pad - 46, y: ty, w: 74, h: 20, style: .plainText, tone: tr.4)
+        }
+        addGrabDock(pAct, active: 1)
+
+        // =====================================================================
+        // 8. THANH TOÁN / VÍ GRAB
+        // =====================================================================
+        let pPay = PageCraft(
+            id: "gr_pay", name: "Thanh Toán",
+            contentHeight: 720, builtHeight: ch,
+            topBleed: true, topOverscroll: true, bottomBleed: true
+        )
+        pPay.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
+        pPay.badge("Thanh toán", x: pad + 56, y: 27, w: 108, h: 22, style: .plainText, tone: .onColor, pin: .top)
+        pPay.icon("qrcode.viewfinder", x: cw - pad - 16, y: 27, size: 20, tone: .onColor, tap: .showToast, toast: "Quét mã thanh toán GrabPay", pin: .top)
+
+        pPay.frame(.headerBar, x: midX, y: 74, w: cw, h: 52, accent: true, radius: 20, border: .none)
+
+        pPay.frame(.heroCard, x: midX, y: 138, w: fullW, h: 122, radius: 16, surface: .shadow)
+        pPay.badge("Số dư Ví Grab", x: pad + 60, y: 102, w: 108, h: 18, style: .plainText, tone: .muted)
+        let grBalId = pPay.badge("1.250.000đ", id: "gr_pay_bal", x: pad + 76, y: 134, w: 132, h: 28, style: .plainText, tone: .accent, tap: .toggleState, altText: "••••••••", altTone: .muted)
+        pPay.icon("eye.fill", x: pad + 150, y: 134, size: 18, tone: .muted, tap: .toggleState, targetPiece: grBalId, altSymbol: "eye.slash.fill", altTone: .muted)
+        pPay.badge("Nạp tiền", x: pad + 58, y: 174, w: 94, h: 28, style: .solidPill, tone: .accent, tap: .showToast, toast: "Mở nạp tiền Ví Grab")
+        pPay.badge("Chuyển tiền", x: pad + 164, y: 174, w: 102, h: 28, style: .outlinePill, tone: .accent, tap: .showToast, toast: "Chuyển tiền miễn phí")
+
+        pPay.badge("Thẻ đã liên kết", x: pad + 60, y: 228, w: 118, h: 20, style: .plainText, tone: .neutral)
+        pPay.frame(.bankCard, x: midX, y: 286, w: fullW, h: 82, radius: 16)
+        pPay.badge("Visa •••• 4912", x: pad + 122, y: 272, w: 126, h: 20, style: .plainText, tone: .neutral)
+        pPay.badge("Đã liên kết", x: pad + 114, y: 298, w: 102, h: 20, style: .iconPill, tone: .green, symbol: "checkmark.circle.fill")
+
+        pPay.badge("Giao dịch Ví Grab", x: pad + 72, y: 356, w: 142, h: 20, style: .plainText, tone: .neutral)
+        let payRows = [
+            ("arrow.up.right", "GrabCar · 24/12", "-62.000đ", StudioSemanticTone.red),
+            ("arrow.up.right", "GrabFood · 23/12", "-75.000đ", .red),
+            ("arrow.down.left", "Nạp tiền từ Visa", "+500.000đ", .green)
+        ]
+        for (i, pr) in payRows.enumerated() {
+            let py = 414.0 + Double(i) * 76.0
+            pPay.frame(.richRow, x: midX, y: py, w: fullW, h: 64, radius: 14)
+            pPay.icon(pr.0, x: pad + 30, y: py, size: 19, tone: pr.3)
+            pPay.badge(pr.1, x: pad + 136, y: py, w: 152, h: 20, style: .plainText, tone: .neutral)
+            pPay.badge(pr.2, x: cw - pad - 48, y: py, w: 82, h: 22, style: .plainText, tone: pr.3)
+        }
+        addGrabDock(pPay, active: 2)
+
+        // =====================================================================
+        // 9. TÀI KHOẢN GRAB
+        // =====================================================================
+        let pAcc = PageCraft(
+            id: "gr_account", name: "Tài Khoản Grab",
+            contentHeight: 720, builtHeight: ch,
+            topBleed: true, bottomBleed: true
+        )
+        pAcc.frame(.headerBar, x: midX, y: 54, w: cw, h: 108, accent: true, radius: 20, border: .none, pin: .top)
+        pAcc.frame(.avatarStory, x: pad + 34, y: 54, w: 56, h: 56, pin: .top)
+        pAcc.badge("HUYNH NGUYEN", x: pad + 134, y: 38, w: 140, h: 22, style: .plainText, tone: .onColor, pin: .top)
+        pAcc.badge("Hạng Bạch Kim · 2.450đ", x: pad + 154, y: 66, w: 180, h: 18, style: .plainText, tone: .onColor, pin: .top)
+
+        let grAccRows: [(String, String, StudioSemanticTone, String)] = [
+            ("Ưu đãi của tôi", "tag.fill", .red, "gr_sh_pay"),
+            ("Địa điểm đã lưu", "mappin.and.ellipse", .green, "gr_route"),
+            ("Thanh toán & Thẻ", "creditcard.fill", .accent, "gr_pay"),
+            ("Trung tâm An toàn", "shield.fill", .cyan, "gr_sh_driver"),
+            ("Hỗ trợ khách hàng 24/7", "headphones", .accent, "gr_home"),
+            ("Cài đặt ứng dụng", "gearshape.fill", .muted, "gr_home")
+        ]
+        for (i, r) in grAccRows.enumerated() {
+            let ry = 152.0 + Double(i) * 62.0
+            let isSheet = r.3.hasPrefix("gr_sh")
+            pAcc.frame(.singleRow, x: midX, y: ry, w: fullW, h: 52, radius: 14, tap: isSheet ? .openSheet : .navigatePage, targetPage: r.3)
+            pAcc.icon(r.1, x: pad + 24, y: ry, size: 19, tone: r.2)
+            pAcc.badge(r.0, x: pad + 132, y: ry, w: 172, h: 20, style: .plainText, tone: .neutral, tap: isSheet ? .openSheet : .navigatePage, targetPage: r.3)
+            pAcc.icon("chevron.right", x: cw - pad - 18, y: ry, size: 14, tone: .muted)
+        }
+        pAcc.badge("Đăng xuất", x: midX, y: 556, w: fullW, h: 44, style: .outlinePill, tone: .red, tap: .openAlert, targetPage: "gr_home", altText: "Đăng xuất Grab?", toast: "Xác nhận đăng xuất khỏi tài khoản Grab.")
+        addGrabDock(pAcc, active: 3)
+
+        // =====================================================================
+        // 3 BẢNG TRƯỢT TƯƠNG TÁC
+        // =====================================================================
+        let shDrv = PageCraft(id: "gr_sh_driver", name: "Tài Xế Grab", kind: .sheet, sheetHeight: 350)
+        shDrv.badge("Tài xế đang đến · 2 phút", x: pad + 98, y: 36, w: 184, h: 26, style: .dotPill, tone: .green, tap: .toggleState, altText: "Đang di chuyển", altTone: .cyan, motion: .pulse)
+        shDrv.icon("xmark", x: cw - pad - 16, y: 36, size: 18, tone: .muted, tap: .goBack)
+
+        shDrv.frame(.singleRow, x: midX, y: 108, w: fullW, h: 74, radius: 16)
+        shDrv.frame(.avatarSmall, x: pad + 32, y: 108, w: 46, h: 46)
+        shDrv.badge("Nguyễn Văn Hùng", x: pad + 124, y: 94, w: 132, h: 20, style: .plainText, tone: .neutral)
+        shDrv.badge("29E1-889.24 · ★ 4.9", x: pad + 126, y: 118, w: 136, h: 16, style: .plainText, tone: .muted)
+        shDrv.icon("phone.fill", x: cw - pad - 56, y: 108, size: 21, tone: .green, tap: .showToast, toast: "Đang gọi tài xế...")
+        shDrv.icon("bubble.left.fill", x: cw - pad - 22, y: 108, size: 21, tone: .accent, tap: .showToast, toast: "Mở nhắn tin tài xế")
+
+        shDrv.badge("An toàn", x: pad + 56, y: 182, w: 94, h: 30, style: .iconPill, tone: .cyan, symbol: "shield.fill", tap: .showToast, toast: "Chia sẻ hành trình trực tiếp")
+        shDrv.badge("58.000đ · Ví Grab", x: cw - pad - 74, y: 182, w: 130, h: 26, style: .softPill, tone: .green)
+
+        shDrv.badge("Hủy chuyến", x: midX, y: 266, w: fullW - 6, h: 44, style: .outlinePill, tone: .red, tap: .openAlert, targetPage: "gr_home", altText: "Hủy chuyến xe?", toast: "Xác nhận hủy chuyến GrabCar hiện tại.")
+
+        let shPay = PageCraft(id: "gr_sh_pay", name: "Thanh Toán & Ưu Đãi", kind: .sheet, sheetHeight: 350)
+        shPay.badge("Phương thức thanh toán", x: pad + 98, y: 34, w: 184, h: 22, style: .plainText, tone: .neutral)
+        shPay.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .muted, tap: .goBack)
+
+        shPay.frame(.singleRow, x: midX, y: 92, w: fullW, h: 48, radius: 14)
+        shPay.icon("wallet.pass.fill", x: pad + 24, y: 92, size: 19, tone: .accent)
+        shPay.badge("Ví Grab · 1.250.000đ", x: pad + 124, y: 92, w: 162, h: 20, style: .plainText, tone: .neutral)
+        shPay.icon("checkmark.circle.fill", x: cw - pad - 20, y: 92, size: 20, tone: .accent, tap: .toggleState, altSymbol: "circle", altTone: .muted)
+
+        shPay.frame(.singleRow, x: midX, y: 148, w: fullW, h: 48, radius: 14)
+        shPay.icon("banknote.fill", x: pad + 24, y: 148, size: 19, tone: .green)
+        shPay.badge("Tiền mặt", x: pad + 82, y: 148, w: 78, h: 20, style: .plainText, tone: .neutral)
+        shPay.icon("circle", x: cw - pad - 20, y: 148, size: 20, tone: .muted, tap: .toggleState, altSymbol: "checkmark.circle.fill", altTone: .accent)
+
+        shPay.frame(.voucherTicket, x: midX, y: 218, w: fullW, h: 68, radius: 14)
+        shPay.badge("Giảm 15K chuyến GrabCar", x: pad + 174, y: 218, w: 174, h: 19, style: .plainText, tone: .neutral)
+        shPay.badge("Dùng", x: cw - pad - 34, y: 218, w: 50, h: 24, style: .solidPill, tone: .accent, tap: .toggleState, altText: "✓", altTone: .green)
+
+        shPay.badge("Xác nhận", x: midX, y: 292, w: fullW - 6, h: 44, style: .solidPill, tone: .accent, tap: .goBack)
+
+        let shAll = PageCraft(id: "gr_sh_all", name: "Tất Cả Dịch Vụ", kind: .sheet, sheetHeight: 300)
+        shAll.badge("Tất cả dịch vụ Grab", x: pad + 86, y: 34, w: 158, h: 22, style: .plainText, tone: .neutral)
+        shAll.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .muted, tap: .goBack)
+        for r in 0..<2 {
+            let sy = 104.0 + Double(r) * 90.0
+            for c in 0..<4 {
+                let it = grabSvcs[r][c]
+                let sx = pad + 6 + svcW * (Double(c) + 0.5)
+                let dest = it.3 == "gr_sh_all" ? "gr_home" : it.3
+                let act: StudioTapActionType = dest.hasPrefix("gr_sh") ? .openSheet : .navigatePage
+                shAll.frame(.circleIcon, x: sx, y: sy - 8, w: 42, h: 42, border: .none, surface: .sunken, tap: act, targetPage: dest)
+                shAll.icon(it.0, x: sx, y: sy - 8, size: 20, tone: it.2, tap: act, targetPage: dest)
+                shAll.badge(it.1, x: sx, y: sy + 22, w: svcW - 2, h: 16, style: .plainText, tone: .neutral, tap: act, targetPage: dest)
+            }
+        }
+
+        return [
+            pHome.build(), pRoute.build(), pMap.build(), pFood.build(), pFdDet.build(),
+            pExp.build(), pAct.build(), pPay.build(), pAcc.build(),
+            shDrv.build(), shPay.build(), shAll.build()
+        ]
+    }
+
+    // =========================================================================
+    // D. SHOPEE CAM 1-1 TRÀN VIỀN — 9 MÀN HÌNH + 3 BẢNG TRƯỢT (0 KẼ HỞ · CUỘN DỌC + VUỐT NGANG!)
+    // =========================================================================
+    private static func buildShopeeApp(theme: StudioThemePack, cw: Double, ch: Double) -> [StudioPage] {
+        let pad = 12.0
+        let fullW = cw - pad * 2
+        let midX = cw / 2.0
+        let dockH = 56.0
+        let dockY = ch - dockH / 2.0
 
         func addShopeeDock(_ p: PageCraft, active: Int) {
-            p.frame(.singleRow, x: midX, y: dockY, w: fullW, h: 52, radius: 16)
-            let step = fullW / 5.0
-            p.icon("house.fill", x: pad + step * 0.5, y: dockY, size: 22, tone: active == 0 ? .accent : .neutral, tap: active == 0 ? .none : .navigatePage, targetPage: "sh_home")
-            p.icon("storefront.fill", x: pad + step * 1.5, y: dockY, size: 22, tone: active == 1 ? .red : .neutral, tap: active == 1 ? .none : .navigatePage, targetPage: "sh_detail")
-            p.icon("video.fill", x: pad + step * 2.5, y: dockY, size: 22, tone: active == 2 ? .red : .neutral, tap: .showToast, toast: "Shopee Live")
-            p.icon("bell.fill", x: pad + step * 3.5, y: dockY, size: 22, tone: active == 3 ? .accent : .neutral, tap: .navigatePage, targetPage: "sh_orders")
-            p.icon("person.fill", x: pad + step * 4.5, y: dockY, size: 22, tone: active == 4 ? .accent : .neutral, tap: active == 4 ? .none : .navigatePage, targetPage: "sh_orders")
+            p.frame(.tabBarFlush, x: midX, y: dockY, w: cw, h: dockH, radius: 0, border: .none, pin: .bottom)
+            let step = cw / 5.0
+            let items: [(String, String, String)] = [
+                ("house.fill", "Home", "sh_home"),
+                ("storefront.fill", "Mall", "sh_mall"),
+                ("video.fill", "Live", "sh_live"),
+                ("bell.fill", "Thông báo", "sh_noti"),
+                ("person.fill", "Tôi", "sh_orders")
+            ]
+            for (idx, it) in items.enumerated() {
+                let ix = step * (Double(idx) + 0.5)
+                p.icon(
+                    it.0, x: ix, y: dockY - 7, size: 20,
+                    tone: active == idx ? .accent : .muted,
+                    tap: active == idx ? .none : .navigatePage,
+                    targetPage: it.2,
+                    pin: .bottom
+                )
+                p.badge(
+                    it.1, x: ix, y: dockY + 13, w: step - 2, h: 13,
+                    style: .plainText,
+                    tone: active == idx ? .accent : .muted,
+                    tap: active == idx ? .none : .navigatePage,
+                    targetPage: it.2,
+                    pin: .bottom
+                )
+            }
         }
 
-        // --- PAGE 1: TRANG CHỦ SHOPEE ---
-        let pHome = PageCraft(id: "sh_home", name: "Trang Chủ")
-        pHome.frame(.headerBar, x: midX, y: 48, w: fullW, h: 56, accent: true, radius: 16)
-        pHome.frame(.searchBar, x: pad + (fullW - 86) / 2, y: 48, w: fullW - 86, h: 36)
-        pHome.icon("camera.fill", x: cw - pad - 104, y: 48, size: 16, tone: .neutral, tap: .showToast, toast: "Tìm bằng hình ảnh")
-        pHome.icon("cart.fill", x: cw - pad - 56, y: 48, size: 20, tone: .neutral, tap: .navigatePage, targetPage: "sh_cart")
-        pHome.badge("•", x: cw - pad - 45, y: 38, w: 16, h: 16, style: .counterDot, tone: .red)
-        pHome.icon("bubble.right.fill", x: cw - pad - 20, y: 48, size: 20, tone: .neutral, tap: .showToast, toast: "Hộp thư Chat")
+        func addShopeeTopBar(_ p: PageCraft, title: String, rightIcon: String? = nil, rightPage: String = "") {
+            p.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
+            p.icon("chevron.left", x: pad + 10, y: 27, size: 19, tone: .onColor, tap: .goBack, pin: .top)
+            p.badge(title, x: midX, y: 27, w: 190, h: 24, style: .plainText, tone: .onColor, pin: .top)
+            if let ri = rightIcon {
+                p.icon(ri, x: cw - pad - 16, y: 27, size: 20, tone: .onColor, tap: rightPage.isEmpty ? .showToast : .navigatePage, targetPage: rightPage, pin: .top)
+            }
+        }
 
-        // Banner Khuyến Mãi Chính
-        pHome.frame(.media16x9, x: midX, y: 146, w: fullW, h: 118, tap: .navigatePage, targetPage: "sh_detail")
-        pHome.badge("MALL", x: pad + 38, y: 104, w: 58, h: 22, style: .solidPill, tone: .red)
-        pHome.badge("Freeship Xtra", x: pad + 124, y: 104, w: 102, h: 22, style: .softPill, tone: .cyan)
+        // =====================================================================
+        // 1. TRANG CHỦ SHOPEE (CUỘN DỌC 1190pt · 2 DẢI VUỐT NGANG + FLASH SALE LIVE!)
+        // =====================================================================
+        let pHome = PageCraft(
+            id: "sh_home", name: "Shopee · Trang Chủ",
+            contentHeight: 1196, builtHeight: ch,
+            topBleed: true, topOverscroll: true, bottomBleed: true
+        )
 
-        // 4 Lối Tắt Shopee (ShopeePay · Voucher · Freeship · Flash Sale)
-        let gap = 8.0
-        let sw = (fullW - gap * 3) / 4.0
-        let sy = 248.0
-        let sKeys: [(String, String, StudioSemanticTone, String)] = [
-            ("wallet.pass.fill", "ShopeePay", .accent, "sh_checkout"),
-            ("ticket.fill", "Voucher", .amber, "sh_sh_voucher"),
-            ("box.truck.fill", "Freeship", .green, "sh_sh_voucher"),
-            ("bolt.fill", "Flash Sale", .red, "sh_detail")
+        // (A) Header Cam Shopee Ghim Cứng (Tìm Kiếm + Camera + Giỏ Hàng 3 + Chat 5)
+        pHome.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
+        pHome.frame(.searchBar, x: pad + (fullW - 76) / 2, y: 27, w: fullW - 76, h: 36, border: .none, surface: .shadow, pin: .top, placeholder: "Tìm kiếm Shopee...")
+        pHome.icon("camera.fill", x: cw - pad - 96, y: 27, size: 16, tone: .muted, tap: .showToast, toast: "Tìm kiếm bằng hình ảnh", pin: .top)
+        pHome.icon("cart.fill", x: cw - pad - 50, y: 27, size: 20, tone: .onColor, tap: .navigatePage, targetPage: "sh_cart", pin: .top)
+        pHome.badge("3", x: cw - pad - 40, y: 17, w: 17, h: 17, style: .counterDot, tone: .red, pin: .top)
+        pHome.icon("bubble.right.fill", x: cw - pad - 16, y: 27, size: 20, tone: .onColor, tap: .navigatePage, targetPage: "sh_noti", pin: .top)
+        pHome.badge("5", x: cw - pad - 7, y: 17, w: 17, h: 17, style: .counterDot, tone: .red, pin: .top)
+
+        // (B) Nền Cam Mở Rộng Liền Khối Xuống Thân (0 Kẽ Hở!)
+        pHome.frame(.headerBar, x: midX, y: 80, w: cw, h: 66, accent: true, radius: 18, border: .none)
+
+        // Dải Banner Chiến Dịch Vuốt Ngang (Chồng Nhẹ Lên Mép Cam)
+        let banW = 304.0
+        let banY = 122.0
+        let shBanners: [(String, String, String, StudioSemanticTone, String)] = [
+            ("Siêu Sale 12.12 · Giảm 50%", "Voucher Freeship 0đ toàn sàn", "MALL", .red, "sh_mall"),
+            ("Shopee Live · Deal Sốc 1K", "Săn mã giảm đến 100K trực tiếp", "LIVE", .accent, "sh_live"),
+            ("Hoàn 15% Shopee Xu", "Thanh toán qua ví ShopeePay", "PAY", .amber, "sh_sh_voucher")
         ]
-        for (i, k) in sKeys.enumerated() {
-            let sx = pad + Double(i) * (sw + gap) + sw / 2
-            pHome.frame(.shortcutTile, x: sx, y: sy, w: sw, h: 66, tap: k.3.hasPrefix("sh_sh") ? .openSheet : .navigatePage, targetPage: k.3)
-            pHome.icon(k.0, x: sx, y: sy - 10, size: 22, tone: k.2, tap: k.3.hasPrefix("sh_sh") ? .openSheet : .navigatePage, targetPage: k.3)
-            pHome.badge(k.1, x: sx, y: sy + 18, w: sw - 4, h: 18, style: .plainText, tone: .neutral, tap: k.3.hasPrefix("sh_sh") ? .openSheet : .navigatePage, targetPage: k.3)
+        for (i, b) in shBanners.enumerated() {
+            let bx = pad + banW / 2.0 + Double(i) * (banW + 10.0)
+            let isSheet = b.4.hasPrefix("sh_sh")
+            pHome.frame(.mediumBanner, x: bx, y: banY, w: banW, h: 112, accent: i == 0, radius: 14, border: i == 0 ? .none : .thin, tap: isSheet ? .openSheet : .navigatePage, targetPage: b.4, hScroll: "sh_home_banners")
+            pHome.badge(b.2, x: bx - banW / 2.0 + 40, y: banY - 28, w: 58, h: 20, style: .solidPill, tone: i == 0 ? .onColor : b.3, hScroll: "sh_home_banners")
+            pHome.badge(b.0, x: bx, y: banY + 4, w: banW - 22, h: 22, style: .plainText, tone: i == 0 ? .onColor : .neutral, tap: isSheet ? .openSheet : .navigatePage, targetPage: b.4, hScroll: "sh_home_banners")
+            pHome.badge(b.1, x: bx, y: banY + 28, w: banW - 22, h: 18, style: .plainText, tone: i == 0 ? .onColor : .muted, hScroll: "sh_home_banners")
         }
 
-        // Dải Flash Sale + Đếm Ngược Thật
-        pHome.badge("Flash Sale", x: pad + 52, y: 304, w: 92, h: 24, style: .solidPill, tone: .red)
-        pHome.badge("00:00:00", x: pad + 148, y: 304, w: 84, h: 24, style: .countdown, tone: .red)
-        pHome.badge("Bán chạy", x: cw - pad - 44, y: 304, w: 76, h: 22, style: .softPill, tone: .red)
+        // Thanh ShopeePay · Quét Mã · Shopee Xu
+        pHome.frame(.singleRow, x: midX, y: 214, w: fullW, h: 48, radius: 12, surface: .shadow)
+        pHome.icon("qrcode.viewfinder", x: pad + 24, y: 214, size: 20, tone: .accent, tap: .showToast, toast: "Quét mã ShopeePay")
+        pHome.badge("ShopeePay · 2.45M", x: pad + 116, y: 214, w: 134, h: 20, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "sh_checkout")
+        pHome.badge("18.500 Xu", x: cw - pad - 54, y: 214, w: 84, h: 24, style: .softPill, tone: .amber, tap: .openSheet, targetPage: "sh_sh_voucher")
 
-        // Lưới Sản Phẩm 2 Cột (ProductCard Rời)
+        // Lưới 4×2 Lối Tắt Shopee (Phẳng Trong 1 Thẻ Trắng)
+        pHome.frame(.tallContainer, x: midX, y: 334, w: fullW, h: 170, radius: 14, border: .thin, surface: .flat)
+        let svcW = (fullW - 10) / 4.0
+        let shSvcs: [[(String, String, StudioSemanticTone, String)]] = [
+            [
+                ("bolt.fill", "Săn Sale", .amber, "sh_detail"),
+                ("box.truck.fill", "Freeship", .green, "sh_sh_voucher"),
+                ("ticket.fill", "Mã Giảm", .red, "sh_sh_voucher"),
+                ("storefront.fill", "Shopee Mall", .red, "sh_mall")
+            ],
+            [
+                ("video.fill", "Shopee Live", .red, "sh_live"),
+                ("play.rectangle.fill", "Video", .accent, "sh_live"),
+                ("iphone", "Nạp Thẻ", .green, "sh_checkout"),
+                ("sparkles", "Săn Xu", .amber, "sh_orders")
+            ]
+        ]
+        for r in 0..<2 {
+            let ry = 294.0 + Double(r) * 74.0
+            for c in 0..<4 {
+                let it = shSvcs[r][c]
+                let tx = pad + 5 + svcW * (Double(c) + 0.5)
+                let isSheet = it.3.hasPrefix("sh_sh")
+                let act: StudioTapActionType = isSheet ? .openSheet : .navigatePage
+                pHome.frame(.circleIcon, x: tx, y: ry - 8, w: 40, h: 40, border: .none, surface: .sunken, tap: act, targetPage: it.3)
+                pHome.icon(it.0, x: tx, y: ry - 8, size: 19, tone: it.2, tap: act, targetPage: it.3)
+                pHome.badge(it.1, x: tx, y: ry + 20, w: svcW - 2, h: 15, style: .plainText, tone: .neutral, tap: act, targetPage: it.3)
+            }
+        }
+
+        // (C) FLASH SALE + ĐỒNG HỒ ĐẾM NGƯỢC + DẢI SẢN PHẨM VUỐT NGANG!
+        pHome.badge("FLASH SALE", x: pad + 54, y: 448, w: 98, h: 24, style: .solidPill, tone: .red)
+        pHome.badge("01:24:59", x: pad + 152, y: 448, w: 84, h: 24, style: .countdown, tone: .red)
+        pHome.badge("Xem tất cả", x: cw - pad - 42, y: 448, w: 80, h: 18, style: .plainText, tone: .accent, tap: .navigatePage, targetPage: "sh_mall")
+
+        let flW = 148.0
+        let flY = 562.0
+        let flashItems: [(String, String, String, String)] = [
+            ("Sạc Nhanh 65W", "299.000đ", "599K", "-50%"),
+            ("Tai Nghe Pro", "489.000đ", "890K", "-45%"),
+            ("Quạt Tản Nhiệt", "199.000đ", "350K", "-43%"),
+            ("Ốp MagSafe", "89.000đ", "199K", "-55%")
+        ]
+        for (i, fl) in flashItems.enumerated() {
+            let fx = pad + flW / 2.0 + Double(i) * (flW + 8.0)
+            pHome.frame(.productCard, x: fx, y: flY, w: flW, h: 184, radius: 12, tap: .navigatePage, targetPage: "sh_detail", hScroll: "sh_home_flash")
+            pHome.badge(fl.3, x: fx + flW / 2.0 - 30, y: flY - 72, w: 48, h: 20, style: .solidPill, tone: .amber, hScroll: "sh_home_flash")
+            pHome.badge(fl.0, x: fx, y: flY + 26, w: flW - 10, h: 18, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "sh_detail", hScroll: "sh_home_flash")
+            pHome.badge(fl.1, x: fx - 24, y: flY + 50, w: 82, h: 18, style: .plainText, tone: .accent, hScroll: "sh_home_flash")
+            pHome.badge(fl.2, x: fx + 42, y: flY + 50, w: 48, h: 16, style: .strikePrice, tone: .muted, hScroll: "sh_home_flash")
+            pHome.frame(.progressThin, x: fx, y: flY + 74, w: flW - 18, h: 10, motion: .progressRun, hScroll: "sh_home_flash")
+        }
+
+        // (D) GỢI Ý HÔM NAY (LƯỚI 2×2 SẢN PHẨM CHUẨN SHOPEE!)
+        pHome.badge("GỢI Ý HÔM NAY", x: pad + 62, y: 686, w: 122, h: 20, style: .plainText, tone: .accent)
+        let gap = 8.0
         let pw = (fullW - gap) / 2.0
-        for i in 0..<2 {
-            let px = (i == 0) ? (pad + pw / 2) : (cw - pad - pw / 2)
-            pHome.frame(.productCard, x: px, y: 422, w: pw, h: 192, tap: .navigatePage, targetPage: "sh_detail")
-            pHome.badge(i == 0 ? "MALL" : "Yêu thích", x: px - pw / 2 + 40, y: 344, w: 68, h: 20, style: .solidPill, tone: i == 0 ? .red : .accent)
-            pHome.badge("Freeship", x: px - pw / 2 + 44, y: 458, w: 72, h: 20, style: .softPill, tone: .green)
-            pHome.badge("Giá gốc", x: px - pw / 2 + 42, y: 486, w: 66, h: 18, style: .strikePrice, tone: .neutral)
-            pHome.badge("Đánh giá", x: px, y: 504, w: pw - 16, h: 20, style: .starRating, tone: .amber)
+        let gridItems: [(String, String, String, String)] = [
+            ("Củ Sạc Anker 65W", "299.000đ", "MALL", "4.9"),
+            ("Bàn Phím Cơ Mini", "549.000đ", "Yêu thích", "4.9"),
+            ("Tai Nghe Chụp Tai", "390.000đ", "MALL", "4.8"),
+            ("Giá Đỡ iPhone Nhôm", "119.000đ", "Yêu thích+", "5.0")
+        ]
+        for idx in 0..<4 {
+            let r = idx / 2
+            let c = idx % 2
+            let px = (c == 0) ? (pad + pw / 2) : (cw - pad - pw / 2)
+            let py = 812.0 + Double(r) * 214.0
+            let gi = gridItems[idx]
+            pHome.frame(.productCard, x: px, y: py, w: pw, h: 204, radius: 12, tap: .navigatePage, targetPage: "sh_detail")
+            pHome.badge(gi.2, x: px - pw / 2 + 40, y: py - 82, w: 68, h: 20, style: .solidPill, tone: idx % 2 == 0 ? .red : .accent)
+            pHome.badge("Freeship", x: px + pw / 2 - 42, y: py - 82, w: 68, h: 18, style: .softPill, tone: .green)
+            pHome.badge(gi.0, x: px, y: py + 34, w: pw - 12, h: 19, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "sh_detail")
+            pHome.badge(gi.1, x: px - pw / 2 + 48, y: py + 62, w: 86, h: 20, style: .plainText, tone: .accent)
+            pHome.badge(gi.3, x: px + pw / 2 - 48, y: py + 84, w: 88, h: 18, style: .starRating, tone: .amber)
         }
+
         addShopeeDock(pHome, active: 0)
 
-        // --- PAGE 2: CHI TIẾT SẢN PHẨM ---
-        let pDet = PageCraft(id: "sh_detail", name: "Chi Tiết SP")
-        pDet.icon("chevron.left", x: pad + 14, y: 44, size: 20, tone: .neutral, tap: .goBack)
-        pDet.icon("arrowshape.turn.up.right.fill", x: cw - pad - 54, y: 44, size: 20, tone: .neutral, tap: .showToast, toast: "Chia sẻ sản phẩm")
-        pDet.icon("cart.fill", x: cw - pad - 18, y: 44, size: 20, tone: .accent, tap: .navigatePage, targetPage: "sh_cart")
+        // =====================================================================
+        // 2. SHOPEE MALL (CHÍNH HÃNG 100% + THƯƠNG HIỆU VUỐT NGANG!)
+        // =====================================================================
+        let pMall = PageCraft(
+            id: "sh_mall", name: "Shopee Mall",
+            contentHeight: 840, builtHeight: ch,
+            topBleed: true, bottomBleed: true
+        )
+        pMall.frame(.headerBar, x: midX, y: 44, w: cw, h: 88, accent: true, radius: 0, border: .none, pin: .top)
+        pMall.badge("Shopee Mall", x: pad + 62, y: 22, w: 118, h: 22, style: .plainText, tone: .onColor, pin: .top)
+        pMall.icon("cart.fill", x: cw - pad - 16, y: 22, size: 20, tone: .onColor, tap: .navigatePage, targetPage: "sh_cart", pin: .top)
+        pMall.frame(.searchBar, x: midX, y: 60, w: fullW, h: 36, border: .none, surface: .shadow, pin: .top, placeholder: "Tìm thương hiệu chính hãng...")
 
-        pDet.frame(.media16x9, x: midX, y: 162, w: fullW, h: 184)
-        pDet.badge("MALL", x: pad + 34, y: 278, w: 56, h: 22, style: .solidPill, tone: .red)
-        pDet.badge("Chính hãng", x: pad + 120, y: 278, w: 102, h: 22, style: .iconPill, tone: .red, symbol: "checkmark.seal.fill")
-        pDet.icon("heart", x: cw - pad - 20, y: 278, size: 22, tone: .neutral, tap: .toggleState, altSymbol: "heart.fill", altTone: .red)
+        // 3 Cam Kết Mall
+        pMall.frame(.singleRow, x: midX, y: 114, w: fullW, h: 38, radius: 10)
+        pMall.badge("Chính hãng", x: pad + 56, y: 114, w: 96, h: 22, style: .iconPill, tone: .red, symbol: "checkmark.seal.fill")
+        pMall.badge("Đổi trả 15 ngày", x: midX + 6, y: 114, w: 106, h: 20, style: .plainText, tone: .neutral)
+        pMall.badge("Freeship", x: cw - pad - 42, y: 114, w: 72, h: 20, style: .softPill, tone: .green)
 
-        pDet.badge("Giá gốc", x: pad + 42, y: 312, w: 72, h: 20, style: .strikePrice, tone: .neutral)
-        pDet.badge("Đánh giá", x: pad + 146, y: 312, w: 112, h: 22, style: .starRating, tone: .amber)
-        pDet.badge("Còn hàng", x: cw - pad - 46, y: 312, w: 78, h: 22, style: .softPill, tone: .green)
+        // Thương Hiệu Chính Hãng Vuốt Ngang
+        pMall.badge("Thương hiệu nổi bật", x: pad + 78, y: 158, w: 150, h: 20, style: .plainText, tone: .neutral)
+        let brands = ["Apple Mall", "Anker VN", "Samsung", "Sony Store", "Nike Mall"]
+        for (i, br) in brands.enumerated() {
+            let bx = pad + 56.0 + Double(i) * 114.0
+            pMall.frame(.bentoSquare, x: bx, y: 214, w: 104, h: 74, radius: 12, tap: .navigatePage, targetPage: "sh_detail", hScroll: "sh_mall_brands")
+            pMall.icon("storefront.fill", x: bx, y: 202, size: 20, tone: .red, hScroll: "sh_mall_brands")
+            pMall.badge(br, x: bx, y: 232, w: 96, h: 17, style: .plainText, tone: .neutral, hScroll: "sh_mall_brands")
+        }
 
-        pDet.frame(.singleRow, x: midX, y: 364, w: fullW, h: 48, tap: .openSheet, targetPage: "sh_sh_variant")
-        pDet.badge("Phân loại", x: pad + 56, y: 364, w: 84, h: 24, style: .outlinePill, tone: .neutral, tap: .openSheet, targetPage: "sh_sh_variant")
-        pDet.badge("Freeship Xtra", x: cw - pad - 82, y: 364, w: 102, h: 22, style: .softPill, tone: .cyan)
-        pDet.icon("chevron.right", x: cw - pad - 18, y: 364, size: 14, tone: .neutral)
+        // Lưới Sản Phẩm Mall
+        pMall.badge("Siêu phẩm chính hãng", x: pad + 82, y: 278, w: 162, h: 20, style: .plainText, tone: .red)
+        for idx in 0..<4 {
+            let r = idx / 2
+            let c = idx % 2
+            let px = (c == 0) ? (pad + pw / 2) : (cw - pad - pw / 2)
+            let py = 402.0 + Double(r) * 212.0
+            let gi = gridItems[idx]
+            pMall.frame(.productCard, x: px, y: py, w: pw, h: 200, radius: 12, tap: .navigatePage, targetPage: "sh_detail")
+            pMall.badge("MALL", x: px - pw / 2 + 34, y: py - 80, w: 54, h: 20, style: .solidPill, tone: .red)
+            pMall.badge(gi.0, x: px, y: py + 34, w: pw - 12, h: 19, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "sh_detail")
+            pMall.badge(gi.1, x: px - pw / 2 + 48, y: py + 62, w: 86, h: 20, style: .plainText, tone: .accent)
+            pMall.badge(gi.3, x: px + pw / 2 - 48, y: py + 82, w: 88, h: 18, style: .starRating, tone: .amber)
+        }
+        addShopeeDock(pMall, active: 1)
 
-        pDet.frame(.singleRow, x: midX, y: 424, w: fullW, h: 52)
-        pDet.frame(.avatarSmall, x: pad + 26, y: 424, w: 36, h: 36)
-        pDet.badge("Xem Shop", x: pad + 98, y: 424, w: 84, h: 26, style: .outlinePill, tone: .accent)
-        pDet.badge("Theo dõi", x: cw - pad - 54, y: 424, w: 84, h: 26, style: .solidPill, tone: .accent, tap: .toggleState, altText: "Đang theo dõi", altTone: .green)
+        // =====================================================================
+        // 3. SHOPEE LIVE (PHÒNG LIVE BÁN HÀNG TƯƠNG TÁC!)
+        // =====================================================================
+        let pLive = PageCraft(id: "sh_live", name: "Shopee Live", builtHeight: ch, topBleed: false, bottomBleed: true)
+        pLive.frame(.tallContainer, x: midX, y: (ch - dockH) / 2.0, w: cw, h: ch - dockH, radius: 0, border: .none, surface: .sunken)
 
-        // Thanh Mua Hàng Đáy
-        let buyY = ch - 46.0
-        pDet.frame(.singleRow, x: midX, y: buyY, w: fullW, h: 54, radius: 16)
-        pDet.icon("bubble.right.fill", x: pad + 26, y: buyY, size: 20, tone: .accent, tap: .showToast, toast: "Chat với Shop")
-        pDet.badge("Thêm vào giỏ", x: midX - 20, y: buyY, w: 112, h: 36, style: .outlinePill, tone: .accent, tap: .openSheet, targetPage: "sh_sh_variant")
-        pDet.badge("Mua ngay", x: cw - pad - 58, y: buyY, w: 98, h: 36, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "sh_sh_variant")
+        pLive.frame(.singleRow, x: pad + 92, y: 34, w: 174, h: 38, radius: 19, pin: .top)
+        pLive.badge("Anker Official", x: pad + 68, y: 34, w: 94, h: 18, style: .plainText, tone: .neutral, pin: .top)
+        pLive.badge("Theo dõi", x: pad + 144, y: 34, w: 62, h: 24, style: .solidPill, tone: .accent, tap: .toggleState, altText: "✓", altTone: .green, pin: .top)
+        pLive.badge("14.2K LIVE", x: cw - pad - 86, y: 34, w: 88, h: 24, style: .dotPill, tone: .red, motion: .pulse, pin: .top)
+        pLive.icon("xmark.circle.fill", x: cw - pad - 20, y: 34, size: 24, tone: .muted, tap: .navigatePage, targetPage: "sh_home", pin: .top)
 
-        // --- PAGE 3: GIỎ HÀNG ---
-        let pCart = PageCraft(id: "sh_cart", name: "Giỏ Hàng")
-        pCart.icon("chevron.left", x: pad + 14, y: 44, size: 20, tone: .neutral, tap: .goBack)
-        pCart.badge("Giỏ hàng", x: midX, y: 44, w: 96, h: 24, style: .plainText, tone: .neutral)
+        // Thẻ Sản Phẩm Đang Ghim Trên Live
+        pLive.frame(.richRow, x: midX, y: dockY - 178, w: fullW, h: 74, radius: 14, tap: .openSheet, targetPage: "sh_sh_variant", pin: .bottom)
+        pLive.badge("MALL", x: pad + 90, y: dockY - 196, w: 50, h: 18, style: .solidPill, tone: .red, pin: .bottom)
+        pLive.badge("Củ Sạc Anker 65W", x: pad + 144, y: dockY - 176, w: 152, h: 18, style: .plainText, tone: .neutral, pin: .bottom)
+        pLive.badge("299.000đ", x: pad + 106, y: dockY - 156, w: 80, h: 19, style: .plainText, tone: .accent, pin: .bottom)
+        pLive.badge("Mua ngay", x: cw - pad - 48, y: dockY - 176, w: 78, h: 30, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "sh_sh_variant", pin: .bottom)
 
-        pCart.frame(.richRow, x: midX, y: 122, w: fullW, h: 86)
-        pCart.icon("checkmark.square.fill", x: pad + 22, y: 122, size: 20, tone: .accent, tap: .toggleState, altSymbol: "square", altTone: .neutral)
-        pCart.badge("MALL", x: pad + 96, y: 102, w: 56, h: 20, style: .solidPill, tone: .red)
-        pCart.badge("Phân loại", x: pad + 110, y: 134, w: 80, h: 22, style: .outlinePill, tone: .neutral, tap: .openSheet, targetPage: "sh_sh_variant")
-        pCart.frame(.stepperBox, x: cw - pad - 52, y: 134, w: 88, h: 30)
+        pLive.badge("@linh: Săn được mã Freeship rùi!", x: pad + 114, y: dockY - 116, w: 214, h: 24, style: .softPill, tone: .neutral, pin: .bottom)
 
-        pCart.frame(.voucherTicket, x: midX, y: 222, w: fullW, h: 72, tap: .openSheet, targetPage: "sh_sh_voucher")
-        pCart.badge("Voucher", x: pad + 128, y: 210, w: 78, h: 22, style: .softPill, tone: .amber)
-        pCart.badge("Freeship Xtra", x: pad + 142, y: 238, w: 102, h: 20, style: .softPill, tone: .cyan)
-        pCart.icon("chevron.right", x: cw - pad - 18, y: 222, size: 14, tone: .neutral)
+        pLive.frame(.inputField, x: pad + (fullW - 102) / 2, y: dockY - 64, w: fullW - 102, h: 40, radius: 20, pin: .bottom, placeholder: "Bình luận cùng Shop...")
+        pLive.frame(.circleIcon, x: cw - pad - 68, y: dockY - 64, w: 40, h: 40, accent: true, border: .none, tap: .openSheet, targetPage: "sh_sh_variant", pin: .bottom)
+        pLive.icon("bag.fill", x: cw - pad - 68, y: dockY - 64, size: 19, tone: .onColor, tap: .openSheet, targetPage: "sh_sh_variant", pin: .bottom)
+        pLive.icon("heart", x: cw - pad - 22, y: dockY - 64, size: 26, tone: .red, tap: .toggleState, altSymbol: "heart.fill", altTone: .red, pin: .bottom)
+        addShopeeDock(pLive, active: 2)
 
-        pCart.badge("Thanh toán", x: midX, y: 318, w: fullW, h: 46, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sh_checkout")
+        // =====================================================================
+        // 4. CHI TIẾT SẢN PHẨM (CUỘN DỌC + THANH MUA HÀNG GHIM ĐÁY!)
+        // =====================================================================
+        let pDet = PageCraft(
+            id: "sh_detail", name: "Chi Tiết SP",
+            contentHeight: 830, builtHeight: ch,
+            topBleed: false, bottomBleed: true
+        )
+        pDet.frame(.media16x9, x: midX, y: 128, w: cw, h: 256, radius: 0, border: .none)
+        pDet.frame(.circleIcon, x: pad + 20, y: 34, w: 38, h: 38, border: .none, surface: .shadow, tap: .goBack, pin: .top)
+        pDet.icon("chevron.left", x: pad + 20, y: 34, size: 17, tone: .neutral, tap: .goBack, pin: .top)
+        pDet.frame(.circleIcon, x: cw - pad - 62, y: 34, w: 38, h: 38, border: .none, surface: .shadow, tap: .openSheet, targetPage: "sh_sh_share", pin: .top)
+        pDet.icon("arrowshape.turn.up.right.fill", x: cw - pad - 62, y: 34, size: 17, tone: .neutral, tap: .openSheet, targetPage: "sh_sh_share", pin: .top)
+        pDet.frame(.circleIcon, x: cw - pad - 20, y: 34, w: 38, h: 38, border: .none, surface: .shadow, tap: .navigatePage, targetPage: "sh_cart", pin: .top)
+        pDet.icon("cart.fill", x: cw - pad - 20, y: 34, size: 18, tone: .accent, tap: .navigatePage, targetPage: "sh_cart", pin: .top)
+        pDet.badge("3", x: cw - pad - 8, y: 20, w: 17, h: 17, style: .counterDot, tone: .red, pin: .top)
 
-        // --- PAGE 4: THANH TOÁN ---
-        let pChk = PageCraft(id: "sh_checkout", name: "Thanh Toán")
-        pChk.icon("chevron.left", x: pad + 14, y: 44, size: 20, tone: .neutral, tap: .goBack)
-        pChk.badge("Thanh toán", x: midX, y: 44, w: 112, h: 24, style: .plainText, tone: .neutral)
+        // Thẻ Giá & Tên Sản Phẩm
+        pDet.frame(.heroCard, x: midX, y: 332, w: fullW, h: 132, radius: 14)
+        pDet.badge("299.000đ", x: pad + 62, y: 290, w: 108, h: 28, style: .plainText, tone: .accent)
+        pDet.badge("599.000đ", x: pad + 150, y: 290, w: 74, h: 20, style: .strikePrice, tone: .muted)
+        pDet.badge("-50%", x: pad + 216, y: 290, w: 50, h: 22, style: .solidPill, tone: .red)
+        pDet.icon("heart", x: cw - pad - 24, y: 290, size: 22, tone: .muted, tap: .toggleState, altSymbol: "heart.fill", altTone: .red, toast: "Đã thêm vào Yêu thích ❤️")
+        pDet.badge("MALL", x: pad + 38, y: 326, w: 54, h: 20, style: .solidPill, tone: .red)
+        pDet.badge("Củ Sạc Nhanh Anker GaN 65W", x: pad + 178, y: 326, w: 212, h: 20, style: .plainText, tone: .neutral)
+        pDet.badge("4.9", x: pad + 64, y: 368, w: 104, h: 22, style: .starRating, tone: .amber)
+        pDet.badge("Đã bán 12.4k · Chính hãng", x: cw - pad - 92, y: 368, w: 162, h: 18, style: .plainText, tone: .muted)
 
-        pChk.frame(.singleRow, x: midX, y: 104, w: fullW, h: 54)
-        pChk.icon("mappin.and.ellipse", x: pad + 24, y: 104, size: 20, tone: .red)
-        pChk.badge("Địa chỉ", x: pad + 82, y: 104, w: 72, h: 22, style: .plainText, tone: .neutral)
-        pChk.icon("chevron.right", x: cw - pad - 18, y: 104, size: 14, tone: .neutral)
+        // Voucher + Phân Loại + Vận Chuyển
+        pDet.frame(.singleRow, x: midX, y: 432, w: fullW, h: 48, radius: 12, tap: .openSheet, targetPage: "sh_sh_voucher")
+        pDet.icon("ticket.fill", x: pad + 22, y: 432, size: 18, tone: .amber)
+        pDet.badge("Voucher của Shop", x: pad + 106, y: 432, w: 126, h: 19, style: .plainText, tone: .neutral)
+        pDet.badge("Giảm 30K", x: cw - pad - 68, y: 432, w: 78, h: 22, style: .softPill, tone: .red)
+        pDet.icon("chevron.right", x: cw - pad - 16, y: 432, size: 14, tone: .muted)
 
-        pChk.frame(.singleRow, x: midX, y: 170, w: fullW, h: 52)
-        pChk.icon("box.truck.fill", x: pad + 26, y: 170, size: 20, tone: .green)
-        pChk.badge("Vận chuyển", x: pad + 96, y: 170, w: 92, h: 22, style: .plainText, tone: .neutral)
-        pChk.badge("Nhanh", x: cw - pad - 44, y: 170, w: 66, h: 22, style: .softPill, tone: .cyan)
+        pDet.frame(.singleRow, x: midX, y: 490, w: fullW, h: 48, radius: 12, tap: .openSheet, targetPage: "sh_sh_variant")
+        pDet.badge("Chọn Phân loại (Đen · Trắng)", x: pad + 114, y: 490, w: 202, h: 19, style: .plainText, tone: .neutral, tap: .openSheet, targetPage: "sh_sh_variant")
+        pDet.icon("chevron.right", x: cw - pad - 16, y: 490, size: 14, tone: .muted)
 
-        pChk.frame(.singleRow, x: midX, y: 234, w: fullW, h: 52, tap: .openSheet, targetPage: "sh_sh_voucher")
-        pChk.icon("ticket.fill", x: pad + 26, y: 234, size: 20, tone: .amber)
-        pChk.badge("Voucher", x: pad + 88, y: 234, w: 76, h: 22, style: .softPill, tone: .amber)
-        pChk.icon("chevron.right", x: cw - pad - 18, y: 234, size: 14, tone: .neutral)
+        pDet.frame(.singleRow, x: midX, y: 548, w: fullW, h: 48, radius: 12)
+        pDet.icon("box.truck.fill", x: pad + 22, y: 548, size: 18, tone: .green)
+        pDet.badge("Freeship Xtra · Giao Nhanh 2h", x: pad + 144, y: 548, w: 198, h: 19, style: .plainText, tone: .green)
 
-        pChk.frame(.singleRow, x: midX, y: 298, w: fullW, h: 52)
-        pChk.icon("wallet.pass.fill", x: pad + 26, y: 298, size: 20, tone: .accent)
-        pChk.badge("ShopeePay", x: pad + 98, y: 298, w: 92, h: 22, style: .softPill, tone: .accent)
-        pChk.badge("Tiền mặt", x: cw - pad - 54, y: 298, w: 80, h: 22, style: .outlinePill, tone: .neutral)
+        // Thông Tin Shop
+        pDet.frame(.singleRow, x: midX, y: 616, w: fullW, h: 66, radius: 14)
+        pDet.frame(.avatarStory, x: pad + 32, y: 616, w: 44, h: 44)
+        pDet.badge("Anker Official Store", x: pad + 132, y: 604, w: 146, h: 19, style: .plainText, tone: .neutral)
+        pDet.badge("Shopee Mall · Online", x: pad + 128, y: 628, w: 138, h: 16, style: .plainText, tone: .green)
+        pDet.badge("Theo dõi", x: cw - pad - 48, y: 616, w: 78, h: 28, style: .solidPill, tone: .accent, tap: .toggleState, altText: "Đã theo dõi", altTone: .green)
 
-        pChk.badge("Đặt hàng", x: midX, y: 382, w: fullW, h: 46, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sh_orders", toast: "Đặt hàng thành công")
+        // Đánh Giá
+        pDet.frame(.singleRow, x: midX, y: 702, w: fullW, h: 78, radius: 14)
+        pDet.badge("Đánh giá sản phẩm (3.2k)", x: pad + 98, y: 684, w: 176, h: 19, style: .plainText, tone: .neutral)
+        pDet.badge("4.9", x: pad + 64, y: 716, w: 104, h: 22, style: .starRating, tone: .amber)
+        pDet.badge("Giao hàng siêu nhanh, sạc mát!", x: cw - pad - 96, y: 716, w: 172, h: 17, style: .plainText, tone: .muted)
 
-        // --- PAGE 5: TÔI & ĐƠN MUA ---
-        let pOrd = PageCraft(id: "sh_orders", name: "Đơn Mua")
-        pOrd.frame(.headerBar, x: midX, y: 66, w: fullW, h: 86, accent: true, radius: 18)
-        pOrd.frame(.avatarStory, x: pad + 34, y: 66, w: 48, h: 48)
-        pOrd.badge("Yêu thích+", x: pad + 114, y: 66, w: 88, h: 24, style: .solidPill, tone: .red)
+        // Thanh Mua Hàng Ghim Đáy Shopee (Chat · Thêm Giỏ · Mua Ngay)
+        pDet.frame(.tabBarFlush, x: midX, y: ch - 30, w: cw, h: 60, radius: 0, border: .none, pin: .bottom)
+        pDet.icon("bubble.right.fill", x: pad + 24, y: ch - 30, size: 22, tone: .accent, tap: .showToast, toast: "Chat với Anker Official", pin: .bottom)
+        pDet.badge("Thêm vào giỏ", x: midX - 18, y: ch - 30, w: 122, h: 38, style: .outlinePill, tone: .accent, tap: .openSheet, targetPage: "sh_sh_variant", pin: .bottom)
+        pDet.badge("Mua ngay", x: cw - pad - 60, y: ch - 30, w: 108, h: 38, style: .solidPill, tone: .accent, tap: .openSheet, targetPage: "sh_sh_variant", pin: .bottom)
+
+        // =====================================================================
+        // 5. GIỎ HÀNG SHOPEE (CHECKBOX + STEPPER + THANH THANH TOÁN GHIM ĐÁY!)
+        // =====================================================================
+        let pCart = PageCraft(
+            id: "sh_cart", name: "Giỏ Hàng",
+            contentHeight: 680, builtHeight: ch,
+            topBleed: true, bottomBleed: true
+        )
+        addShopeeTopBar(pCart, title: "Giỏ hàng (3)")
+
+        let cartItems = [
+            ("Anker Official", "Củ Sạc Nhanh 65W", "Phân loại: Đen", "299.000đ", true),
+            ("Keychron Mall", "Bàn Phím Cơ Mini", "Phân loại: Trắng", "549.000đ", true),
+            ("Baseus VN", "Cáp Type-C 100W", "Phân loại: 2 mét", "89.000đ", false)
+        ]
+        for (i, ci) in cartItems.enumerated() {
+            let cy = 114.0 + Double(i) * 116.0
+            pCart.frame(.heroCard, x: midX, y: cy, w: fullW, h: 104, radius: 14)
+            pCart.icon(ci.4 ? "checkmark.square.fill" : "square", x: pad + 20, y: cy, size: 20, tone: ci.4 ? .accent : .muted, tap: .toggleState, altSymbol: ci.4 ? "square" : "checkmark.square.fill", altTone: .accent)
+            pCart.badge("MALL", x: pad + 68, y: cy - 30, w: 50, h: 18, style: .solidPill, tone: .red)
+            pCart.badge(ci.0, x: pad + 150, y: cy - 30, w: 104, h: 18, style: .plainText, tone: .muted)
+            pCart.badge(ci.1, x: pad + 124, y: cy - 4, w: 164, h: 19, style: .plainText, tone: .neutral, tap: .navigatePage, targetPage: "sh_detail")
+            pCart.badge(ci.2, x: pad + 98, y: cy + 22, w: 112, h: 20, style: .softPill, tone: .muted, tap: .openSheet, targetPage: "sh_sh_variant")
+            pCart.badge(ci.3, x: cw - pad - 48, y: cy - 12, w: 80, h: 20, style: .plainText, tone: .accent)
+            pCart.frame(.stepperBox, x: cw - pad - 50, y: cy + 22, w: 84, h: 28)
+        }
+
+        pCart.frame(.voucherTicket, x: midX, y: 454, w: fullW, h: 74, radius: 14, tap: .openSheet, targetPage: "sh_sh_voucher")
+        pCart.badge("Shopee Voucher · Freeship", x: pad + 174, y: 444, w: 180, h: 19, style: .plainText, tone: .neutral)
+        pCart.badge("Chọn mã giảm -30K", x: pad + 154, y: 468, w: 142, h: 18, style: .softPill, tone: .amber)
+        pCart.icon("chevron.right", x: cw - pad - 16, y: 454, size: 14, tone: .muted)
+
+        // Thanh Chốt Giỏ Hàng Ghim Đáy
+        pCart.frame(.tabBarFlush, x: midX, y: ch - 32, w: cw, h: 64, radius: 0, border: .none, pin: .bottom)
+        pCart.badge("Tổng: 848.000đ", x: pad + 82, y: ch - 32, w: 144, h: 22, style: .plainText, tone: .accent, pin: .bottom)
+        pCart.badge("Mua hàng (2)", x: cw - pad - 68, y: ch - 32, w: 122, h: 42, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sh_checkout", pin: .bottom)
+
+        // =====================================================================
+        // 6. THANH TOÁN & ĐẶT HÀNG
+        // =====================================================================
+        let pChk = PageCraft(
+            id: "sh_checkout", name: "Thanh Toán",
+            contentHeight: 740, builtHeight: ch,
+            topBleed: true, bottomBleed: true
+        )
+        addShopeeTopBar(pChk, title: "Thanh toán")
+
+        pChk.frame(.singleRow, x: midX, y: 102, w: fullW, h: 70, radius: 14)
+        pChk.icon("mappin.and.ellipse", x: pad + 22, y: 102, size: 20, tone: .red)
+        pChk.badge("Huỳnh Nguyễn · 0988 ••• 686", x: pad + 148, y: 88, w: 206, h: 19, style: .plainText, tone: .neutral)
+        pChk.badge("Cẩm Giàng, Hải Dương", x: pad + 124, y: 114, w: 158, h: 16, style: .plainText, tone: .muted)
+        pChk.icon("chevron.right", x: cw - pad - 16, y: 102, size: 14, tone: .muted)
+
+        pChk.frame(.richRow, x: midX, y: 188, w: fullW, h: 78, radius: 14)
+        pChk.badge("MALL", x: pad + 92, y: 168, w: 50, h: 18, style: .solidPill, tone: .red)
+        pChk.badge("Củ Sạc Anker 65W × 2", x: pad + 146, y: 192, w: 164, h: 19, style: .plainText, tone: .neutral)
+        pChk.badge("598.000đ", x: cw - pad - 48, y: 192, w: 80, h: 20, style: .plainText, tone: .accent)
+
+        pChk.frame(.singleRow, x: midX, y: 266, w: fullW, h: 52, radius: 14)
+        pChk.icon("box.truck.fill", x: pad + 24, y: 266, size: 19, tone: .green)
+        pChk.badge("Giao Hàng Nhanh", x: pad + 108, y: 266, w: 130, h: 19, style: .plainText, tone: .neutral)
+        pChk.badge("Freeship 0đ", x: cw - pad - 54, y: 266, w: 88, h: 22, style: .softPill, tone: .green)
+
+        pChk.frame(.singleRow, x: midX, y: 328, w: fullW, h: 52, radius: 14, tap: .openSheet, targetPage: "sh_sh_voucher")
+        pChk.icon("ticket.fill", x: pad + 24, y: 328, size: 19, tone: .amber)
+        pChk.badge("Shopee Voucher", x: pad + 104, y: 328, w: 122, h: 19, style: .plainText, tone: .neutral)
+        pChk.badge("-30.000đ", x: cw - pad - 56, y: 328, w: 74, h: 22, style: .softPill, tone: .red)
+        pChk.icon("chevron.right", x: cw - pad - 16, y: 328, size: 14, tone: .muted)
+
+        pChk.frame(.singleRow, x: midX, y: 392, w: fullW, h: 52, radius: 14)
+        pChk.icon("wallet.pass.fill", x: pad + 24, y: 392, size: 19, tone: .accent)
+        pChk.badge("Ví ShopeePay · 2.45M", x: pad + 124, y: 392, w: 162, h: 19, style: .plainText, tone: .neutral)
+        pChk.icon("checkmark.circle.fill", x: cw - pad - 20, y: 392, size: 20, tone: .accent, tap: .toggleState, altSymbol: "circle", altTone: .muted)
+
+        pChk.frame(.singleRow, x: midX, y: 454, w: fullW, h: 52, radius: 14)
+        pChk.icon("banknote.fill", x: pad + 24, y: 454, size: 19, tone: .green)
+        pChk.badge("Thanh toán khi nhận hàng (COD)", x: pad + 152, y: 454, w: 214, h: 18, style: .plainText, tone: .neutral)
+        pChk.icon("circle", x: cw - pad - 20, y: 454, size: 20, tone: .muted, tap: .toggleState, altSymbol: "checkmark.circle.fill", altTone: .accent)
+
+        pChk.frame(.sunkenPanel, x: midX, y: 552, w: fullW, h: 112, radius: 14)
+        pChk.badge("Tổng tiền hàng", x: pad + 64, y: 520, w: 112, h: 18, style: .plainText, tone: .muted)
+        pChk.badge("598.000đ", x: cw - pad - 48, y: 520, w: 80, h: 18, style: .plainText, tone: .neutral)
+        pChk.badge("Voucher giảm giá", x: pad + 68, y: 550, w: 120, h: 18, style: .plainText, tone: .muted)
+        pChk.badge("-30.000đ", x: cw - pad - 46, y: 550, w: 76, h: 18, style: .plainText, tone: .green)
+        pChk.badge("Tổng thanh toán", x: pad + 68, y: 584, w: 122, h: 20, style: .plainText, tone: .neutral)
+        pChk.badge("568.000đ", x: cw - pad - 50, y: 584, w: 86, h: 22, style: .plainText, tone: .accent)
+
+        // Thanh Đặt Hàng Ghim Đáy
+        pChk.frame(.tabBarFlush, x: midX, y: ch - 32, w: cw, h: 64, radius: 0, border: .none, pin: .bottom)
+        pChk.badge("Tổng: 568.000đ", x: pad + 82, y: ch - 32, w: 144, h: 22, style: .plainText, tone: .accent, pin: .bottom)
+        pChk.badge("Đặt hàng", x: cw - pad - 66, y: ch - 32, w: 118, h: 42, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sh_order_done", toast: "Đặt hàng thành công ✓", pin: .bottom)
+
+        // =====================================================================
+        // 7. ĐẶT HÀNG THÀNH CÔNG
+        // =====================================================================
+        let pDone = PageCraft(id: "sh_order_done", name: "Đặt Thành Công", builtHeight: ch, topBleed: true, bottomBleed: false)
+        pDone.frame(.headerBar, x: midX, y: 58, w: cw, h: 116, accent: true, radius: 24, border: .none, pin: .top)
+        pDone.icon("checkmark.seal.fill", x: midX, y: 40, size: 42, tone: .onColor, pin: .top)
+        pDone.badge("Đặt hàng thành công!", x: midX, y: 80, w: 196, h: 24, style: .plainText, tone: .onColor, pin: .top)
+
+        pDone.frame(.receiptCard, x: midX, y: 254, w: fullW, h: 288, radius: 16)
+        pDone.badge("568.000đ", x: midX, y: 152, w: 156, h: 30, style: .plainText, tone: .accent)
+        pDone.badge("Freeship 0đ", x: midX, y: 184, w: 94, h: 22, style: .softPill, tone: .green)
+        pDone.badge("Mã đơn hàng", x: pad + 58, y: 262, w: 98, h: 18, style: .plainText, tone: .muted)
+        pDone.badge("SP26122589", x: cw - pad - 60, y: 262, w: 104, h: 20, style: .plainText, tone: .neutral)
+        pDone.badge("Thanh toán", x: pad + 54, y: 298, w: 88, h: 18, style: .plainText, tone: .muted)
+        pDone.badge("Ví ShopeePay", x: cw - pad - 62, y: 298, w: 108, h: 20, style: .plainText, tone: .accent)
+        pDone.badge("Dự kiến giao", x: pad + 58, y: 334, w: 96, h: 18, style: .plainText, tone: .muted)
+        pDone.badge("27/12/2026", x: cw - pad - 56, y: 334, w: 94, h: 20, style: .plainText, tone: .green)
+
+        let halfW = (fullW - 10) / 2.0
+        pDone.badge("Xem Đơn mua", x: pad + halfW / 2, y: ch - 42, w: halfW, h: 44, style: .outlinePill, tone: .accent, tap: .navigatePage, targetPage: "sh_orders", pin: .bottom)
+        pDone.badge("Mua tiếp", x: cw - pad - halfW / 2, y: ch - 42, w: halfW, h: 44, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sh_home", pin: .bottom)
+
+        // =====================================================================
+        // 8. THÔNG BÁO SHOPEE
+        // =====================================================================
+        let pNoti = PageCraft(id: "sh_noti", name: "Thông Báo", builtHeight: ch, topBleed: true, bottomBleed: true)
+        pNoti.frame(.headerBar, x: midX, y: 27, w: cw, h: 54, accent: true, radius: 0, border: .none, pin: .top)
+        pNoti.badge("Thông báo", x: pad + 56, y: 27, w: 104, h: 22, style: .plainText, tone: .onColor, pin: .top)
+        pNoti.icon("cart.fill", x: cw - pad - 16, y: 27, size: 20, tone: .onColor, tap: .navigatePage, targetPage: "sh_cart", pin: .top)
+
+        let shNotis = [
+            ("Đơn #SP26122589 đang giao đến bạn", "10 phút trước · Vận chuyển", "sh_orders"),
+            ("Flash Sale 12H mở deal giảm 50%", "1 giờ trước · Khuyến mãi", "sh_home"),
+            ("Tặng bạn 2 mã Freeship Xtra 0đ", "Hôm nay · Kho Voucher", "sh_sh_voucher"),
+            ("Shopee Mall Sale Đồ Công Nghệ", "Hôm qua · Mall", "sh_mall")
+        ]
+        for (i, n) in shNotis.enumerated() {
+            let ny = 104.0 + Double(i) * 82.0
+            let isSheet = n.2.hasPrefix("sh_sh")
+            let act: StudioTapActionType = isSheet ? .openSheet : .navigatePage
+            pNoti.frame(.richRow, x: midX, y: ny, w: fullW, h: 70, radius: 14, tap: act, targetPage: n.2)
+            pNoti.icon("bell.fill", x: pad + 33, y: ny, size: 20, tone: i == 0 ? .green : .accent)
+            pNoti.badge(n.0, x: pad + 172, y: ny - 10, w: 214, h: 19, style: .plainText, tone: .neutral, tap: act, targetPage: n.2)
+            pNoti.badge(n.1, x: pad + 148, y: ny + 14, w: 168, h: 16, style: .plainText, tone: .muted)
+        }
+        addShopeeDock(pNoti, active: 3)
+
+        // =====================================================================
+        // 9. TÔI & ĐƠN MUA (CUỘN DỌC 800pt · HEADER CAM TRÀN VIỀN!)
+        // =====================================================================
+        let pOrd = PageCraft(
+            id: "sh_orders", name: "Tôi · Đơn Mua",
+            contentHeight: 800, builtHeight: ch,
+            topBleed: true, bottomBleed: true
+        )
+        pOrd.frame(.headerBar, x: midX, y: 52, w: cw, h: 104, accent: true, radius: 18, border: .none, pin: .top)
+        pOrd.frame(.avatarStory, x: pad + 34, y: 52, w: 54, h: 54, pin: .top)
+        pOrd.badge("HUYNH NGUYEN", x: pad + 132, y: 36, w: 140, h: 22, style: .plainText, tone: .onColor, pin: .top)
+        pOrd.badge("Bạch Kim", x: pad + 106, y: 64, w: 74, h: 22, style: .solidPill, tone: .amber, pin: .top)
+        pOrd.icon("cart.fill", x: cw - pad - 50, y: 40, size: 20, tone: .onColor, tap: .navigatePage, targetPage: "sh_cart", pin: .top)
+        pOrd.icon("bubble.right.fill", x: cw - pad - 16, y: 40, size: 20, tone: .onColor, tap: .navigatePage, targetPage: "sh_noti", pin: .top)
 
         // 4 Trạng Thái Đơn Mua
+        pOrd.frame(.mediumBanner, x: midX, y: 164, w: fullW, h: 88, radius: 14)
         let stItems: [(String, String, StudioSemanticTone)] = [
             ("doc.text.fill", "Chờ xác nhận", .amber),
             ("shippingbox.fill", "Chờ lấy hàng", .cyan),
@@ -1521,53 +2464,100 @@ enum AppTemplateBuilder {
             ("star.fill", "Đánh giá", .amber)
         ]
         for (i, st) in stItems.enumerated() {
-            let sx = pad + Double(i) * (sw + gap) + sw / 2
-            pOrd.frame(.shortcutTile, x: sx, y: 162, w: sw, h: 68)
-            pOrd.icon(st.0, x: sx, y: 150, size: 22, tone: st.2)
-            pOrd.badge(st.1, x: sx, y: 180, w: sw - 2, h: 16, style: .plainText, tone: .neutral)
+            let sx = pad + 5 + svcW * (Double(i) + 0.5)
+            pOrd.icon(st.0, x: sx, y: 152, size: 22, tone: st.2)
+            pOrd.badge(st.1, x: sx, y: 182, w: svcW - 2, h: 14, style: .plainText, tone: .neutral)
         }
 
         // Thẻ Theo Dõi Đơn Đang Giao
-        pOrd.frame(.heroCard, x: midX, y: 288, w: fullW, h: 146)
-        pOrd.badge("Đang giao", x: pad + 62, y: 242, w: 96, h: 24, style: .dotPill, tone: .green, motion: .pulse)
-        pOrd.badge("Freeship", x: cw - pad - 52, y: 242, w: 78, h: 22, style: .softPill, tone: .green)
-        pOrd.frame(.progressThin, x: midX, y: 286, w: fullW - 32, h: 14, motion: .progressRun)
-        pOrd.badge("Đã giao", x: pad + 54, y: 330, w: 82, h: 28, style: .softPill, tone: .green, tap: .showToast, toast: "Xác nhận đã nhận hàng")
-        pOrd.badge("Đã hủy", x: cw - pad - 52, y: 330, w: 78, h: 28, style: .softPill, tone: .red, tap: .openAlert, altText: "Hủy đơn mua?", toast: "Xác nhận hủy đơn hàng này")
+        pOrd.frame(.heroCard, x: midX, y: 294, w: fullW, h: 142, radius: 14)
+        pOrd.badge("Đang giao · #SP26122589", x: pad + 102, y: 248, w: 184, h: 24, style: .dotPill, tone: .green, motion: .pulse)
+        pOrd.badge("Freeship", x: cw - pad - 46, y: 248, w: 74, h: 22, style: .softPill, tone: .green)
+        pOrd.frame(.progressThin, x: midX, y: 290, w: fullW - 28, h: 12, motion: .progressRun)
+        pOrd.badge("Đã nhận hàng", x: pad + 68, y: 334, w: 112, h: 30, style: .solidPill, tone: .accent, tap: .showToast, toast: "Cảm ơn bạn đã xác nhận nhận hàng ✓")
+        pOrd.badge("Hủy đơn", x: cw - pad - 52, y: 334, w: 82, h: 30, style: .outlinePill, tone: .red, tap: .openAlert, targetPage: "sh_home", altText: "Hủy đơn hàng này?", toast: "Xác nhận gửi yêu cầu hủy đơn #SP26122589.")
+
+        // Tiện Ích Của Tôi
+        let shUtils: [(String, String, String, StudioSemanticTone, String)] = [
+            ("wallet.pass.fill", "Ví ShopeePay", "2.450.000đ", .accent, "sh_checkout"),
+            ("ticket.fill", "Kho Voucher", "12 mã mới", .amber, "sh_sh_voucher"),
+            ("sparkles", "Shopee Xu", "18.500 Xu", .amber, "sh_home"),
+            ("heart.fill", "Đã thích", "24 sản phẩm", .red, "sh_detail"),
+            ("headphones", "Trung tâm Trợ giúp", "24/7", .green, "sh_noti")
+        ]
+        for (i, u) in shUtils.enumerated() {
+            let uy = 414.0 + Double(i) * 62.0
+            let isSheet = u.4.hasPrefix("sh_sh")
+            let act: StudioTapActionType = isSheet ? .openSheet : .navigatePage
+            pOrd.frame(.singleRow, x: midX, y: uy, w: fullW, h: 52, radius: 12, tap: act, targetPage: u.4)
+            pOrd.icon(u.0, x: pad + 24, y: uy, size: 19, tone: u.3)
+            pOrd.badge(u.1, x: pad + 112, y: uy, w: 136, h: 19, style: .plainText, tone: .neutral, tap: act, targetPage: u.4)
+            pOrd.badge(u.2, x: cw - pad - 68, y: uy, w: 92, h: 18, style: .plainText, tone: .muted)
+            pOrd.icon("chevron.right", x: cw - pad - 16, y: uy, size: 14, tone: .muted)
+        }
         addShopeeDock(pOrd, active: 4)
 
-        // --- SHEET 1: CHỌN PHÂN LOẠI ---
-        let shVar = PageCraft(id: "sh_sh_variant", name: "Phân Loại", kind: .sheet, sheetHeight: 310)
-        shVar.frame(.iconBoxLarge, x: pad + 36, y: 58, w: 56, h: 56)
-        shVar.badge("Còn hàng", x: pad + 114, y: 48, w: 82, h: 22, style: .softPill, tone: .green)
-        shVar.badge("Phân loại", x: pad + 114, y: 74, w: 82, h: 22, style: .outlinePill, tone: .neutral)
-        shVar.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .neutral, tap: .goBack)
+        // =====================================================================
+        // 3 BẢNG TRƯỢT TƯƠNG TÁC
+        // =====================================================================
+        let shVar = PageCraft(id: "sh_sh_variant", name: "Chọn Phân Loại", kind: .sheet, sheetHeight: 340)
+        shVar.frame(.iconBoxLarge, x: pad + 34, y: 60, w: 56, h: 56, radius: 10)
+        shVar.badge("299.000đ", x: pad + 114, y: 48, w: 94, h: 24, style: .plainText, tone: .accent)
+        shVar.badge("Kho: 482 · Còn hàng", x: pad + 138, y: 74, w: 142, h: 18, style: .softPill, tone: .green)
+        shVar.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .muted, tap: .goBack)
 
-        shVar.badge("MALL", x: pad + 44, y: 132, w: 68, h: 30, style: .solidPill, tone: .red, tap: .toggleState, altText: "Đã chọn", altTone: .green)
-        shVar.badge("Chính hãng", x: pad + 144, y: 132, w: 108, h: 30, style: .iconPill, tone: .red, symbol: "checkmark.seal.fill")
+        shVar.badge("Màu sắc", x: pad + 42, y: 112, w: 74, h: 18, style: .plainText, tone: .muted)
+        shVar.badge("Đen", x: pad + 44, y: 144, w: 68, h: 30, style: .solidPill, tone: .accent, tap: .toggleState, altText: "✓ Đen", altTone: .green)
+        shVar.badge("Trắng", x: pad + 122, y: 144, w: 72, h: 30, style: .outlinePill, tone: .neutral, tap: .toggleState, altText: "✓ Trắng", altTone: .accent)
+        shVar.badge("Xanh", x: pad + 202, y: 144, w: 72, h: 30, style: .outlinePill, tone: .neutral, tap: .toggleState, altText: "✓ Xanh", altTone: .accent)
 
-        shVar.badge("Số lượng", x: pad + 46, y: 186, w: 80, h: 22, style: .plainText, tone: .neutral)
-        shVar.frame(.stepperBox, x: cw - pad - 52, y: 186, w: 94, h: 32)
+        shVar.badge("Số lượng", x: pad + 46, y: 200, w: 80, h: 20, style: .plainText, tone: .neutral)
+        shVar.frame(.stepperBox, x: cw - pad - 50, y: 200, w: 90, h: 32)
 
-        shVar.badge("Thêm vào giỏ", x: pad + (fullW - 10) / 4, y: 248, w: (fullW - 10) / 2, h: 42, style: .outlinePill, tone: .accent, tap: .navigatePage, targetPage: "sh_cart")
-        shVar.badge("Mua ngay", x: cw - pad - (fullW - 10) / 4, y: 248, w: (fullW - 10) / 2, h: 42, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sh_checkout")
+        shVar.badge("Thêm vào giỏ", x: pad + halfW / 2, y: 274, w: halfW, h: 44, style: .outlinePill, tone: .accent, tap: .navigatePage, targetPage: "sh_cart", toast: "Đã thêm vào giỏ hàng ✓")
+        shVar.badge("Mua ngay", x: cw - pad - halfW / 2, y: 274, w: halfW, h: 44, style: .solidPill, tone: .accent, tap: .navigatePage, targetPage: "sh_checkout")
 
-        // --- SHEET 2: SHOPEE VOUCHER ---
-        let shVou = PageCraft(id: "sh_sh_voucher", name: "Shopee Voucher", kind: .sheet, sheetHeight: 310)
-        shVou.badge("Voucher", x: pad + 48, y: 34, w: 82, h: 24, style: .softPill, tone: .amber)
-        shVou.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .neutral, tap: .goBack)
+        let shVou = PageCraft(id: "sh_sh_voucher", name: "Shopee Voucher", kind: .sheet, sheetHeight: 350)
+        shVou.badge("Chọn Shopee Voucher", x: pad + 90, y: 34, w: 168, h: 22, style: .plainText, tone: .neutral)
+        shVou.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .muted, tap: .goBack)
 
-        shVou.frame(.voucherTicket, x: midX, y: 102, w: fullW, h: 70)
-        shVou.badge("Freeship Xtra", x: pad + 142, y: 102, w: 106, h: 24, style: .softPill, tone: .cyan)
-        shVou.icon("checkmark.circle.fill", x: cw - pad - 24, y: 102, size: 22, tone: .accent, tap: .toggleState, altSymbol: "circle", altTone: .neutral)
+        let shVous: [(String, String, StudioSemanticTone, Bool)] = [
+            ("Freeship Xtra · Giảm 30K ship", "Freeship", .green, true),
+            ("Giảm 30K đơn từ 199K", "Voucher", .red, false),
+            ("Hoàn 15% Shopee Xu", "Hoàn Xu", .amber, false)
+        ]
+        for (i, v) in shVous.enumerated() {
+            let vy = 98.0 + Double(i) * 74.0
+            shVou.frame(.voucherTicket, x: midX, y: vy, w: fullW, h: 64, radius: 12)
+            shVou.badge(v.0, x: pad + 174, y: vy - 10, w: 176, h: 18, style: .plainText, tone: .neutral)
+            shVou.badge(v.1, x: pad + 124, y: vy + 14, w: 76, h: 18, style: .softPill, tone: v.2)
+            shVou.icon(v.3 ? "checkmark.circle.fill" : "circle", x: cw - pad - 20, y: vy, size: 20, tone: v.3 ? .accent : .muted, tap: .toggleState, altSymbol: v.3 ? "circle" : "checkmark.circle.fill", altTone: .accent)
+        }
+        shVou.badge("Đồng ý", x: midX, y: 298, w: fullW - 6, h: 42, style: .solidPill, tone: .accent, tap: .goBack, toast: "Đã áp dụng Shopee Voucher ✓")
 
-        shVou.frame(.voucherTicket, x: midX, y: 182, w: fullW, h: 70)
-        shVou.badge("Hoàn tiền", x: pad + 132, y: 182, w: 88, h: 24, style: .softPill, tone: .cyan)
-        shVou.icon("circle", x: cw - pad - 24, y: 182, size: 22, tone: .neutral, tap: .toggleState, altSymbol: "checkmark.circle.fill", altTone: .accent)
+        let shShare = PageCraft(id: "sh_sh_share", name: "Chia Sẻ SP", kind: .sheet, sheetHeight: 250)
+        shShare.badge("Chia sẻ sản phẩm", x: pad + 78, y: 34, w: 146, h: 22, style: .plainText, tone: .neutral)
+        shShare.icon("xmark", x: cw - pad - 16, y: 34, size: 18, tone: .muted, tap: .goBack)
+        let shActs: [(String, String, StudioSemanticTone)] = [
+            ("doc.on.doc.fill", "Sao chép link", .accent),
+            ("paperplane.fill", "Gửi bạn bè", .cyan),
+            ("bubble.right.fill", "Tin nhắn", .green),
+            ("arrowshape.turn.up.right.fill", "Khác", .amber)
+        ]
+        let s4 = fullW / 4.0
+        for (i, a) in shActs.enumerated() {
+            let ax = pad + s4 * (Double(i) + 0.5)
+            shShare.frame(.circleIcon, x: ax, y: 102, w: 46, h: 46, border: .none, surface: .sunken, tap: .goBack, toast: "Đã chọn: \(a.1) ✓")
+            shShare.icon(a.0, x: ax, y: 102, size: 20, tone: a.2, tap: .goBack, toast: "Đã chọn: \(a.1) ✓")
+            shShare.badge(a.1, x: ax, y: 142, w: s4 - 2, h: 16, style: .plainText, tone: .neutral)
+        }
+        shShare.badge("Đóng", x: midX, y: 196, w: fullW - 10, h: 40, style: .outlinePill, tone: .neutral, tap: .goBack)
 
-        shVou.badge("Xác nhận", x: midX, y: 254, w: fullW - 12, h: 42, style: .solidPill, tone: .accent, tap: .goBack)
-
-        return [pHome.build(), pDet.build(), pCart.build(), pChk.build(), pOrd.build(), shVar.build(), shVou.build()]
+        return [
+            pHome.build(), pMall.build(), pLive.build(), pDet.build(), pCart.build(),
+            pChk.build(), pDone.build(), pNoti.build(), pOrd.build(),
+            shVar.build(), shVou.build(), shShare.build()
+        ]
     }
 
     // =========================================================================

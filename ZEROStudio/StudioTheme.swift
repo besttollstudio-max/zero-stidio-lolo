@@ -131,17 +131,27 @@ struct StudioThemePack: Identifiable, Equatable {
     var mutedText: Color { Color(studioHex: mutedTextHex) }
     var accentText: Color { Color(studioHex: accentTextHex) }
     var secondText: Color { Color(studioHex: secondTextHex) }
+
+    var headerTopColor: Color {
+        switch id {
+        case "momo_pink":   return Color(studioHex: "#A50064")
+        case "service_pro": return Color(studioHex: "#1D4ED8")
+        case "super_green": return Color(studioHex: "#00A047")
+        case "ecom_orange": return Color(studioHex: "#DF3B1C")
+        default:            return accent
+        }
+    }
 }
 
 enum StudioThemeCatalog {
     private static let servicePacks: [StudioThemePack] = [
         StudioThemePack(
             id: "service_pro", group: .service, name: "Dịch Vụ Pro", badge: "SMM",
-            subtitle: "App đặt đơn dịch vụ · Xanh điện tử & chốt đơn", isLight: false,
-            bgHex: "#09101D", cardHex: "#111B2E", sunkenHex: "#0C1424", elevatedHex: "#182640",
-            accentHex: "#3B82F6", secondHex: "#22C55E", borderHex: "#233554",
-            primaryTextHex: "#F8FAFC", mutedTextHex: "#8EA4C8", accentTextHex: "#080A0E", secondTextHex: "#080A0E",
-            defaultRadius: 16, defaultBorder: .thin, defaultSurface: .flat
+            subtitle: "App đặt đơn dịch vụ · Xanh điện tử tràn viền 1-1", isLight: false,
+            bgHex: "#0B1120", cardHex: "#131C31", sunkenHex: "#0E1629", elevatedHex: "#1A2742",
+            accentHex: "#3B82F6", secondHex: "#22C55E", borderHex: "#1F2D4A",
+            primaryTextHex: "#F8FAFC", mutedTextHex: "#8FA3C4", accentTextHex: "#FFFFFF", secondTextHex: "#080A0E",
+            defaultRadius: 14, defaultBorder: .thin, defaultSurface: .flat
         ),
         StudioThemePack(
             id: "momo_pink", group: .service, name: "Ví MoMo", badge: "MOMO",
@@ -153,19 +163,19 @@ enum StudioThemeCatalog {
         ),
         StudioThemePack(
             id: "super_green", group: .service, name: "Grab Xanh", badge: "GRAB",
-            subtitle: "Siêu app gọi xe & giao nhanh · Xanh lá tươi", isLight: true,
-            bgHex: "#F1F7F4", cardHex: "#FFFFFF", sunkenHex: "#E3F2EA", elevatedHex: "#FFFFFF",
-            accentHex: "#00B14F", secondHex: "#0EA5E9", borderHex: "#CBE6D7",
-            primaryTextHex: "#0F1F17", mutedTextHex: "#5B7668", accentTextHex: "#080A0E", secondTextHex: "#080A0E",
-            defaultRadius: 16, defaultBorder: .thin, defaultSurface: .shadow
+            subtitle: "Siêu app gọi xe & giao nhanh · Tràn viền chuẩn 1-1", isLight: true,
+            bgHex: "#F5F7F9", cardHex: "#FFFFFF", sunkenHex: "#EDF3F0", elevatedHex: "#FFFFFF",
+            accentHex: "#00B14F", secondHex: "#0EA5E9", borderHex: "#E4EAE7",
+            primaryTextHex: "#1A1D1F", mutedTextHex: "#6B7280", accentTextHex: "#FFFFFF", secondTextHex: "#FFFFFF",
+            defaultRadius: 14, defaultBorder: .thin, defaultSurface: .flat
         ),
         StudioThemePack(
             id: "ecom_orange", group: .service, name: "Shopee Cam", badge: "SHOP",
-            subtitle: "Sàn TMĐT & đặt đơn · Cam rực nổi bật", isLight: true,
-            bgHex: "#F8F5F3", cardHex: "#FFFFFF", sunkenHex: "#FDEEE9", elevatedHex: "#FFFFFF",
-            accentHex: "#EE4D2D", secondHex: "#F59E0B", borderHex: "#F3D3C9",
-            primaryTextHex: "#1F1412", mutedTextHex: "#7D625C", accentTextHex: "#080A0E", secondTextHex: "#080A0E",
-            defaultRadius: 12, defaultBorder: .thin, defaultSurface: .shadow
+            subtitle: "Sàn TMĐT & đặt đơn · Cam Shopee tràn viền 1-1", isLight: true,
+            bgHex: "#F5F5F5", cardHex: "#FFFFFF", sunkenHex: "#F6F6F6", elevatedHex: "#FFFFFF",
+            accentHex: "#EE4D2D", secondHex: "#F59E0B", borderHex: "#EAEAEA",
+            primaryTextHex: "#222222", mutedTextHex: "#757575", accentTextHex: "#FFFFFF", secondTextHex: "#FFFFFF",
+            defaultRadius: 10, defaultBorder: .thin, defaultSurface: .flat
         ),
         StudioThemePack(
             id: "lazada_blue", group: .service, name: "Lazada Sàn", badge: "LAZ",

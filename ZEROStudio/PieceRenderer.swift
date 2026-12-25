@@ -252,7 +252,7 @@ struct PurePieceView: View {
 
             case .mediumBanner:
                 if accentOn {
-                    let topGrad = theme.id == "momo_pink" ? theme.second : theme.accent
+                    let topGrad = theme.headerTopColor
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
                         .fill(
                             LinearGradient(
@@ -309,7 +309,7 @@ struct PurePieceView: View {
 
             case .headerBar:
                 if accentOn {
-                    let topGrad = theme.id == "momo_pink" ? theme.second : theme.accent
+                    let topGrad = theme.headerTopColor
                     if radius <= 2 {
                         Rectangle().fill(topGrad)
                     } else {
@@ -346,7 +346,7 @@ struct PurePieceView: View {
                 let isFlush = radius <= 2
                 let barH = isFlush ? max(44, height * 0.82) : max(36, height * 0.78)
                 let fabD = isFlush ? max(44, min(height * 0.86, 54)) : max(34, min(height * 0.86, 52))
-                let fabTop = theme.id == "momo_pink" ? theme.second : theme.accent
+                let fabTop = theme.headerTopColor
                 ZStack(alignment: .bottom) {
                     if isFlush {
                         Rectangle()
@@ -381,6 +381,19 @@ struct PurePieceView: View {
                         .shadow(color: theme.accent.opacity(0.38), radius: 8, y: 2)
                         .offset(y: isFlush ? -(height - barH + 5) : -(height - barH) * 0.65)
                 }
+
+            case .tabBarFlush:
+                Rectangle()
+                    .fill(theme.card)
+                    .overlay(
+                        VStack(spacing: 0) {
+                            Rectangle()
+                                .fill(theme.border.opacity(0.95))
+                                .frame(height: 0.6)
+                            Spacer(minLength: 0)
+                        }
+                    )
+                    .shadow(color: Color.black.opacity(theme.isLight ? 0.06 : 0.34), radius: 8, y: -2)
 
             case .progressCard:
                 PureSurface(theme: theme, radius: radius, border: border, surface: surface) {
