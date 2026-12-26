@@ -663,7 +663,7 @@ struct ContentView: View {
                                     Image(systemName: "rectangle.on.rectangle")
                                         .font(.system(size: 20, weight: .semibold))
                                         .foregroundColor(ZeroTheme.cyan.opacity(0.65))
-                                    Text("Trang "\(store.activeTabPageTitle)"")
+                                    Text("Trang \(store.activeTabPageTitle)")
                                         .font(.system(size: 12, weight: .bold, design: .monospaced))
                                         .foregroundColor(ZeroTheme.textPrimary)
                                     Text("Bấm + hoặc T để thêm nội dung")
@@ -882,6 +882,9 @@ struct ContentView: View {
         let items = store.activeOverlayPieces
         let cardTransition = makeInnerPageTransition(effect: ov.effect, isBack: false)
         let isEditingMode = ov.isEditing && !store.isFullscreenPreview
+        let cardShape: StudioCornerRoundedShape = ov.kind == .bottomSheet
+            ? StudioCornerRoundedShape(radius: 24, corners: [.topLeft, .topRight])
+            : StudioCornerRoundedShape(radius: 20, corners: .allCorners)
 
         ZStack(alignment: ov.kind == .bottomSheet ? .bottom : .center) {
             Color.black.opacity(ov.kind == .dialog ? 0.56 : 0.44)
@@ -899,10 +902,6 @@ struct ContentView: View {
                         store.exitTabScope()
                     }
                 }
-
-            let cardShape: StudioCornerRoundedShape = ov.kind == .bottomSheet
-                ? StudioCornerRoundedShape(radius: 24, corners: [.topLeft, .topRight])
-                : StudioCornerRoundedShape(radius: 20, corners: .allCorners)
 
             ZStack(alignment: .topLeading) {
                 cardShape
