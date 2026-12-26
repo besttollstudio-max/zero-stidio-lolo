@@ -112,7 +112,7 @@ struct LiveCanvasPieceView: View {
     var body: some View {
         let sib = store.siblingExpandEffect(for: piece)
         let finalHeight = max(4, renderHeight + sib.heightDelta)
-        let effectiveR = piece.edgeDock == .full ? CGFloat(0) : CGFloat(max(6, piece.cornerRadius))
+        let effectiveR = piece.edgeDock == .full ? CGFloat(0) : CGFloat(piece.pieceType == .frame ? piece.cornerRadius : max(6, piece.cornerRadius))
         let selShape = StudioCornerRoundedShape(radius: effectiveR, corners: piece.edgeDock.uiRectCorners)
 
         CanvasPieceBodyView(
@@ -156,17 +156,17 @@ struct LiveCanvasPieceView: View {
                     .allowsHitTesting(false)
             }
         }
+        .overlay(
+            selShape
+                .strokeBorder((isSelected && !isFullscreen) ? ZeroTheme.cyan.opacity(0.88) : Color.clear, lineWidth: 1.35)
+                .allowsHitTesting(false)
+        )
         .scaleEffect(isDragging ? 1.02 : 1.0)
         .shadow(
             color: isDragging ? ZeroTheme.cyan.opacity(0.32) : ((isSelected && !isFullscreen) ? piece.tone.color.opacity(0.32) : .clear),
             radius: isDragging ? 12 : ((isSelected && !isFullscreen) ? 8 : 0)
         )
-        .overlay(
-            selShape
-                .stroke((isSelected && !isFullscreen) ? ZeroTheme.cyan.opacity(0.88) : Color.clear, lineWidth: 1.35)
-                .allowsHitTesting(false)
-        )
-        .clipShape(selShape)
+        .animation(.spring(response: 0.22, dampingFraction: 0.82), value: isDragging)
         .opacity(sib.opacity)
         .allowsHitTesting(sib.opacity > 0.15)
         .contentShape(Rectangle())
@@ -175,10 +175,6 @@ struct LiveCanvasPieceView: View {
             y: CGFloat(piece.y) + dragDelta.height + expandYOffset + sib.offsetY
         )
         .zIndex(Double(piece.zIndex) + (isDragging ? 1000 : 0) + ((isExpandActive || isAccordionActive) ? 900 : 0))
-        .animation(.spring(response: 0.30, dampingFraction: 0.84), value: isExpandActive)
-        .animation(.spring(response: 0.30, dampingFraction: 0.84), value: isAccordionActive)
-        .animation(.spring(response: 0.30, dampingFraction: 0.84), value: sib)
-        .animation(.spring(response: 0.22, dampingFraction: 0.76), value: isDragging)
         .modifier(PieceInteractionModifier(
             isFullscreen: isFullscreen,
             isMovementLocked: isMovementLocked,
@@ -314,7 +310,7 @@ struct ScrollParentContainerView: View {
             clipShape
                 .fill(ZeroTheme.bgInner)
                 .overlay(
-                    clipShape.stroke(
+                    clipShape.strokeBorder(
                         (isSelected && !isFullscreen)
                             ? ZeroTheme.cyan.opacity(0.90)
                             : (parent.hideBorder ? Color.clear : ZeroTheme.borderOuter.opacity(0.82)),
@@ -468,7 +464,6 @@ struct ScrollParentContainerView: View {
             y: CGFloat(parent.y) + dragDelta.height + sib.offsetY
         )
         .zIndex(Double(parent.zIndex) + (isDragging ? 800 : 0))
-        .animation(.spring(response: 0.30, dampingFraction: 0.84), value: sib)
     }
 }
 
@@ -1629,7 +1624,7 @@ struct ContentView: View {
                             let on = sel.expandPushMode == pm
                             Button(action: {
                                 StudioHaptics.selection()
-                                withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+                                withAnimation(.spring(response: 0.30, dampingFraction: 0.88)) {
                                     store.updatePiece(sel.id) { $0.expandPushMode = pm }
                                 }
                             }) {

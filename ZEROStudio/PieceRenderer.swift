@@ -108,7 +108,7 @@ private struct StudioFrameShellModifier: ViewModifier {
             .background(fill)
             .clipShape(clipShape)
             .overlay(
-                clipShape.stroke(hideBorder ? Color.clear : border, lineWidth: 1)
+                clipShape.strokeBorder(hideBorder ? Color.clear : border, lineWidth: 1)
             )
     }
 }

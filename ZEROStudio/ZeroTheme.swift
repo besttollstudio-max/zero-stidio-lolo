@@ -138,15 +138,34 @@ struct LivePulseDot: View {
 }
 
 
-struct StudioCornerRoundedShape: Shape {
+struct StudioCornerRoundedShape: InsettableShape {
     var radius: CGFloat = 20
     var corners: UIRectCorner = .allCorners
+    var insetAmount: CGFloat = 0
+
+    func inset(by amount: CGFloat) -> some InsettableShape {
+        var copy = self
+        copy.insetAmount += amount
+        return copy
+    }
 
     func path(in rect: CGRect) -> Path {
+        let insetRect = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        let safeW = max(0, insetRect.width)
+        let safeH = max(0, insetRect.height)
+        let safeRect = CGRect(x: insetRect.minX, y: insetRect.minY, width: safeW, height: safeH)
+        let maxR = min(safeW, safeH) / 2.0
+        let effR = min(max(0, radius - insetAmount), maxR)
+        if corners == .allCorners {
+            return RoundedRectangle(cornerRadius: effR, style: .continuous).path(in: safeRect)
+        }
+        if corners.isEmpty || effR <= 0 {
+            return Path(safeRect)
+        }
         let p = UIBezierPath(
-            roundedRect: rect,
+            roundedRect: safeRect,
             byRoundingCorners: corners,
-            cornerRadii: CGSize(width: radius, height: radius)
+            cornerRadii: CGSize(width: effR, height: effR)
         )
         return Path(p.cgPath)
     }

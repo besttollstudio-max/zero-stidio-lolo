@@ -220,12 +220,14 @@ final class CanvasStore: ObservableObject {
             }
         }
 
-        let shrinkTop = min(target.height, shrinkFromAbove)
-        let shrinkBot = min(max(0.0, target.height - shrinkTop), shrinkFromBelow)
-        let newHeight = max(0.0, target.height - shrinkTop - shrinkBot)
+        let minKeepH = min(target.height, 4.0)
+        let maxTotalShrink = max(0.0, target.height - minKeepH)
+        let shrinkTop = min(maxTotalShrink, shrinkFromAbove)
+        let shrinkBot = min(max(0.0, maxTotalShrink - shrinkTop), shrinkFromBelow)
+        let newHeight = max(minKeepH, target.height - shrinkTop - shrinkBot)
 
-        let offsetY = CGFloat(pushFromAbove - pushFromBelow + (shrinkTop - shrinkBot) / 2.0)
-        let heightDelta = CGFloat(newHeight - target.height)
+        let offsetY = CGFloat(((pushFromAbove - pushFromBelow + (shrinkTop - shrinkBot) / 2.0) * 2.0).rounded() / 2.0)
+        let heightDelta = CGFloat(((newHeight - target.height) * 2.0).rounded() / 2.0)
 
         var opacity = 1.0
         if (shrinkTop + shrinkBot) > 0.5 && newHeight < 36.0 {
@@ -517,7 +519,7 @@ final class CanvasStore: ObservableObject {
 
     func toggleLiveExpanded(_ id: String) {
         StudioHaptics.light()
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.88)) {
             if liveExpandedIds.contains(id) {
                 liveExpandedIds.remove(id)
             } else {
