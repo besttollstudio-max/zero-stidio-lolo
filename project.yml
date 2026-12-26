@@ -1,10 +1,16 @@
-name: ZEROStudio
+name: ZEROAdmin
 options:
   bundleIdPrefix: com.zero
   deploymentTarget:
     iOS: "16.0"
+  xcodeVersion: "15.0"
+
 settings:
   base:
+    SWIFT_COMPILATION_MODE: singlefile
+    SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+    GCC_OPTIMIZATION_LEVEL: "0"
+    DEBUG_INFORMATION_FORMAT: dwarf
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     TARGETED_DEVICE_FAMILY: "1"
@@ -13,37 +19,25 @@ settings:
     CODE_SIGN_IDENTITY: ""
     DEVELOPMENT_TEAM: ""
     ENABLE_BITCODE: "NO"
-    SWIFT_COMPILATION_MODE: singlefile
-    SWIFT_OPTIMIZATION_LEVEL: "-Onone"
-    GCC_OPTIMIZATION_LEVEL: "0"
-    DEBUG_INFORMATION_FORMAT: dwarf
-    MARKETING_VERSION: "4.4.5"
-    CURRENT_PROJECT_VERSION: "73"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+
 targets:
-  ZEROStudio:
+  ZEROAdmin:
     type: application
     platform: iOS
     deploymentTarget: "16.0"
     sources:
-      - path: ZEROStudio
+      - path: ZEROAdmin
         excludes:
           - Resources/Info.plist
     info:
-      path: ZEROStudio/Resources/Info.plist
-      properties:
-        CFBundleDisplayName: ZERO STUDIO
-        CFBundleShortVersionString: "4.4.5"
-        CFBundleVersion: "73"
-        UIUserInterfaceStyle: Dark
-        UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
-        UILaunchScreen: {}
+      path: ZEROAdmin/Resources/Info.plist
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.zero.studio
-        PRODUCT_NAME: ZEROStudio
+        PRODUCT_BUNDLE_IDENTIFIER: com.zero.admin
+        PRODUCT_NAME: ZEROAdmin
+        INFOPLIST_FILE: ZEROAdmin/Resources/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: "NO"
-        INFOPLIST_FILE: ZEROStudio/Resources/Info.plist
-        SWIFT_COMPILATION_MODE: singlefile
-        SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+        SUPPORTS_MACCATALYST: "NO"
