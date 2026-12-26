@@ -101,12 +101,24 @@ struct LiveCanvasPieceView: View {
         return 0
     }
 
+    @State private var shellIsDragging: Bool = false
+    @State private var shellDragX: CGFloat? = nil
+    @State private var shellHoverIdx: Int? = nil
+
     private var isControlLive: Bool {
         isFullscreen || isMovementLocked
     }
 
+    private var isPresetLiquidBar: Bool {
+        piece.pieceType == .frame && piece.frameKind == .liquidTabBar
+    }
+
+    private var isCustomLiquidShell: Bool {
+        piece.pieceType == .frame && piece.touchMode == .liquidGlass && piece.frameKind != .liquidTabBar
+    }
+
     private var hasTouchAction: Bool {
-        piece.touchMode != .off
+        piece.touchMode != .off && piece.touchMode != .liquidGlass
     }
 
     var body: some View {
@@ -114,35 +126,64 @@ struct LiveCanvasPieceView: View {
         let finalHeight = max(4, renderHeight + sib.heightDelta)
         let effectiveR = piece.edgeDock == .full ? CGFloat(0) : CGFloat(piece.pieceType == .frame ? piece.cornerRadius : max(6, piece.cornerRadius))
         let selShape = StudioCornerRoundedShape(radius: effectiveR, corners: piece.edgeDock.uiRectCorners)
+        let enclosingLiquid = store.enclosingLiquidGlassShell(for: piece)
+        let isLiquidFocused = enclosingLiquid != nil && store.isHighlightedByLiquidGlass(piece)
+        let passThroughToLiquidShell = isControlLive && enclosingLiquid != nil
 
-        CanvasPieceBodyView(
-            piece: piece,
-            overrideWidth: renderWidth,
-            overrideHeight: finalHeight,
-            isPreviewMode: isControlLive,
-            previewStartDate: store.liveClockSeed,
-            isExpanded: isExpandActive || isAccordionActive,
-            selectedChip: store.liveChipIndex[piece.id] ?? 0,
-            inputText: store.liveInputText[piece.id] ?? "",
-            onToggleExpand: {
-                if !isFullscreen { onSelect() }
-                store.toggleLiveExpanded(piece.id)
-            },
-            onToggleSwitch: {
-                if !isFullscreen { onSelect() }
-                store.toggleLiveControl(piece.id)
-            },
-            onSelectChip: { idx in
-                StudioHaptics.selection()
-                withAnimation(.easeOut(duration: 0.16)) {
-                    store.liveChipIndex[piece.id] = idx
+        ZStack {
+            CanvasPieceBodyView(
+                piece: piece,
+                overrideWidth: renderWidth,
+                overrideHeight: finalHeight,
+                isPreviewMode: isControlLive,
+                previewStartDate: store.liveClockSeed,
+                isExpanded: isExpandActive || isAccordionActive,
+                selectedChip: store.liveChipIndex[piece.id] ?? 0,
+                inputText: store.liveInputText[piece.id] ?? "",
+                onToggleExpand: {
+                    if !isFullscreen { onSelect() }
+                    store.toggleLiveExpanded(piece.id)
+                },
+                onToggleSwitch: {
+                    if !isFullscreen { onSelect() }
+                    store.toggleLiveControl(piece.id)
+                },
+                onSelectChip: { idx in
+                    let b = max(0.2, min(1.0, piece.liquidBounce))
+                    let anim: Animation = isPresetLiquidBar
+                        ? .spring(response: max(0.22, 0.38 - b * 0.12), dampingFraction: max(0.52, 0.88 - b * 0.30))
+                        : .easeOut(duration: 0.16)
+                    withAnimation(anim) {
+                        store.liveChipIndex[piece.id] = idx
+                    }
+                },
+                onChangeInput: { txt in
+                    store.liveInputText[piece.id] = txt
                 }
-            },
-            onChangeInput: { txt in
-                store.liveInputText[piece.id] = txt
+            )
+            .allowsHitTesting(isControlLive && (!hasTouchAction || isPresetLiquidBar))
+
+            // Kiểu 1: Elastic Liquid Glass droplet on ANY custom Frame!
+            if isCustomLiquidShell {
+                CustomLiquidGlassShellOverlay(
+                    shell: piece,
+                    width: renderWidth,
+                    height: finalHeight,
+                    cornerRadius: effectiveR,
+                    isLive: isControlLive,
+                    isDragging: $shellIsDragging,
+                    liveDragX: $shellDragX,
+                    hoverIndex: $shellHoverIdx,
+                    store: store
+                )
             }
+        }
+        .scaleEffect(isLiquidFocused ? 1.09 : 1.0)
+        .shadow(
+            color: isLiquidFocused ? (enclosingLiquid?.effectiveAccentColor ?? ZeroTheme.cyan).opacity(0.45) : .clear,
+            radius: isLiquidFocused ? 6 : 0
         )
-        .allowsHitTesting(isControlLive && !hasTouchAction)
+        .animation(.spring(response: 0.28, dampingFraction: 0.72), value: isLiquidFocused)
         .overlay(alignment: .topTrailing) {
             if !isFullscreen && piece.isLocked {
                 Image(systemName: "lock.fill")
@@ -177,7 +218,7 @@ struct LiveCanvasPieceView: View {
         )
         .animation(.spring(response: 0.22, dampingFraction: 0.82), value: isDragging)
         .opacity(sib.opacity)
-        .allowsHitTesting(sib.opacity > 0.15)
+        .allowsHitTesting(sib.opacity > 0.15 && !passThroughToLiquidShell)
         .contentShape(Rectangle())
         .position(
             x: CGFloat(piece.x) + dragDelta.width,
@@ -189,6 +230,7 @@ struct LiveCanvasPieceView: View {
             isMovementLocked: isMovementLocked,
             isSelected: isSelected,
             hasTouchAction: hasTouchAction,
+            isLiquidInteractive: isPresetLiquidBar || isCustomLiquidShell,
             pieceCenter: CGPoint(x: piece.x, y: piece.y),
             canvasSize: store.canvasSize,
             isTopLevel: piece.parentId == nil,
@@ -214,6 +256,7 @@ private struct PieceInteractionModifier: ViewModifier {
     let isMovementLocked: Bool
     let isSelected: Bool
     let hasTouchAction: Bool
+    let isLiquidInteractive: Bool
     let pieceCenter: CGPoint
     let canvasSize: CGSize
     let isTopLevel: Bool
@@ -232,7 +275,16 @@ private struct PieceInteractionModifier: ViewModifier {
                 content
             }
         } else if isMovementLocked {
-            if hasTouchAction {
+            if isLiquidInteractive {
+                content
+                    .simultaneousGesture(
+                        LongPressGesture(minimumDuration: 0.45)
+                            .onEnded { _ in
+                                StudioHaptics.medium()
+                                onSelect()
+                            }
+                    )
+            } else if hasTouchAction {
                 content
                     .onTapGesture { onLiveTap() }
                     .onLongPressGesture(minimumDuration: 0.35) {
@@ -297,6 +349,9 @@ struct ScrollParentContainerView: View {
     @State private var dragDelta: CGSize = .zero
     @State private var isDragging: Bool = false
     @State private var innerSwipeOffset: CGFloat = 0
+    @State private var liquidIsDragging: Bool = false
+    @State private var liquidDragX: CGFloat? = nil
+    @State private var liquidHoverIdx: Int? = nil
 
     private var parentMovementLocked: Bool {
         isFullscreen || isCanvasLocked || parent.isLocked
@@ -327,6 +382,23 @@ struct ScrollParentContainerView: View {
                         lineWidth: (isSelected && !isFullscreen) ? 1.5 : 1.0
                     )
                 )
+
+            // Kiểu 1: Liquid Glass droplet inside Khung mẹ when enabled!
+            if parent.touchMode == .liquidGlass {
+                CustomLiquidGlassShellOverlay(
+                    shell: parent,
+                    width: CGFloat(parent.width),
+                    height: finalParentH,
+                    cornerRadius: effectiveR,
+                    isLive: false,
+                    isDragging: $liquidIsDragging,
+                    liveDragX: $liquidDragX,
+                    hoverIndex: $liquidHoverIdx,
+                    store: store
+                )
+                .clipShape(clipShape)
+                .allowsHitTesting(false)
+            }
 
             // Inner page viewport (ONLY this interior animates when opening sub-pages!)
             ZStack(alignment: .topLeading) {
@@ -414,6 +486,24 @@ struct ScrollParentContainerView: View {
             .frame(width: CGFloat(parent.width), height: finalParentH)
             .clipShape(clipShape)
 
+            // Live Liquid Glass horizontal slide surface when Khung mẹ is locked / Xem!
+            if parent.touchMode == .liquidGlass && parentMovementLocked {
+                CustomLiquidGlassShellOverlay(
+                    shell: parent,
+                    width: CGFloat(parent.width),
+                    height: finalParentH,
+                    cornerRadius: effectiveR,
+                    isLive: true,
+                    onlyGestureLayer: true,
+                    isDragging: $liquidIsDragging,
+                    liveDragX: $liquidDragX,
+                    hoverIndex: $liquidHoverIdx,
+                    store: store
+                )
+                .clipShape(clipShape)
+                .zIndex(45)
+            }
+
             // Subtle Top Handle Pill (hidden in Xem mode!)
             if !isFullscreen {
                 let badgeLabel = curPageId == nil
@@ -488,6 +578,7 @@ struct ContentView: View {
     @State private var showEditCompartment: Bool = false
     @State private var activeEditTab: StudioEditTab = .text
     @State private var colorEditFillMode: Bool = false
+    @State private var liquidEditTabIndex: Int = 0
     @State private var isCanvasLocked: Bool = false
     @State private var showClearAlert: Bool = false
 
@@ -1328,6 +1419,70 @@ struct ContentView: View {
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundColor(ZeroTheme.textMuted)
                     .frame(maxWidth: .infinity, alignment: .leading)
+            } else if sel.frameKind == .liquidTabBar {
+                let items = sel.liquidTabItems
+                let safeIdx = max(0, min(items.count - 1, liquidEditTabIndex))
+                let curItem = items[safeIdx]
+                let quickSymbols = [
+                    "house.fill", "gamecontroller.fill", "square.grid.2x2.fill", "arcade.stick", "magnifyingglass",
+                    "person.fill", "bell.fill", "flame.fill", "sparkles", "cart.fill",
+                    "creditcard.fill", "chart.bar.fill", "gearshape.fill", "message.fill", "heart.fill",
+                    "star.fill", "bolt.fill", "shield.fill", "play.circle.fill", "folder.fill"
+                ]
+
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(spacing: 5) {
+                        ForEach(items) { item in
+                            let on = (item.id == safeIdx)
+                            Button(action: {
+                                StudioHaptics.selection()
+                                liquidEditTabIndex = item.id
+                            }) {
+                                HStack(spacing: 3.5) {
+                                    Image(systemName: item.icon).font(.system(size: 9.5, weight: .bold))
+                                    Text("\(item.id + 1)")
+                                        .font(.system(size: 9.6, weight: on ? .bold : .semibold, design: .monospaced))
+                                }
+                                .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                                .frame(maxWidth: .infinity).frame(height: 27)
+                                .background(on ? ZeroTheme.cyan : ZeroTheme.bgInput)
+                                .clipShape(Capsule())
+                                .overlay(Capsule().stroke(on ? ZeroTheme.cyan : ZeroTheme.hairline, lineWidth: 0.85))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    TextField("Tên nút \(safeIdx + 1)...", text: Binding(
+                        get: { curItem.title },
+                        set: { v in store.updateLiquidTabItem(id: sel.id, index: safeIdx, title: v) }
+                    ))
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .foregroundColor(ZeroTheme.textWhite)
+                    .padding(.horizontal, 10).frame(height: 33)
+                    .background(ZeroTheme.bgInputActive)
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 5) {
+                            ForEach(quickSymbols, id: \.self) { sym in
+                                let on = (curItem.icon == sym)
+                                Button(action: {
+                                    StudioHaptics.selection()
+                                    store.updateLiquidTabItem(id: sel.id, index: safeIdx, icon: sym)
+                                }) {
+                                    Image(systemName: sym)
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                                        .frame(width: 30, height: 28)
+                                        .background(on ? ZeroTheme.green : ZeroTheme.bgInput)
+                                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
             } else {
                 HStack(spacing: 7) {
                     TextField("Chữ chính...", text: Binding(
@@ -1849,10 +2004,11 @@ struct ContentView: View {
                     let on = sel.touchMode == mode
                     let activeBg: Color = {
                         switch mode {
-                        case .off:      return ZeroTheme.bgBtnMuted
-                        case .expand:   return ZeroTheme.green
-                        case .openPage: return ZeroTheme.cyan
-                        case .goBack:   return ZeroTheme.amber
+                        case .off:         return ZeroTheme.bgBtnMuted
+                        case .expand:      return ZeroTheme.green
+                        case .openPage:    return ZeroTheme.cyan
+                        case .goBack:      return ZeroTheme.amber
+                        case .liquidGlass: return ZeroTheme.green
                         }
                     }()
                     let activeFg: Color = (mode == .off) ? ZeroTheme.textWhite : ZeroTheme.bgOuter
@@ -1862,9 +2018,9 @@ struct ContentView: View {
                         store.setTouchMode(id: sel.id, mode: mode)
                     }) {
                         Text(mode.title)
-                            .font(.system(size: 9.8, weight: on ? .bold : .semibold, design: .monospaced))
+                            .font(.system(size: 9.1, weight: on ? .bold : .semibold, design: .monospaced))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.76)
+                            .minimumScaleFactor(0.72)
                             .foregroundColor(on ? activeFg : ZeroTheme.textPrimary)
                             .frame(maxWidth: .infinity).frame(height: 30)
                             .background(on ? activeBg : ZeroTheme.bgInput)
@@ -2044,6 +2200,111 @@ struct ContentView: View {
                 Text("Chạm vào đây khi khóa / Xem sẽ lùi về trang trước trong Khung to (hoặc vuốt mép trái khung).")
                     .font(.system(size: 9.6, design: .monospaced))
                     .foregroundColor(ZeroTheme.textMuted)
+
+            case .liquidGlass:
+                if sel.pieceType != .frame {
+                    Text("Chọn Khung vỏ ngoài để bật Kính lỏng — các Icon / Chữ nằm bên trong sẽ tự nhận hiệu ứng trượt!")
+                        .font(.system(size: 9.6, design: .monospaced))
+                        .foregroundColor(ZeroTheme.amber)
+                } else {
+                    if sel.frameKind == .liquidTabBar {
+                        let tabCount = sel.liquidTabItems.count
+                        HStack(spacing: 5) {
+                            HStack(spacing: 4) {
+                                Button(action: { store.setLiquidTabCount(id: sel.id, count: tabCount - 1) }) {
+                                    Image(systemName: "minus")
+                                        .font(.system(size: 9.5, weight: .bold))
+                                        .foregroundColor(tabCount > 2 ? ZeroTheme.textWhite : ZeroTheme.textMuted)
+                                        .frame(width: 24, height: 24)
+                                        .background(ZeroTheme.bgInput)
+                                        .clipShape(Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(tabCount <= 2)
+
+                                Text("\(tabCount) nút")
+                                    .font(.system(size: 9.6, weight: .bold, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.cyan)
+                                    .frame(minWidth: 38)
+
+                                Button(action: { store.setLiquidTabCount(id: sel.id, count: tabCount + 1) }) {
+                                    Image(systemName: "plus")
+                                        .font(.system(size: 9.5, weight: .bold))
+                                        .foregroundColor(tabCount < 5 ? ZeroTheme.textWhite : ZeroTheme.textMuted)
+                                        .frame(width: 24, height: 24)
+                                        .background(ZeroTheme.bgInput)
+                                        .clipShape(Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(tabCount >= 5)
+                            }
+                            .padding(.horizontal, 4).frame(height: 28)
+                            .background(ZeroTheme.bgOuter)
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(ZeroTheme.hairline, lineWidth: 0.85))
+
+                            toggleChip(sel.liquidShowLabels ? "Hiện chữ" : "Chỉ icon", active: sel.liquidShowLabels, color: ZeroTheme.cyan) {
+                                store.updatePiece(sel.id) { $0.liquidShowLabels.toggle() }
+                            }
+
+                            if tabCount >= 3 {
+                                toggleChip("Nút tròn", active: sel.liquidDetachedRight, color: ZeroTheme.green) {
+                                    store.updatePiece(sel.id) { $0.liquidDetachedRight.toggle() }
+                                }
+                            }
+                            Spacer(minLength: 0)
+                        }
+                    } else {
+                        let innerCount = store.liquidShellItems(for: sel).count
+                        HStack(spacing: 6) {
+                            Text(innerCount > 0 ? "Vỏ tự ghép · \(innerCount) mục" : "Thả Icon / Chữ vào khung này")
+                                .font(.system(size: 9.4, weight: .semibold, design: .monospaced))
+                                .foregroundColor(innerCount > 0 ? ZeroTheme.cyan : ZeroTheme.textMuted)
+                                .lineLimit(1)
+                            Spacer()
+                            Button(action: {
+                                store.distributeLiquidItemsHorizontally(in: sel.id)
+                            }) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "align.horizontal.center.fill").font(.system(size: 9.5, weight: .bold))
+                                    Text("Căn đều ngang")
+                                        .font(.system(size: 9.4, weight: .bold, design: .monospaced))
+                                }
+                                .foregroundColor(ZeroTheme.bgOuter)
+                                .padding(.horizontal, 10).frame(height: 27)
+                                .background(ZeroTheme.cyan)
+                                .clipShape(Capsule())
+                            }
+                            .buttonStyle(ZeroScaleButtonStyle(scale: 0.94))
+                        }
+                    }
+
+                    sizeSliderRow("Độ phồng", value: sel.liquidStretch * 100.0, range: 20...100, step: 2, tint: ZeroTheme.green) { v in
+                        store.updatePiece(sel.id) { $0.liquidStretch = v / 100.0 }
+                    }
+                    sizeSliderRow("Độ nảy", value: sel.liquidBounce * 100.0, range: 20...100, step: 2, tint: ZeroTheme.cyan) { v in
+                        store.updatePiece(sel.id) { $0.liquidBounce = v / 100.0 }
+                    }
+                    sizeSliderRow("Tối kính", value: sel.liquidDarkness * 100.0, range: 0...100, step: 2, tint: ZeroTheme.amber) { v in
+                        store.updatePiece(sel.id) { $0.liquidDarkness = v / 100.0 }
+                    }
+
+                    Button(action: {
+                        store.triggerLiquidGlassPreviewSweep(for: sel.id)
+                    }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "drop.fill").font(.system(size: 10.5, weight: .bold))
+                            Text("Trượt thử kính lỏng · Haptic tạch tạch")
+                                .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                        }
+                        .foregroundColor(ZeroTheme.green)
+                        .frame(maxWidth: .infinity).frame(height: 33)
+                        .background(ZeroTheme.badgeGreenBg)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(ZeroTheme.green.opacity(0.55), lineWidth: 1))
+                    }
+                    .buttonStyle(ZeroScaleButtonStyle(scale: 0.96))
+                }
             }
         }
     }
@@ -2183,5 +2444,143 @@ private struct StudioGradientSlider: View {
             )
         }
         .frame(height: 24)
+    }
+}
+
+
+// MARK: - Kiểu 1: Custom Shell Liquid Glass Overlay (Works on ANY Frame or Khung mẹ!)
+
+private struct CustomLiquidGlassShellOverlay: View {
+    let shell: CanvasPiece
+    let width: CGFloat
+    let height: CGFloat
+    let cornerRadius: CGFloat
+    let isLive: Bool
+    var onlyGestureLayer: Bool = false
+    @Binding var isDragging: Bool
+    @Binding var liveDragX: CGFloat?
+    @Binding var hoverIndex: Int?
+    @ObservedObject var store: CanvasStore
+
+    private var springAnim: Animation {
+        let b = max(0.2, min(1.0, shell.liquidBounce))
+        return .spring(response: max(0.22, 0.38 - b * 0.12), dampingFraction: max(0.52, 0.88 - b * 0.30))
+    }
+
+    private func slotCentersAndWidths(items: [CanvasPiece]) -> [(cx: CGFloat, w: CGFloat)] {
+        let padX: CGFloat = 6
+        let usableW = max(24, width - padX * 2)
+        if items.isEmpty {
+            let count = 4
+            let sw = usableW / CGFloat(count)
+            return (0..<count).map { i in
+                (padX + (CGFloat(i) + 0.5) * sw, max(34, sw - 4))
+            }
+        }
+        let shellLeft = shell.x - shell.width / 2.0
+        let avgSlot = usableW / CGFloat(max(1, items.count))
+        return items.map { item in
+            let localX: CGFloat = (item.parentId == shell.id)
+                ? CGFloat(item.x)
+                : CGFloat(item.x - shellLeft)
+            let targetW = max(44, min(avgSlot - 4, max(CGFloat(item.width) + 22, avgSlot * 0.86)))
+            let cx = max(padX + targetW / 2.0, min(width - padX - targetW / 2.0, localX))
+            return (cx, targetW)
+        }
+    }
+
+    private func nearestSlotIndex(for x: CGFloat, slots: [(cx: CGFloat, w: CGFloat)]) -> Int {
+        guard !slots.isEmpty else { return 0 }
+        var bestIdx = 0
+        var bestDist = CGFloat.greatestFiniteMagnitude
+        for (i, s) in slots.enumerated() {
+            let d = abs(s.cx - x)
+            if d < bestDist {
+                bestDist = d
+                bestIdx = i
+            }
+        }
+        return bestIdx
+    }
+
+    var body: some View {
+        let items = store.liquidShellItems(for: shell)
+        let slots = slotCentersAndWidths(items: items)
+        let selectedIdx = max(0, min(slots.count - 1, hoverIndex ?? (store.liveChipIndex[shell.id] ?? 0)))
+        let activeSlot = slots[selectedIdx]
+        let pillH = max(24, height - 10)
+        let padX: CGFloat = 5
+        let minCenter = padX + activeSlot.w / 2.0
+        let maxCenter = max(minCenter, width - padX - activeSlot.w / 2.0)
+        let dropletX = liveDragX.map { max(minCenter, min(maxCenter, $0)) } ?? activeSlot.cx
+        let shape = StudioCornerRoundedShape(radius: min(cornerRadius, height / 2.0), corners: shell.edgeDock.uiRectCorners)
+
+        ZStack {
+            if !onlyGestureLayer {
+                shape
+                    .fill(
+                        Color(red: 10/255, green: 13/255, blue: 19/255)
+                            .opacity(shell.useCustomFill ? 0.0 : max(0.0, (shell.liquidDarkness - 0.5) * 0.55))
+                    )
+                    .allowsHitTesting(false)
+
+                LiquidGlassDropletView(
+                    width: activeSlot.w,
+                    height: pillH,
+                    cornerRadius: max(10, min(cornerRadius, height / 2.0) - 4),
+                    accent: shell.effectiveAccentColor,
+                    darkness: shell.liquidDarkness,
+                    isTouching: isDragging,
+                    stretch: shell.liquidStretch
+                )
+                .position(x: dropletX, y: height / 2.0)
+                .animation(isDragging ? .spring(response: 0.14, dampingFraction: 0.78) : springAnim, value: dropletX)
+                .animation(springAnim, value: isDragging)
+                .allowsHitTesting(false)
+            }
+
+            if isLive {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                            .onChanged { val in
+                                if !isDragging { isDragging = true }
+                                liveDragX = val.location.x
+                                let idx = nearestSlotIndex(for: val.location.x, slots: slots)
+                                if (hoverIndex ?? (store.liveChipIndex[shell.id] ?? 0)) != idx {
+                                    hoverIndex = idx
+                                    StudioHaptics.selection()
+                                    withAnimation(springAnim) {
+                                        store.liveChipIndex[shell.id] = idx
+                                    }
+                                }
+                            }
+                            .onEnded { val in
+                                let idx = nearestSlotIndex(for: val.location.x, slots: slots)
+                                let prev = store.liveChipIndex[shell.id] ?? 0
+                                if prev != idx {
+                                    StudioHaptics.selection()
+                                    withAnimation(springAnim) {
+                                        store.liveChipIndex[shell.id] = idx
+                                    }
+                                }
+                                withAnimation(springAnim) {
+                                    isDragging = false
+                                    liveDragX = nil
+                                    hoverIndex = nil
+                                }
+                                if idx < items.count {
+                                    let hit = items[idx]
+                                    if hit.touchMode == .openPage || hit.touchMode == .goBack || hit.touchMode == .expand {
+                                        store.handleLiveTap(on: hit)
+                                    }
+                                }
+                            }
+                    )
+            }
+        }
+        .frame(width: width, height: height)
+        .clipShape(shape)
     }
 }

@@ -309,7 +309,7 @@ final class CanvasStore: ObservableObject {
         CGRect(x: p.x - p.width / 2.0, y: p.y - p.height / 2.0, width: p.width, height: p.height)
     }
 
-    private func spatiallyContainedPieces(inside frame: CanvasPiece) -> [CanvasPiece] {
+    func spatiallyContainedPieces(inside frame: CanvasPiece) -> [CanvasPiece] {
         let fRect = rectOf(frame).insetBy(dx: -4, dy: -4)
         let fArea = frame.width * frame.height
         return pieces
@@ -339,6 +339,124 @@ final class CanvasStore: ObservableObject {
             }
             .sorted { ($0.width * $0.height) < ($1.width * $1.height) }
             .first
+    }
+
+    // MARK: - Liquid Glass Shell Helpers (Kiểu 1: Tự ghép vào vỏ bất kỳ & Kiểu 2: Thanh tác vụ mẫu)
+
+    func liquidShellItems(for shell: CanvasPiece) -> [CanvasPiece] {
+        guard shell.pieceType == .frame && shell.frameKind != .liquidTabBar else { return [] }
+        if shell.frameRole == .scrollParent {
+            return visibleChildren(of: shell.id).sorted { $0.x < $1.x }
+        }
+        return spatiallyContainedPieces(inside: shell).sorted { $0.x < $1.x }
+    }
+
+    func enclosingLiquidGlassShell(for item: CanvasPiece) -> CanvasPiece? {
+        if let pid = item.parentId, let parent = piece(by: pid),
+           parent.pieceType == .frame && parent.touchMode == .liquidGlass {
+            return parent
+        }
+        if let frame = enclosingFrame(for: item),
+           frame.touchMode == .liquidGlass && frame.frameKind != .liquidTabBar {
+            return frame
+        }
+        return nil
+    }
+
+    func isHighlightedByLiquidGlass(_ item: CanvasPiece) -> Bool {
+        guard let shell = enclosingLiquidGlassShell(for: item) else { return false }
+        let items = liquidShellItems(for: shell)
+        guard !items.isEmpty else { return false }
+        let idx = max(0, min(items.count - 1, liveChipIndex[shell.id] ?? 0))
+        return items[idx].id == item.id
+    }
+
+    func distributeLiquidItemsHorizontally(in shellId: String) {
+        guard let shell = piece(by: shellId), shell.pieceType == .frame else { return }
+        let items = liquidShellItems(for: shell)
+        guard !items.isEmpty else {
+            showToast("Thả Icon, Chữ hoặc Nhãn vào khung trước nhé")
+            return
+        }
+        recordUndoCheckpoint()
+        StudioHaptics.medium()
+        let padX: Double = 14.0
+        let usableW = max(40.0, shell.width - padX * 2.0)
+        let slotW = usableW / Double(items.count)
+        let shellLeft = shell.x - shell.width / 2.0
+
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+            for (i, item) in items.enumerated() {
+                guard let idx = pieces.firstIndex(where: { $0.id == item.id }) else { continue }
+                let localX = padX + (Double(i) + 0.5) * slotW
+                if pieces[idx].parentId == shell.id {
+                    pieces[idx].x = (localX * 2.0).rounded() / 2.0
+                    pieces[idx].y = ((shell.height / 2.0) * 2.0).rounded() / 2.0
+                } else {
+                    pieces[idx].x = ((shellLeft + localX) * 2.0).rounded() / 2.0
+                    pieces[idx].y = (shell.y * 2.0).rounded() / 2.0
+                }
+            }
+        }
+        save()
+        showToast("✓ Đã căn đều ngang \(items.count) mục trong khung")
+    }
+
+    func triggerLiquidGlassPreviewSweep(for pieceId: String) {
+        guard let p = piece(by: pieceId) else { return }
+        let count: Int
+        if p.frameKind == .liquidTabBar {
+            count = p.liquidTabItems.count
+        } else {
+            let items = liquidShellItems(for: p)
+            count = max(2, items.isEmpty ? 4 : items.count)
+        }
+        let cur = liveChipIndex[pieceId] ?? 0
+        let next = (cur + 1) % max(1, count)
+        let b = max(0.2, min(1.0, p.liquidBounce))
+        StudioHaptics.selection()
+        withAnimation(.spring(response: max(0.22, 0.38 - b * 0.12), dampingFraction: max(0.52, 0.88 - b * 0.30))) {
+            liveChipIndex[pieceId] = next
+        }
+    }
+
+    func setLiquidTabCount(id: String, count: Int) {
+        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        let target = max(2, min(5, count))
+        let defaultNames = ["Hôm nay", "Trò chơi", "Ứng dụng", "Arcade", "Tìm kiếm"]
+        let defaultIcons = ["house.fill", "gamecontroller.fill", "square.grid.2x2.fill", "arcade.stick", "magnifyingglass"]
+        var items = pieces[idx].liquidTabItems
+        recordUndoCheckpoint()
+        StudioHaptics.selection()
+
+        if items.count < target {
+            while items.count < target {
+                let i = items.count
+                items.append(LiquidTabItemSpec(id: i, title: defaultNames[i % defaultNames.count], icon: defaultIcons[i % defaultIcons.count]))
+            }
+        } else if items.count > target {
+            items = Array(items.prefix(target))
+        }
+
+        pieces[idx].titleText = items.map(\.title).joined(separator: "|")
+        pieces[idx].subText = items.map(\.icon).joined(separator: "|")
+        if let cur = liveChipIndex[id], cur >= target {
+            liveChipIndex[id] = target - 1
+        }
+        save()
+    }
+
+    func updateLiquidTabItem(id: String, index: Int, title: String? = nil, icon: String? = nil) {
+        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        var items = pieces[idx].liquidTabItems
+        guard index >= 0 && index < items.count else { return }
+        recordCoalescedUndoCheckpoint()
+        let newTitle = title ?? items[index].title
+        let newIcon = icon ?? items[index].icon
+        items[index] = LiquidTabItemSpec(id: index, title: newTitle, icon: newIcon)
+        pieces[idx].titleText = items.map(\.title).joined(separator: "|")
+        pieces[idx].subText = items.map(\.icon).joined(separator: "|")
+        scheduleSave()
     }
 
     // MARK: - Touch Interaction ("Chạm") Logic: Tắt · Bung khung · Mở trang · Quay lại
@@ -398,6 +516,17 @@ final class CanvasStore: ObservableObject {
             pruneOrphans()
             save()
             showToast("✓ Đã gắn nút Quay lại")
+
+        case .liquidGlass:
+            pieces[idx].touchMode = .liquidGlass
+            pieces[idx].targetPageId = ""
+            liveExpandedIds.remove(id)
+            if liveChipIndex[id] == nil {
+                liveChipIndex[id] = 0
+            }
+            pruneOrphans()
+            save()
+            showToast("✓ Đã bật Kính lỏng · Trượt mượt khi Khóa / Xem")
         }
     }
 
@@ -538,6 +667,8 @@ final class CanvasStore: ObservableObject {
             return
         case .goBack:
             goBackInContainer(piece.parentId)
+            return
+        case .liquidGlass:
             return
         case .off:
             break
@@ -936,13 +1067,20 @@ final class CanvasStore: ObservableObject {
         recordUndoCheckpoint()
         StudioHaptics.medium()
         let sz = kind.defaultSize
-        let allowNest = (kind != .sectionContainer && kind != .statusStrip2Tier)
+        let isLiquidBar = (kind == .liquidTabBar)
+        let allowNest = (kind != .sectionContainer && kind != .statusStrip2Tier && !isLiquidBar)
         let containerW = (allowNest ? activeTargetScrollParent?.width : nil) ?? boundsW
         let w = min(Double(sz.width), containerW - 18.0)
         let h = min(Double(sz.height), boundsH - 28.0)
-        let origin = spawnOrigin(width: w, height: h, allowNesting: allowNest)
+        let origin: (parentId: String?, pageId: String?, x: Double, y: Double)
+        if isLiquidBar {
+            origin = (nil, nil, boundsW / 2.0, max(120.0, boundsH - 86.0))
+        } else {
+            origin = spawnOrigin(width: w, height: h, allowNesting: allowNest)
+        }
         let zBase = kind.defaultZLayer
         let maxSame = pieces.filter { $0.zIndex >= zBase && $0.zIndex < zBase + 80 }.map(\.zIndex).max() ?? zBase
+        let cleanShell = isLiquidBar ? false : spawnEmptyShellByDefault
 
         let p = CanvasPiece(
             pieceType: .frame,
@@ -953,14 +1091,15 @@ final class CanvasStore: ObservableObject {
             height: h,
             zIndex: maxSame + 1,
             cornerRadius: kind.defaultRadius,
-            titleText: spawnEmptyShellByDefault ? "" : kind.defaultTitleText,
-            subText: spawnEmptyShellByDefault ? "" : kind.defaultSubText,
+            titleText: cleanShell ? "" : kind.defaultTitleText,
+            subText: cleanShell ? "" : kind.defaultSubText,
             tone: kind.defaultTone,
             isToggledOn: true,
-            isCleanEmptyFrame: spawnEmptyShellByDefault,
+            isCleanEmptyFrame: cleanShell,
             motionEffect: (kind == .statusStrip2Tier || kind == .coloredBanner) ? .pulse : .none,
             parentId: origin.parentId,
-            pageId: origin.pageId
+            pageId: origin.pageId,
+            touchMode: isLiquidBar ? .liquidGlass : .off
         )
         pieces.append(p)
         selectedId = p.id

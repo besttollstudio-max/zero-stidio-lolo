@@ -19,7 +19,7 @@ private enum AddMainTab: String, CaseIterable, Identifiable {
 
     var countLabel: String {
         switch self {
-        case .frames:  return "21"
+        case .frames:  return "22"
         case .widgets: return "\(StudioWidgetKind.allCases.count)"
         case .icons:   return "\(StudioIconCatalog.allIcons.count)"
         case .badges:  return "\(StudioBadgeCatalog.allBadges.count + ZeroBadgeCatalog.all.count)"
@@ -350,11 +350,11 @@ struct AddPickerSheet: View {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(ZeroTheme.bgOuter)
                     PureFramePieceView(piece: previewPiece, isPreviewMode: false)
-                        .scaleEffect(kind == .actionButton ? 0.92 : 0.86)
+                        .scaleEffect(kind == .actionButton ? 0.92 : (kind == .liquidTabBar ? 0.90 : 0.86))
                         .allowsHitTesting(false)
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: kind == .dividerLine ? 32 : (kind == .statusStrip2Tier || kind == .sectionContainer || kind == .multiTextArea || kind == .statMetricCard || kind == .emptyStateCard ? 92 : 66))
+                .frame(height: kind == .dividerLine ? 32 : (kind == .liquidTabBar ? 74 : (kind == .statusStrip2Tier || kind == .sectionContainer || kind == .multiTextArea || kind == .statMetricCard || kind == .emptyStateCard ? 92 : 66)))
                 .clipped()
             }
             .padding(10)

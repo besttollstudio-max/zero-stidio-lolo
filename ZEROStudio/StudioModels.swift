@@ -61,6 +61,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
     case statusStrip2Tier  = "status_strip_2tier"
     case sectionContainer  = "section_container"
     case dividerLine       = "divider_line"
+    case liquidTabBar      = "liquid_tab_bar"
     case accentBarRow      = "accent_bar_row"
     case compactTwoTierRow = "compact_two_tier_row"
     case accordionRow      = "accordion_row"
@@ -78,7 +79,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
 
     var group: StudioFrameGroup {
         switch self {
-        case .statusStrip2Tier, .sectionContainer, .dividerLine:
+        case .statusStrip2Tier, .sectionContainer, .dividerLine, .liquidTabBar:
             return .layout
         case .accentBarRow, .compactTwoTierRow, .accordionRow, .coloredBanner, .statMetricCard, .emptyStateCard:
             return .cards
@@ -97,6 +98,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
         case .statusStrip2Tier:  return "Thanh trạng thái 2 tầng"
         case .sectionContainer:  return "Thẻ chứa + Tiêu đề"
         case .dividerLine:       return "Đường gạch ngăn"
+        case .liquidTabBar:      return "Thanh tác vụ Kính lỏng"
         case .accentBarRow:      return "Dòng vạch màu trái"
         case .compactTwoTierRow: return "Dòng 2 tầng gọn"
         case .accordionRow:      return "Dòng xổ mở rộng"
@@ -117,6 +119,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
         case .statusStrip2Tier:  return "Trạng thái + 5 cột số + tay cầm"
         case .sectionContainer:  return "Vỏ thẻ lớn làm Khung mẹ / Cuộn dọc"
         case .dividerLine:       return "Vạch ngang hoặc đứng chia mục"
+        case .liquidTabBar:      return "2-5 nút kính lỏng trượt lò xo · tách nút phải"
         case .accentBarRow:      return "Menu / nền tảng dịch vụ"
         case .compactTwoTierRow: return "Chấm xanh + giá + nút BẬT/TẮT"
         case .accordionRow:      return "Chạm xổ bảng chỉnh tại chỗ"
@@ -137,6 +140,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
         case .statusStrip2Tier:  return CGSize(width: 362, height: 84)
         case .sectionContainer:  return CGSize(width: 362, height: 340)
         case .dividerLine:       return CGSize(width: 336, height: 10)
+        case .liquidTabBar:      return CGSize(width: 344, height: 64)
         case .accentBarRow:      return CGSize(width: 338, height: 48)
         case .compactTwoTierRow: return CGSize(width: 338, height: 58)
         case .accordionRow:      return CGSize(width: 338, height: 48)
@@ -155,6 +159,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
     var minSize: CGSize {
         switch self {
         case .dividerLine:       return CGSize(width: 8, height: 8)
+        case .liquidTabBar:      return CGSize(width: 170, height: 46)
         case .actionButton:      return CGSize(width: 52, height: 28)
         case .chipFilterRow:     return CGSize(width: 140, height: 28)
         case .searchBar, .singleInput: return CGSize(width: 90, height: 32)
@@ -166,6 +171,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .statusStrip2Tier, .sectionContainer: return 15
         case .dividerLine: return 0
+        case .liquidTabBar: return 32
         case .searchBar, .singleInput, .multiTextArea: return 9
         case .chipFilterRow: return 8
         case .actionButton: return 10
@@ -176,7 +182,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
     var defaultTone: StudioSemanticTone {
         switch self {
         case .statusStrip2Tier, .coloredBanner, .compactTwoTierRow, .actionButton: return .green
-        case .statMetricCard: return .cyan
+        case .statMetricCard, .liquidTabBar: return .cyan
         case .emptyStateCard, .dividerLine, .searchBar, .singleInput, .multiTextArea: return .muted
         default: return .cyan
         }
@@ -187,6 +193,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
         case .statusStrip2Tier:  return "SERVER ONLINE"
         case .sectionContainer:  return "QUẢN LÝ SERVER"
         case .dividerLine:       return ""
+        case .liquidTabBar:      return "Hôm nay|Trò chơi|Ứng dụng|Arcade|Tìm kiếm"
         case .accentBarRow:      return "Danh Sách Tài Khoản"
         case .compactTwoTierRow: return "Buff Like Bài Viết (Việt)"
         case .accordionRow:      return "vip"
@@ -213,6 +220,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
         case .statMetricCard:    return "96 / 100"
         case .singleInput:       return "Dán"
         case .switchRow:         return "Đánh dấu & siết IP đổi vùng bất thường"
+        case .liquidTabBar:      return "house.fill|gamecontroller.fill|square.grid.2x2.fill|arcade.stick|magnifyingglass"
         default:                 return ""
         }
     }
@@ -222,6 +230,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
         case .sectionContainer: return 20
         case .statusStrip2Tier: return 40
         case .dividerLine:      return 60
+        case .liquidTabBar:     return 140
         default:                return 120
         }
     }
@@ -299,21 +308,29 @@ enum StudioFrameRole: String, CaseIterable, Identifiable, Codable {
 // MARK: - Touch Interaction ("Chạm"): 4 Clean Modes
 
 enum StudioTouchMode: String, CaseIterable, Identifiable, Codable {
-    case off      = "off"
-    case expand   = "expand"
-    case openPage = "open_page"
-    case goBack   = "go_back"
+    case off         = "off"
+    case expand      = "expand"
+    case openPage    = "open_page"
+    case goBack      = "go_back"
+    case liquidGlass = "liquid_glass"
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .off:      return "Tắt"
-        case .expand:   return "Bung khung"
-        case .openPage: return "Mở trang"
-        case .goBack:   return "Quay lại"
+        case .off:         return "Tắt"
+        case .expand:      return "Bung"
+        case .openPage:    return "Mở trang"
+        case .goBack:      return "Quay lại"
+        case .liquidGlass: return "Kính lỏng"
         }
     }
+}
+
+struct LiquidTabItemSpec: Identifiable, Equatable {
+    let id: Int
+    let title: String
+    let icon: String
 }
 
 enum StudioExpandDirection: String, CaseIterable, Identifiable, Codable {
@@ -701,6 +718,13 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var fillSaturation: Double = 0.24
     var fillBrightness: Double = 0.14
 
+    // Liquid Glass Interaction ("Kính lỏng" — Works for both Preset Tab Bar & Any Custom Shell!)
+    var liquidStretch: Double = 0.78
+    var liquidBounce: Double = 0.80
+    var liquidDarkness: Double = 0.88
+    var liquidShowLabels: Bool = true
+    var liquidDetachedRight: Bool = false
+
     enum CodingKeys: String, CodingKey {
         case id, pieceType, frameKind, widgetKind, x, y, width, height, zIndex, cornerRadius
         case titleText, subText, iconSymbol, badgeStyle, tone, fxBadge, isToggledOn, isCleanEmptyFrame
@@ -711,6 +735,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         case edgeDock, hideBorder
         case useCustomColor, customHue, customSaturation, customBrightness, applyColorToBorder
         case useCustomFill, fillHue, fillSaturation, fillBrightness
+        case liquidStretch, liquidBounce, liquidDarkness, liquidShowLabels, liquidDetachedRight
     }
 
     init(
@@ -759,7 +784,12 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         useCustomFill: Bool = false,
         fillHue: Double = 220,
         fillSaturation: Double = 0.24,
-        fillBrightness: Double = 0.14
+        fillBrightness: Double = 0.14,
+        liquidStretch: Double = 0.78,
+        liquidBounce: Double = 0.80,
+        liquidDarkness: Double = 0.88,
+        liquidShowLabels: Bool = true,
+        liquidDetachedRight: Bool = false
     ) {
         self.id = id
         self.pieceType = pieceType
@@ -807,6 +837,11 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.fillHue = fillHue
         self.fillSaturation = fillSaturation
         self.fillBrightness = fillBrightness
+        self.liquidStretch = liquidStretch
+        self.liquidBounce = liquidBounce
+        self.liquidDarkness = liquidDarkness
+        self.liquidShowLabels = liquidShowLabels
+        self.liquidDetachedRight = liquidDetachedRight
     }
 
     init(from decoder: Decoder) throws {
@@ -862,6 +897,26 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         fillHue = try c.decodeIfPresent(Double.self, forKey: .fillHue) ?? 220
         fillSaturation = try c.decodeIfPresent(Double.self, forKey: .fillSaturation) ?? 0.24
         fillBrightness = try c.decodeIfPresent(Double.self, forKey: .fillBrightness) ?? 0.14
+        liquidStretch = try c.decodeIfPresent(Double.self, forKey: .liquidStretch) ?? 0.78
+        liquidBounce = try c.decodeIfPresent(Double.self, forKey: .liquidBounce) ?? 0.80
+        liquidDarkness = try c.decodeIfPresent(Double.self, forKey: .liquidDarkness) ?? 0.88
+        liquidShowLabels = try c.decodeIfPresent(Bool.self, forKey: .liquidShowLabels) ?? true
+        liquidDetachedRight = try c.decodeIfPresent(Bool.self, forKey: .liquidDetachedRight) ?? false
+    }
+
+    var liquidTabItems: [LiquidTabItemSpec] {
+        let defaultNames = ["Hôm nay", "Trò chơi", "Ứng dụng", "Arcade", "Tìm kiếm"]
+        let defaultIcons = ["house.fill", "gamecontroller.fill", "square.grid.2x2.fill", "arcade.stick", "magnifyingglass"]
+        let rawTitles = titleText.split(separator: "|", omittingEmptySubsequences: false).map { String($0) }
+        let rawIcons = subText.split(separator: "|", omittingEmptySubsequences: false).map { String($0) }
+        let names = rawTitles.count >= 2 ? Array(rawTitles.prefix(5)) : defaultNames
+        let icons = rawIcons.count >= 2 ? Array(rawIcons.prefix(5)) : defaultIcons
+        let count = max(2, min(5, names.count))
+        return (0..<count).map { i in
+            let t = i < names.count ? names[i] : defaultNames[i % defaultNames.count]
+            let ic = (i < icons.count && !icons[i].isEmpty) ? icons[i] : defaultIcons[i % defaultIcons.count]
+            return LiquidTabItemSpec(id: i, title: t, icon: ic)
+        }
     }
 
     var effectiveAccentColor: Color {
@@ -938,7 +993,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         if pieceType == .widget { return true }
         guard pieceType == .frame else { return false }
         switch frameKind {
-        case .searchBar, .singleInput, .multiTextArea, .chipFilterRow, .switchRow, .accordionRow, .compactTwoTierRow:
+        case .searchBar, .singleInput, .multiTextArea, .chipFilterRow, .switchRow, .accordionRow, .compactTwoTierRow, .liquidTabBar:
             return true
         default:
             return false
