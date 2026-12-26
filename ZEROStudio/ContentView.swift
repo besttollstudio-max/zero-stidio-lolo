@@ -127,7 +127,12 @@ struct LiveCanvasPieceView: View {
         let effectiveR = piece.edgeDock == .full ? CGFloat(0) : CGFloat(piece.pieceType == .frame ? piece.cornerRadius : max(6, piece.cornerRadius))
         let selShape = StudioCornerRoundedShape(radius: effectiveR, corners: piece.edgeDock.uiRectCorners)
         let enclosingLiquid = store.enclosingLiquidGlassShell(for: piece)
-        let isLiquidFocused = enclosingLiquid != nil && store.isHighlightedByLiquidGlass(piece)
+        let liquidFocus = store.liquidLensFocusIntensity(for: piece)
+        let liquidScaleBoost: CGFloat = {
+            guard let sh = enclosingLiquid, liquidFocus.intensity > 0.01 else { return 1.0 }
+            let maxBoost: CGFloat = liquidFocus.isTouching ? CGFloat(0.20 * sh.liquidStretch) : 0.06
+            return 1.0 + maxBoost * liquidFocus.intensity
+        }()
         let passThroughToLiquidShell = isControlLive && enclosingLiquid != nil
 
         ZStack {
@@ -139,6 +144,7 @@ struct LiveCanvasPieceView: View {
                 previewStartDate: store.liveClockSeed,
                 isExpanded: isExpandActive || isAccordionActive,
                 selectedChip: store.liveChipIndex[piece.id] ?? 0,
+                liquidPreviewPulse: store.liveLiquidPulseIds.contains(piece.id),
                 inputText: store.liveInputText[piece.id] ?? "",
                 onToggleExpand: {
                     if !isFullscreen { onSelect() }
@@ -178,12 +184,13 @@ struct LiveCanvasPieceView: View {
                 )
             }
         }
-        .scaleEffect(isLiquidFocused ? 1.09 : 1.0)
+        .scaleEffect(liquidScaleBoost)
+        .brightness(Double(liquidFocus.intensity) * (liquidFocus.isTouching ? 0.16 : 0.04))
         .shadow(
-            color: isLiquidFocused ? (enclosingLiquid?.effectiveAccentColor ?? ZeroTheme.cyan).opacity(0.45) : .clear,
-            radius: isLiquidFocused ? 6 : 0
+            color: liquidFocus.intensity > 0.25 ? (enclosingLiquid?.effectiveAccentColor ?? ZeroTheme.cyan).opacity(Double(liquidFocus.intensity) * (liquidFocus.isTouching ? 0.50 : 0.22)) : .clear,
+            radius: liquidFocus.isTouching ? 8 : 4
         )
-        .animation(.spring(response: 0.28, dampingFraction: 0.72), value: isLiquidFocused)
+        .animation(.interactiveSpring(response: 0.20, dampingFraction: 0.74), value: liquidScaleBoost)
         .overlay(alignment: .topTrailing) {
             if !isFullscreen && piece.isLocked {
                 Image(systemName: "lock.fill")
@@ -224,7 +231,7 @@ struct LiveCanvasPieceView: View {
             x: CGFloat(piece.x) + dragDelta.width,
             y: CGFloat(piece.y) + dragDelta.height + expandYOffset + sib.offsetY
         )
-        .zIndex(Double(piece.zIndex) + (isDragging ? 1000 : 0) + ((isExpandActive || isAccordionActive) ? 900 : 0))
+        .zIndex(Double(piece.zIndex) + (isDragging ? 1000 : 0) + ((isExpandActive || isAccordionActive) ? 900 : 0) + (shellIsDragging ? 50 : 0))
         .modifier(PieceInteractionModifier(
             isFullscreen: isFullscreen,
             isMovementLocked: isMovementLocked,
@@ -383,7 +390,7 @@ struct ScrollParentContainerView: View {
                     )
                 )
 
-            // Kiểu 1: Liquid Glass droplet inside Khung mẹ when enabled!
+            // Kiểu 1: Unclipped 3D Liquid Glass droplet on Khung mẹ when enabled!
             if parent.touchMode == .liquidGlass {
                 CustomLiquidGlassShellOverlay(
                     shell: parent,
@@ -396,7 +403,6 @@ struct ScrollParentContainerView: View {
                     hoverIndex: $liquidHoverIdx,
                     store: store
                 )
-                .clipShape(clipShape)
                 .allowsHitTesting(false)
             }
 
@@ -2448,7 +2454,7 @@ private struct StudioGradientSlider: View {
 }
 
 
-// MARK: - Kiểu 1: Custom Shell Liquid Glass Overlay (Works on ANY Frame or Khung mẹ!)
+// MARK: - Kiểu 1: Custom Shell Liquid Glass Overlay (Unclipped 3D Swell · Velocity Jelly · Rubber-Band!)
 
 private struct CustomLiquidGlassShellOverlay: View {
     let shell: CanvasPiece
@@ -2462,9 +2468,17 @@ private struct CustomLiquidGlassShellOverlay: View {
     @Binding var hoverIndex: Int?
     @ObservedObject var store: CanvasStore
 
+    @State private var lastDragX: CGFloat? = nil
+    @State private var dragVelocityX: CGFloat = 0
+    @State private var edgeRubberX: CGFloat = 0
+
+    private var isGlassSwollen: Bool {
+        isDragging || store.liveLiquidPulseIds.contains(shell.id)
+    }
+
     private var springAnim: Animation {
         let b = max(0.2, min(1.0, shell.liquidBounce))
-        return .spring(response: max(0.22, 0.38 - b * 0.12), dampingFraction: max(0.52, 0.88 - b * 0.30))
+        return .spring(response: max(0.22, 0.38 - b * 0.12), dampingFraction: max(0.50, 0.86 - b * 0.32))
     }
 
     private func slotCentersAndWidths(items: [CanvasPiece]) -> [(cx: CGFloat, w: CGFloat)] {
@@ -2474,7 +2488,7 @@ private struct CustomLiquidGlassShellOverlay: View {
             let count = 4
             let sw = usableW / CGFloat(count)
             return (0..<count).map { i in
-                (padX + (CGFloat(i) + 0.5) * sw, max(34, sw - 4))
+                (padX + (CGFloat(i) + 0.5) * sw, max(36, sw - 4))
             }
         }
         let shellLeft = shell.x - shell.width / 2.0
@@ -2483,7 +2497,7 @@ private struct CustomLiquidGlassShellOverlay: View {
             let localX: CGFloat = (item.parentId == shell.id)
                 ? CGFloat(item.x)
                 : CGFloat(item.x - shellLeft)
-            let targetW = max(44, min(avgSlot - 4, max(CGFloat(item.width) + 22, avgSlot * 0.86)))
+            let targetW = max(44, min(avgSlot - 2, max(CGFloat(item.width) + 22, avgSlot * 0.88)))
             let cx = max(padX + targetW / 2.0, min(width - padX - targetW / 2.0, localX))
             return (cx, targetW)
         }
@@ -2512,16 +2526,18 @@ private struct CustomLiquidGlassShellOverlay: View {
         let padX: CGFloat = 5
         let minCenter = padX + activeSlot.w / 2.0
         let maxCenter = max(minCenter, width - padX - activeSlot.w / 2.0)
-        let dropletX = liveDragX.map { max(minCenter, min(maxCenter, $0)) } ?? activeSlot.cx
+        let dropletX = liveDragX.map { max(minCenter - 8, min(maxCenter + 8, $0)) } ?? activeSlot.cx
         let shape = StudioCornerRoundedShape(radius: min(cornerRadius, height / 2.0), corners: shell.edgeDock.uiRectCorners)
 
         ZStack {
             if !onlyGestureLayer {
+                // Only the dark glass tint is clipped to the shell; the 3D droplet overflows cleanly!
                 shape
                     .fill(
                         Color(red: 10/255, green: 13/255, blue: 19/255)
                             .opacity(shell.useCustomFill ? 0.0 : max(0.0, (shell.liquidDarkness - 0.5) * 0.55))
                     )
+                    .clipShape(shape)
                     .allowsHitTesting(false)
 
                 LiquidGlassDropletView(
@@ -2530,12 +2546,13 @@ private struct CustomLiquidGlassShellOverlay: View {
                     cornerRadius: max(10, min(cornerRadius, height / 2.0) - 4),
                     accent: shell.effectiveAccentColor,
                     darkness: shell.liquidDarkness,
-                    isTouching: isDragging,
-                    stretch: shell.liquidStretch
+                    isTouching: isGlassSwollen,
+                    stretch: shell.liquidStretch,
+                    velocityX: dragVelocityX
                 )
                 .position(x: dropletX, y: height / 2.0)
-                .animation(isDragging ? .spring(response: 0.14, dampingFraction: 0.78) : springAnim, value: dropletX)
-                .animation(springAnim, value: isDragging)
+                .animation(isDragging ? .interactiveSpring(response: 0.14, dampingFraction: 0.76) : springAnim, value: dropletX)
+                .animation(springAnim, value: isGlassSwollen)
                 .allowsHitTesting(false)
             }
 
@@ -2545,9 +2562,37 @@ private struct CustomLiquidGlassShellOverlay: View {
                     .gesture(
                         DragGesture(minimumDistance: 0, coordinateSpace: .local)
                             .onChanged { val in
-                                if !isDragging { isDragging = true }
-                                liveDragX = val.location.x
-                                let idx = nearestSlotIndex(for: val.location.x, slots: slots)
+                                let lx = val.location.x
+                                if !isDragging {
+                                    isDragging = true
+                                    lastDragX = lx
+                                    dragVelocityX = 0
+                                } else if let prev = lastDragX {
+                                    let rawV = lx - prev
+                                    dragVelocityX = dragVelocityX * 0.55 + rawV * 0.45
+                                    lastDragX = lx
+                                }
+
+                                let effectiveX: CGFloat
+                                if lx < minCenter {
+                                    let excess = minCenter - lx
+                                    let damped = -11.0 * (1.0 - exp(-excess / 75.0))
+                                    edgeRubberX = damped
+                                    effectiveX = minCenter + damped * 0.55
+                                } else if lx > maxCenter {
+                                    let excess = lx - maxCenter
+                                    let damped = 11.0 * (1.0 - exp(-excess / 75.0))
+                                    edgeRubberX = damped
+                                    effectiveX = maxCenter + damped * 0.55
+                                } else {
+                                    edgeRubberX = 0
+                                    effectiveX = lx
+                                }
+                                liveDragX = effectiveX
+                                store.liveLiquidLensX[shell.id] = effectiveX
+                                store.liveLiquidLensRadius[shell.id] = max(36.0, activeSlot.w * 0.78)
+
+                                let idx = nearestSlotIndex(for: lx, slots: slots)
                                 if (hoverIndex ?? (store.liveChipIndex[shell.id] ?? 0)) != idx {
                                     hoverIndex = idx
                                     StudioHaptics.selection()
@@ -2565,9 +2610,14 @@ private struct CustomLiquidGlassShellOverlay: View {
                                         store.liveChipIndex[shell.id] = idx
                                     }
                                 }
+                                store.liveLiquidLensX.removeValue(forKey: shell.id)
+                                store.liveLiquidLensRadius.removeValue(forKey: shell.id)
                                 withAnimation(springAnim) {
                                     isDragging = false
                                     liveDragX = nil
+                                    lastDragX = nil
+                                    dragVelocityX = 0
+                                    edgeRubberX = 0
                                     hoverIndex = nil
                                 }
                                 if idx < items.count {
@@ -2581,6 +2631,7 @@ private struct CustomLiquidGlassShellOverlay: View {
             }
         }
         .frame(width: width, height: height)
-        .clipShape(shape)
+        .offset(x: edgeRubberX * 0.35)
+        .animation(isDragging ? .interactiveSpring(response: 0.16, dampingFraction: 0.80) : springAnim, value: edgeRubberX)
     }
 }

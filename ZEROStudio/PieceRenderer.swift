@@ -120,6 +120,7 @@ struct PureFramePieceView: View {
     var isPreviewMode: Bool = false
     var isExpanded: Bool = false
     var selectedChip: Int = 0
+    var liquidPreviewPulse: Bool = false
     var inputText: String = ""
     var onToggleExpand: (() -> Void)? = nil
     var onToggleSwitch: (() -> Void)? = nil
@@ -257,6 +258,7 @@ struct PureFramePieceView: View {
                     cornerRadius: r,
                     isPreviewMode: isPreviewMode,
                     selectedIndex: selectedChip,
+                    externalPulse: liquidPreviewPulse,
                     onSelect: onSelectChip
                 )
 
@@ -969,6 +971,7 @@ struct CanvasPieceBodyView: View {
     var previewStartDate: Date = Date()
     var isExpanded: Bool = false
     var selectedChip: Int = 0
+    var liquidPreviewPulse: Bool = false
     var inputText: String = ""
     var onToggleExpand: (() -> Void)? = nil
     var onToggleSwitch: (() -> Void)? = nil
@@ -985,6 +988,7 @@ struct CanvasPieceBodyView: View {
                 isPreviewMode: isPreviewMode,
                 isExpanded: isExpanded,
                 selectedChip: selectedChip,
+                liquidPreviewPulse: liquidPreviewPulse,
                 inputText: inputText,
                 onToggleExpand: onToggleExpand,
                 onToggleSwitch: onToggleSwitch,
@@ -1053,7 +1057,24 @@ struct CanvasPieceBodyView: View {
 }
 
 
-// MARK: - Reusable Liquid Glass Optics & Tab Bar (iOS 16+ Pure SwiftUI · Zero Finger Dot!)
+// MARK: - Reusable Liquid Glass Optics & Tab Bar (iOS 26 Authentic Optics · Pure SwiftUI iOS 16+)
+
+struct LiquidGlassMetrics {
+    let scaleX: CGFloat
+    let scaleY: CGFloat
+
+    static func compute(isTouching: Bool, stretch: Double, velocityX: CGFloat) -> LiquidGlassMetrics {
+        guard isTouching else {
+            return LiquidGlassMetrics(scaleX: 1.0, scaleY: 1.0)
+        }
+        let s = CGFloat(max(0.2, min(1.0, stretch)))
+        let velBoost = min(0.18, abs(velocityX) / 135.0 * s)
+        // Swells visibly past top & bottom edges + stretches elastically along swipe direction
+        let sx = 1.0 + 0.14 * s + velBoost
+        let sy = max(1.08, 1.0 + 0.34 * s - velBoost * 0.42)
+        return LiquidGlassMetrics(scaleX: sx, scaleY: sy)
+    }
+}
 
 struct LiquidGlassDropletView: View {
     let width: CGFloat
@@ -1063,62 +1084,144 @@ struct LiquidGlassDropletView: View {
     let darkness: Double
     let isTouching: Bool
     let stretch: Double
+    var velocityX: CGFloat = 0
 
     var body: some View {
-        let clampedStretch = max(0.2, min(1.0, stretch))
-        let scaleX: CGFloat = isTouching ? (1.0 + CGFloat(0.11 * clampedStretch)) : 1.0
-        let scaleY: CGFloat = isTouching ? (1.0 + CGFloat(0.16 * clampedStretch)) : 1.0
-        let effR = min(cornerRadius, height / 2.0)
+        let metrics = LiquidGlassMetrics.compute(isTouching: isTouching, stretch: stretch, velocityX: velocityX)
+        let safeW = max(22, width)
+        let safeH = max(22, height)
+        let effR = min(cornerRadius, safeH / 2.0)
         let shape = RoundedRectangle(cornerRadius: effR, style: .continuous)
         let brightBoost = max(0.0, 1.0 - darkness)
 
         ZStack {
-            // 1. Translucent liquid glass body
-            shape
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(isTouching ? 0.24 + brightBoost * 0.12 : 0.13 + brightBoost * 0.08),
-                            accent.opacity(isTouching ? 0.28 : 0.16),
-                            Color.white.opacity(isTouching ? 0.12 : 0.05)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
+            if isTouching {
+                // ACTIVE 3D LIQUID GLASS: Crystal-clear core + refractive bright edge band
+                shape
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                Color.white.opacity(0.03 + brightBoost * 0.03),
+                                Color.white.opacity(0.06 + brightBoost * 0.04),
+                                Color.white.opacity(0.18 + brightBoost * 0.07)
+                            ],
+                            center: .center,
+                            startRadius: 2,
+                            endRadius: max(safeW, safeH) * 0.58
+                        )
                     )
-                )
 
-            // 2. Internal radial specular sheen
-            shape
-                .fill(
-                    RadialGradient(
-                        colors: [
-                            accent.opacity(isTouching ? 0.34 : 0.20),
-                            Color.clear
-                        ],
-                        center: .center,
-                        startRadius: 2,
-                        endRadius: max(width, height) * 0.72
+                // Soft chromatic glass tint concentrated near perimeter
+                shape
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.20),
+                                Color.clear,
+                                accent.opacity(0.14)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
                     )
-                )
 
-            // 3. Top refractive glossy highlight rim
-            shape
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(isTouching ? 0.72 : 0.44),
-                            accent.opacity(isTouching ? 0.65 : 0.38),
-                            Color.white.opacity(isTouching ? 0.28 : 0.14)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: isTouching ? 1.35 : 1.0
-                )
+                // Subtle top curved specular caustic band
+                shape
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.92),
+                                Color.white.opacity(0.32),
+                                accent.opacity(0.38),
+                                Color.white.opacity(0.64)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1.55
+                    )
+            } else {
+                // RESTING STATE: Calm, sleek iOS frosted pill sitting neatly inside the bar
+                shape
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.13 + brightBoost * 0.06),
+                                Color.white.opacity(0.08 + brightBoost * 0.04)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+
+                shape
+                    .fill(accent.opacity(0.08))
+
+                shape
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.26),
+                                Color.white.opacity(0.06)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.8
+                    )
+            }
         }
-        .frame(width: max(20, width), height: max(20, height))
-        .scaleEffect(x: scaleX, y: scaleY)
-        .shadow(color: accent.opacity(isTouching ? 0.44 : 0.24), radius: isTouching ? 12 : 7, y: 1)
+        .frame(width: safeW, height: safeH)
+        .scaleEffect(x: metrics.scaleX, y: metrics.scaleY)
+        .shadow(
+            color: isTouching ? Color.black.opacity(0.50) : Color.black.opacity(0.18),
+            radius: isTouching ? 14 : 4,
+            y: isTouching ? 5 : 1
+        )
+        .shadow(
+            color: isTouching ? accent.opacity(0.24) : .clear,
+            radius: isTouching ? 10 : 0
+        )
+    }
+}
+
+/// Top-layer crisp glass rim overlay so the glossy specular edge glints OVER the magnified lens content
+struct LiquidGlassSpecularRimView: View {
+    let width: CGFloat
+    let height: CGFloat
+    let cornerRadius: CGFloat
+    let accent: Color
+    let isTouching: Bool
+    let stretch: Double
+    var velocityX: CGFloat = 0
+
+    var body: some View {
+        let metrics = LiquidGlassMetrics.compute(isTouching: isTouching, stretch: stretch, velocityX: velocityX)
+        let safeW = max(22, width)
+        let safeH = max(22, height)
+        let effR = min(cornerRadius, safeH / 2.0)
+        let shape = RoundedRectangle(cornerRadius: effR, style: .continuous)
+
+        ZStack {
+            if isTouching {
+                shape
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.82),
+                                Color.clear,
+                                Color.white.opacity(0.45)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 1.1
+                    )
+            }
+        }
+        .frame(width: safeW, height: safeH)
+        .scaleEffect(x: metrics.scaleX, y: metrics.scaleY)
+        .allowsHitTesting(false)
     }
 }
 
@@ -1129,36 +1232,44 @@ struct LiquidGlassTabBarView: View {
     let cornerRadius: CGFloat
     let isPreviewMode: Bool
     let selectedIndex: Int
+    var externalPulse: Bool = false
     var onSelect: ((Int) -> Void)? = nil
 
     @State private var isDraggingBar: Bool = false
     @State private var liveDragX: CGFloat? = nil
+    @State private var lastDragX: CGFloat? = nil
+    @State private var dragVelocityX: CGFloat = 0
+    @State private var edgeRubberX: CGFloat = 0
     @State private var hoverIndex: Int? = nil
     @State private var detachedPulse: Bool = false
 
+    private var isGlassSwollen: Bool {
+        isDraggingBar || externalPulse
+    }
+
     private var springAnim: Animation {
         let b = max(0.2, min(1.0, piece.liquidBounce))
-        return .spring(response: max(0.22, 0.38 - b * 0.12), dampingFraction: max(0.52, 0.88 - b * 0.30))
+        return .spring(response: max(0.22, 0.38 - b * 0.12), dampingFraction: max(0.50, 0.86 - b * 0.32))
     }
 
     private var glassFillColor: Color {
         if let custom = piece.effectiveFillColor {
-            return custom.opacity(0.45 + piece.liquidDarkness * 0.50)
+            return custom.opacity(0.46 + piece.liquidDarkness * 0.48)
         }
         let d = max(0.0, min(1.0, piece.liquidDarkness))
         return Color(
-            red: (28 - d * 18) / 255.0,
-            green: (33 - d * 20) / 255.0,
-            blue: (44 - d * 24) / 255.0
-        ).opacity(0.54 + d * 0.40)
+            red: (26 - d * 18) / 255.0,
+            green: (30 - d * 20) / 255.0,
+            blue: (40 - d * 24) / 255.0
+        ).opacity(0.58 + d * 0.36)
     }
 
     private var shellBorderColor: Color {
         if piece.hideBorder { return .clear }
         if piece.applyColorToBorder || piece.useCustomColor {
-            return piece.effectiveAccentColor.opacity(0.82)
+            return piece.effectiveAccentColor.opacity(0.80)
         }
-        return Color.white.opacity(0.18)
+        return Color.white.opacity(0.16)
     }
 
     var body: some View {
@@ -1189,11 +1300,27 @@ struct LiquidGlassTabBarView: View {
                 let cShape = Circle()
 
                 ZStack {
-                    cShape
-                        .fill(.ultraThinMaterial)
-                        .opacity(0.55)
-                    cShape
-                        .fill(glassFillColor)
+                    // Clipped circular glass shell
+                    ZStack {
+                        cShape.fill(.ultraThinMaterial).opacity(0.55)
+                        cShape.fill(glassFillColor)
+                        cShape.fill(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.10), Color.clear],
+                                startPoint: .top,
+                                endPoint: .center
+                            )
+                        )
+                    }
+                    .clipShape(cShape)
+                    .overlay(
+                        cShape.strokeBorder(
+                            isDetActive ? accent.opacity(0.68) : shellBorderColor,
+                            lineWidth: isDetActive ? 1.15 : 0.95
+                        )
+                    )
+
+                    // Unclipped 3D glass droplet when active or pressed
                     if isDetActive || detachedPulse {
                         LiquidGlassDropletView(
                             width: circleSide - 8,
@@ -1205,21 +1332,14 @@ struct LiquidGlassTabBarView: View {
                             stretch: piece.liquidStretch
                         )
                     }
+
                     Image(systemName: det.icon)
-                        .font(.system(size: max(15, circleSide * 0.34), weight: .semibold))
-                        .foregroundColor(isDetActive ? accent : ZeroTheme.textPrimary.opacity(0.88))
-                        .scaleEffect(isDetActive ? 1.08 : 1.0)
+                        .font(.system(size: max(15, circleSide * 0.34), weight: isDetActive ? .bold : .semibold))
+                        .foregroundColor(isDetActive ? accent : ZeroTheme.textPrimary.opacity(0.84))
+                        .scaleEffect(detachedPulse ? 1.20 : (isDetActive ? 1.07 : 1.0))
                 }
                 .frame(width: circleSide, height: circleSide)
-                .clipShape(cShape)
-                .overlay(
-                    cShape.strokeBorder(
-                        isDetActive ? accent.opacity(0.75) : shellBorderColor,
-                        lineWidth: isDetActive ? 1.2 : 1.0
-                    )
-                )
                 .shadow(color: Color.black.opacity(0.36), radius: 10, y: 4)
-                .scaleEffect(detachedPulse ? (1.0 + CGFloat(0.10 * piece.liquidStretch)) : 1.0)
                 .animation(springAnim, value: isDetActive)
                 .animation(springAnim, value: detachedPulse)
                 .contentShape(Circle())
@@ -1228,8 +1348,10 @@ struct LiquidGlassTabBarView: View {
                     StudioHaptics.selection()
                     detachedPulse = true
                     onSelect?(detIndex)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-                        detachedPulse = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                        withAnimation(springAnim) {
+                            detachedPulse = false
+                        }
                     }
                 }
             }
@@ -1250,86 +1372,141 @@ struct LiquidGlassTabBarView: View {
         let padY: CGFloat = 5
         let innerW = max(20, barW - padX * 2)
         let slotW = innerW / CGFloat(count)
-        let pillW = max(36, slotW - 2)
+        let pillW = max(38, slotW - 2)
         let pillH = max(28, barH - padY * 2)
+        let pillR = max(12, barR - 4)
         let isMainSelected = activeIdx < count
         let snappedX = padX + (CGFloat(min(count - 1, max(0, activeIdx))) + 0.5) * slotW
         let minCenter = padX + pillW / 2.0
         let maxCenter = barW - padX - pillW / 2.0
-        let dropletX = liveDragX.map { max(minCenter, min(maxCenter, $0)) } ?? snappedX
+        let dropletX = liveDragX.map { max(minCenter - 8, min(maxCenter + 8, $0)) } ?? snappedX
         let shape = StudioCornerRoundedShape(radius: barR, corners: piece.edgeDock.uiRectCorners)
+        let metrics = LiquidGlassMetrics.compute(
+            isTouching: isGlassSwollen,
+            stretch: piece.liquidStretch,
+            velocityX: dragVelocityX
+        )
+        let barRubberScaleX: CGFloat = 1.0 + min(0.055, abs(edgeRubberX) * 0.0042)
+        let barRubberScaleY: CGFloat = max(0.95, 1.0 - min(0.035, abs(edgeRubberX) * 0.0022))
 
         return ZStack {
-            shape
-                .fill(.ultraThinMaterial)
-                .opacity(0.55)
-            shape
-                .fill(glassFillColor)
-            shape
-                .fill(
+            // 1. CLIPPED OUTER BAR BACKGROUND (stays neatly shaped while glass droplet can overflow!)
+            ZStack {
+                shape.fill(.ultraThinMaterial).opacity(0.55)
+                shape.fill(glassFillColor)
+                shape.fill(
                     LinearGradient(
                         colors: [Color.white.opacity(0.09), Color.clear],
                         startPoint: .top,
                         endPoint: .center
                     )
                 )
+            }
+            .frame(width: barW, height: barH)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(shellBorderColor, lineWidth: 1.0))
+            .shadow(color: Color.black.opacity(0.38), radius: 12, y: 4)
 
-            if isMainSelected || isDraggingBar {
+            // 2. BASE LAYER: Normal unmagnified icons & labels
+            tabItemsRow(
+                mainItems: mainItems,
+                barH: barH,
+                padX: padX,
+                accent: accent,
+                isLensLayer: false
+            )
+            .frame(width: barW, height: barH)
+
+            // 3. UNCLIPPED 3D LIQUID GLASS DROPLET (swells smoothly ABOVE & BELOW bar edges!)
+            if isMainSelected || isGlassSwollen {
                 LiquidGlassDropletView(
                     width: pillW,
                     height: pillH,
-                    cornerRadius: max(12, barR - 4),
+                    cornerRadius: pillR,
                     accent: accent,
                     darkness: piece.liquidDarkness,
-                    isTouching: isDraggingBar,
-                    stretch: piece.liquidStretch
+                    isTouching: isGlassSwollen,
+                    stretch: piece.liquidStretch,
+                    velocityX: dragVelocityX
                 )
                 .position(x: dropletX, y: barH / 2.0)
-                .animation(isDraggingBar ? .spring(response: 0.14, dampingFraction: 0.78) : springAnim, value: dropletX)
-                .animation(springAnim, value: isDraggingBar)
+                .animation(isDraggingBar ? .interactiveSpring(response: 0.14, dampingFraction: 0.76) : springAnim, value: dropletX)
+                .animation(springAnim, value: isGlassSwollen)
+                .allowsHitTesting(false)
             }
 
-            HStack(spacing: 0) {
-                ForEach(mainItems) { item in
-                    let isOn = (activeIdx == item.id)
-                    let showLbl = piece.liquidShowLabels && barH >= 50
-                    VStack(spacing: showLbl ? 3 : 0) {
-                        Image(systemName: item.icon)
-                            .font(.system(size: showLbl ? max(15, min(20, barH * 0.29)) : max(17, min(23, barH * 0.36)), weight: isOn ? .bold : .medium))
-                            .foregroundColor(isOn ? accent : ZeroTheme.textPrimary.opacity(0.80))
-                            .scaleEffect(isOn ? (isDraggingBar ? 1.13 : 1.06) : 1.0)
-                            .shadow(color: isOn ? accent.opacity(0.45) : .clear, radius: 5)
+            // 4. OPTICAL MAGNIFYING LENS LAYER: Bright + magnified icons/labels masked strictly to live droplet!
+            if isMainSelected || isGlassSwollen {
+                tabItemsRow(
+                    mainItems: mainItems,
+                    barH: barH,
+                    padX: padX,
+                    accent: accent,
+                    isLensLayer: true
+                )
+                .frame(width: barW, height: barH)
+                .mask(
+                    RoundedRectangle(cornerRadius: min(pillR, pillH / 2.0), style: .continuous)
+                        .frame(width: pillW, height: pillH)
+                        .scaleEffect(x: metrics.scaleX, y: metrics.scaleY)
+                        .position(x: dropletX, y: barH / 2.0)
+                        .animation(isDraggingBar ? .interactiveSpring(response: 0.14, dampingFraction: 0.76) : springAnim, value: dropletX)
+                        .animation(springAnim, value: isGlassSwollen)
+                )
+                .allowsHitTesting(false)
 
-                        if showLbl {
-                            Text(item.title)
-                                .font(.system(size: max(8.5, min(10.5, barH * 0.15)), weight: isOn ? .bold : .medium, design: .rounded))
-                                .foregroundColor(isOn ? accent : ZeroTheme.textPrimary.opacity(0.74))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.72)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .animation(springAnim, value: isOn)
-                }
+                // 5. TOP REFRACTIVE SPECULAR RIM GLINT (sits over magnified glass for authentic 3D depth)
+                LiquidGlassSpecularRimView(
+                    width: pillW,
+                    height: pillH,
+                    cornerRadius: pillR,
+                    accent: accent,
+                    isTouching: isGlassSwollen,
+                    stretch: piece.liquidStretch,
+                    velocityX: dragVelocityX
+                )
+                .position(x: dropletX, y: barH / 2.0)
+                .animation(isDraggingBar ? .interactiveSpring(response: 0.14, dampingFraction: 0.76) : springAnim, value: dropletX)
+                .animation(springAnim, value: isGlassSwollen)
             }
-            .padding(.horizontal, padX)
         }
         .frame(width: barW, height: barH)
-        .clipShape(shape)
-        .overlay(
-            shape.strokeBorder(shellBorderColor, lineWidth: 1.0)
-        )
-        .shadow(color: Color.black.opacity(0.36), radius: 12, y: 4)
+        .scaleEffect(x: barRubberScaleX, y: barRubberScaleY)
+        .offset(x: edgeRubberX * 0.55)
+        .animation(isDraggingBar ? .interactiveSpring(response: 0.16, dampingFraction: 0.80) : springAnim, value: edgeRubberX)
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .local)
                 .onChanged { val in
                     guard isPreviewMode else { return }
+                    let lx = val.location.x
                     if !isDraggingBar {
                         isDraggingBar = true
+                        lastDragX = lx
+                        dragVelocityX = 0
+                    } else if let prev = lastDragX {
+                        let rawV = lx - prev
+                        dragVelocityX = dragVelocityX * 0.55 + rawV * 0.45
+                        lastDragX = lx
                     }
-                    liveDragX = val.location.x
-                    let rawIdx = Int(((val.location.x - padX) / slotW).rounded(.down))
+
+                    // Rubber-band elasticity when pulling past left or right edge
+                    if lx < minCenter {
+                        let excess = minCenter - lx
+                        let damped = -11.0 * (1.0 - exp(-excess / 75.0))
+                        edgeRubberX = damped
+                        liveDragX = minCenter + damped * 0.55
+                    } else if lx > maxCenter {
+                        let excess = lx - maxCenter
+                        let damped = 11.0 * (1.0 - exp(-excess / 75.0))
+                        edgeRubberX = damped
+                        liveDragX = maxCenter + damped * 0.55
+                    } else {
+                        edgeRubberX = 0
+                        liveDragX = lx
+                    }
+
+                    let rawIdx = Int(((lx - padX) / slotW).rounded(.down))
                     let clamped = max(0, min(count - 1, rawIdx))
                     if (hoverIndex ?? selectedIndex) != clamped {
                         hoverIndex = clamped
@@ -1348,9 +1525,53 @@ struct LiquidGlassTabBarView: View {
                     withAnimation(springAnim) {
                         isDraggingBar = false
                         liveDragX = nil
+                        lastDragX = nil
+                        dragVelocityX = 0
+                        edgeRubberX = 0
                         hoverIndex = nil
                     }
                 }
         )
+    }
+
+    private func tabItemsRow(
+        mainItems: [LiquidTabItemSpec],
+        barH: CGFloat,
+        padX: CGFloat,
+        accent: Color,
+        isLensLayer: Bool
+    ) -> some View {
+        let showLbl = piece.liquidShowLabels && barH >= 50
+        let lensScale: CGFloat = isLensLayer ? (isGlassSwollen ? (1.0 + CGFloat(0.20 * piece.liquidStretch)) : 1.05) : 1.0
+
+        return HStack(spacing: 0) {
+            ForEach(mainItems) { item in
+                VStack(spacing: showLbl ? 3 : 0) {
+                    Image(systemName: item.icon)
+                        .font(.system(
+                            size: showLbl ? max(15, min(20, barH * 0.29)) : max(17, min(23, barH * 0.36)),
+                            weight: isLensLayer ? .bold : .medium
+                        ))
+                        .foregroundColor(isLensLayer ? accent : ZeroTheme.textPrimary.opacity(0.66))
+                        .shadow(color: (isLensLayer && isGlassSwollen) ? accent.opacity(0.45) : .clear, radius: 5)
+
+                    if showLbl {
+                        Text(item.title)
+                            .font(.system(
+                                size: max(8.5, min(10.5, barH * 0.15)),
+                                weight: isLensLayer ? .bold : .medium,
+                                design: .rounded
+                            ))
+                            .foregroundColor(isLensLayer ? accent : ZeroTheme.textPrimary.opacity(0.62))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.72)
+                    }
+                }
+                .scaleEffect(lensScale)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .padding(.horizontal, padX)
+        .animation(springAnim, value: isGlassSwollen)
     }
 }

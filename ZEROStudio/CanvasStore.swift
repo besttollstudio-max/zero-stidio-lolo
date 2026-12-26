@@ -51,6 +51,9 @@ final class CanvasStore: ObservableObject {
     // Live interactive runtime states
     @Published var liveExpandedIds: Set<String> = []
     @Published var liveChipIndex: [String: Int] = [:]
+    @Published var liveLiquidPulseIds: Set<String> = []
+    @Published var liveLiquidLensX: [String: CGFloat] = [:]
+    @Published var liveLiquidLensRadius: [String: CGFloat] = [:]
     @Published var liveInputText: [String: String] = [:]
     @Published var liveClockSeed: Date = Date()
 
@@ -363,12 +366,21 @@ final class CanvasStore: ObservableObject {
         return nil
     }
 
-    func isHighlightedByLiquidGlass(_ item: CanvasPiece) -> Bool {
-        guard let shell = enclosingLiquidGlassShell(for: item) else { return false }
+    func liquidLensFocusIntensity(for item: CanvasPiece) -> (intensity: CGFloat, isTouching: Bool) {
+        guard let shell = enclosingLiquidGlassShell(for: item) else { return (0, false) }
+        let isTouching = liveLiquidLensX[shell.id] != nil || liveLiquidPulseIds.contains(shell.id)
+        if let dragX = liveLiquidLensX[shell.id] {
+            let shellLeft = shell.x - shell.width / 2.0
+            let localX: CGFloat = (item.parentId == shell.id) ? CGFloat(item.x) : CGFloat(item.x - shellLeft)
+            let rad = max(32.0, liveLiquidLensRadius[shell.id] ?? 48.0)
+            let dist = abs(localX - dragX)
+            let factor = max(0.0, min(1.0, 1.0 - dist / rad))
+            return (factor, true)
+        }
         let items = liquidShellItems(for: shell)
-        guard !items.isEmpty else { return false }
+        guard !items.isEmpty else { return (0, false) }
         let idx = max(0, min(items.count - 1, liveChipIndex[shell.id] ?? 0))
-        return items[idx].id == item.id
+        return (items[idx].id == item.id ? 1.0 : 0.0, isTouching)
     }
 
     func distributeLiquidItemsHorizontally(in shellId: String) {
@@ -414,9 +426,18 @@ final class CanvasStore: ObservableObject {
         let cur = liveChipIndex[pieceId] ?? 0
         let next = (cur + 1) % max(1, count)
         let b = max(0.2, min(1.0, p.liquidBounce))
+        let spring = Animation.spring(response: max(0.22, 0.38 - b * 0.12), dampingFraction: max(0.50, 0.86 - b * 0.32))
         StudioHaptics.selection()
-        withAnimation(.spring(response: max(0.22, 0.38 - b * 0.12), dampingFraction: max(0.52, 0.88 - b * 0.30))) {
+        withAnimation(spring) {
+            liveLiquidPulseIds.insert(pieceId)
             liveChipIndex[pieceId] = next
+        }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 340_000_000)
+            guard let self else { return }
+            withAnimation(spring) {
+                _ = self.liveLiquidPulseIds.remove(pieceId)
+            }
         }
     }
 
@@ -1489,6 +1510,9 @@ final class CanvasStore: ObservableObject {
         let validPieceIds = Set(pieces.map(\.id))
         liveExpandedIds = liveExpandedIds.intersection(validPieceIds)
         liveChipIndex = liveChipIndex.filter { validPieceIds.contains($0.key) }
+        liveLiquidPulseIds = liveLiquidPulseIds.intersection(validPieceIds)
+        liveLiquidLensX = liveLiquidLensX.filter { validPieceIds.contains($0.key) }
+        liveLiquidLensRadius = liveLiquidLensRadius.filter { validPieceIds.contains($0.key) }
         liveInputText = liveInputText.filter { validPieceIds.contains($0.key) }
     }
 
