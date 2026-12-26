@@ -58,6 +58,9 @@ final class CanvasStore: ObservableObject {
     @Published var liveLiquidLensRadius: [String: CGFloat] = [:]
     @Published var liveShakeCounts: [String: Int] = [:]
     @Published var liveErrorFlashIds: Set<String> = []
+    @Published var liveTabFeedbackSeq: [String: Int] = [:]
+    @Published var liveTabToggledKeys: Set<String> = []
+    @Published var liveTabCounters: [String: Int] = [:]
     @Published var liveInputText: [String: String] = [:]
     @Published var liveClockSeed: Date = Date()
 
@@ -136,6 +139,10 @@ final class CanvasStore: ObservableObject {
             return CGSize(width: boundsW, height: min(460.0, max(280.0, boundsH * 0.56)))
         case .dialog:
             return CGSize(width: min(334.0, max(240.0, boundsW - 36.0)), height: min(340.0, max(220.0, boundsH * 0.44)))
+        case .sideDrawer:
+            return CGSize(width: min(296.0, max(220.0, boundsW * 0.76)), height: boundsH)
+        case .popoverMenu:
+            return CGSize(width: min(264.0, max(196.0, boundsW - 44.0)), height: min(256.0, max(172.0, boundsH * 0.32)))
         }
     }
 
@@ -594,6 +601,46 @@ final class CanvasStore: ObservableObject {
             .sorted { $0.y < $1.y }
     }
 
+    func fireTapFeedback(key: String, feedback: StudioTapFeedback) {
+        guard feedback != .none else { return }
+        liveTabFeedbackSeq[key] = (liveTabFeedbackSeq[key] ?? 0) + 1
+        if feedback == .toggleState {
+            if liveTabToggledKeys.contains(key) {
+                liveTabToggledKeys.remove(key)
+            } else {
+                liveTabToggledKeys.insert(key)
+            }
+        }
+        switch feedback {
+        case .jelly, .press3D, .shineSweep, .spin360:
+            StudioHaptics.light()
+        case .ripple, .toggleState:
+            StudioHaptics.selection()
+        case .starBurst, .heartBurst, .heartbeat:
+            StudioHaptics.medium()
+        case .none:
+            break
+        }
+    }
+
+    func resetTabCounter(barId: String, tabIndex: Int) {
+        let key = "\(barId)_\(tabIndex)"
+        StudioHaptics.light()
+        withAnimation(.spring(response: 0.24, dampingFraction: 0.8)) {
+            liveTabCounters[key] = 0
+        }
+    }
+
+    private func overlayKind(for actionType: LiquidTabActionType) -> StudioTabOverlayKind? {
+        switch actionType {
+        case .bottomSheet: return .bottomSheet
+        case .dialog:      return .dialog
+        case .sideDrawer:  return .sideDrawer
+        case .popoverMenu: return .popoverMenu
+        default:           return nil
+        }
+    }
+
     func enterLiquidTabContentEditor(barId: String, tabIndex: Int) {
         guard let bar = piece(by: barId) else { return }
         let items = bar.liquidTabItems
@@ -613,35 +660,22 @@ final class CanvasStore: ObservableObject {
         liveChipIndex[barId] = tabIndex
 
         withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
-            switch act.type {
-            case .switchPage:
+            if act.type == .switchPage {
                 activeOverlay = nil
                 activeTabPageEffect = act.effect
                 activeTabPageBarId = barId
                 activeTabPageTitle = item.title
                 activeTabPageId = act.targetId
-            case .bottomSheet:
+            } else if let kind = overlayKind(for: act.type) {
                 activeOverlay = StudioTabOverlay(
                     barId: barId,
                     tabIndex: tabIndex,
-                    kind: .bottomSheet,
+                    kind: kind,
                     pageId: act.targetId,
                     effect: act.effect,
                     title: item.title,
                     isEditing: true
                 )
-            case .dialog:
-                activeOverlay = StudioTabOverlay(
-                    barId: barId,
-                    tabIndex: tabIndex,
-                    kind: .dialog,
-                    pageId: act.targetId,
-                    effect: act.effect,
-                    title: item.title,
-                    isEditing: true
-                )
-            default:
-                break
             }
         }
     }
@@ -652,7 +686,12 @@ final class CanvasStore: ObservableObject {
         guard tabIndex >= 0 && tabIndex < items.count else { return }
         let item = items[tabIndex]
         let act = bar.liquidAction(at: tabIndex)
+        let key = "\(barId)_\(tabIndex)"
 
+        // 1. Always fire the tab's instant tactile feedback!
+        fireTapFeedback(key: key, feedback: act.feedback)
+
+        // 2. Execute the tab's action
         switch act.type {
         case .off:
             withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
@@ -669,17 +708,16 @@ final class CanvasStore: ObservableObject {
         case .switchPage:
             guard !act.targetId.isEmpty else { return }
             activeTabPageEffect = act.effect
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
                 activeOverlay = nil
                 activeTabPageBarId = barId
                 activeTabPageTitle = item.title
                 activeTabPageId = act.targetId
             }
 
-        case .bottomSheet, .dialog:
-            guard !act.targetId.isEmpty else { return }
-            let kind: StudioTabOverlayKind = (act.type == .bottomSheet) ? .bottomSheet : .dialog
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
+        case .bottomSheet, .dialog, .sideDrawer, .popoverMenu:
+            guard !act.targetId.isEmpty, let kind = overlayKind(for: act.type) else { return }
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
                 if activeOverlay?.pageId == act.targetId {
                     activeOverlay = nil
                 } else {
@@ -695,13 +733,42 @@ final class CanvasStore: ObservableObject {
                 }
             }
 
+        case .loadingFlow:
+            let doneMsg = act.message.trimmingCharacters(in: .whitespacesAndNewlines)
+            let loadPayload = StudioTopBannerPayload(
+                icon: item.icon,
+                title: "Đang xử lý \(item.title)...",
+                isError: false,
+                isSuccess: false,
+                isLoading: true,
+                tintHex: bar.liquidTabHex(at: tabIndex)
+            )
+            StudioHaptics.soft()
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                liveTopBanner = loadPayload
+            }
+            let loadToken = loadPayload.id
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 1_100_000_000)
+                guard let self, self.liveTopBanner?.id == loadToken else { return }
+                StudioHaptics.success()
+                self.showLiveTopBanner(
+                    icon: "checkmark.circle.fill",
+                    title: doneMsg.isEmpty ? "\(item.title) thành công!" : doneMsg,
+                    isError: false,
+                    isSuccess: true,
+                    tintHex: nil
+                )
+            }
+
         case .topBanner:
             let msg = act.message.trimmingCharacters(in: .whitespacesAndNewlines)
             showLiveTopBanner(
                 icon: item.icon,
                 title: msg.isEmpty ? item.title : msg,
                 isError: false,
-                tintHex: bar.effectiveAccentHex
+                isSuccess: false,
+                tintHex: bar.liquidTabHex(at: tabIndex)
             )
 
         case .toggleVisible:
@@ -726,13 +793,32 @@ final class CanvasStore: ObservableObject {
             liveForceExpandedIds.insert(act.targetId)
             toggleLiveExpanded(act.targetId)
 
+        case .counterPlus:
+            StudioHaptics.soft()
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.65)) {
+                liveTabCounters[key] = (liveTabCounters[key] ?? 0) + 1
+            }
+
+        case .copyText:
+            let raw = act.message.trimmingCharacters(in: .whitespacesAndNewlines)
+            let copyVal = raw.isEmpty ? item.title : raw
+            UIPasteboard.general.string = copyVal
+            StudioHaptics.success()
+            showLiveTopBanner(
+                icon: "doc.on.doc.fill",
+                title: "Đã sao chép: \(copyVal)",
+                isError: false,
+                isSuccess: true,
+                tintHex: nil
+            )
+
         case .shakeError:
             StudioHaptics.error()
             liveShakeCounts[barId] = (liveShakeCounts[barId] ?? 0) + 1
             liveErrorFlashIds.insert(barId)
             let msg = act.message.trimmingCharacters(in: .whitespacesAndNewlines)
             if !msg.isEmpty {
-                showLiveTopBanner(icon: "exclamationmark.triangle.fill", title: msg, isError: true, tintHex: nil)
+                showLiveTopBanner(icon: "exclamationmark.triangle.fill", title: msg, isError: true, isSuccess: false, tintHex: nil)
             }
             Task { @MainActor [weak self] in
                 try? await Task.sleep(nanoseconds: 420_000_000)
@@ -741,8 +827,8 @@ final class CanvasStore: ObservableObject {
         }
     }
 
-    func showLiveTopBanner(icon: String, title: String, isError: Bool, tintHex: String?) {
-        let payload = StudioTopBannerPayload(icon: icon, title: title, isError: isError, tintHex: tintHex)
+    func showLiveTopBanner(icon: String, title: String, isError: Bool, isSuccess: Bool = false, tintHex: String?) {
+        let payload = StudioTopBannerPayload(icon: icon, title: title, isError: isError, isSuccess: isSuccess, isLoading: false, tintHex: tintHex)
         withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
             liveTopBanner = payload
         }
@@ -955,6 +1041,9 @@ final class CanvasStore: ObservableObject {
     }
 
     func handleLiveTap(on piece: CanvasPiece) {
+        if piece.tapFeedback != .none {
+            fireTapFeedback(key: piece.id, feedback: piece.tapFeedback)
+        }
         switch piece.touchMode {
         case .expand:
             toggleLiveExpanded(piece.id)
@@ -1762,6 +1851,9 @@ final class CanvasStore: ObservableObject {
             activeOverlay = nil
             liveHiddenPieceIds.removeAll()
             liveForceExpandedIds.removeAll()
+            liveTabFeedbackSeq.removeAll()
+            liveTabToggledKeys.removeAll()
+            liveTabCounters.removeAll()
             selectedId = nil
             pruneOrphans()
             save()

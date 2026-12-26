@@ -262,3 +262,278 @@ struct StudioShakeEffect: GeometryEffect {
         )
     }
 }
+
+
+// MARK: - Live Tap Feedback Engine (10 Pure SwiftUI iOS 16+ Effects)
+
+struct StudioTapFeedbackTransformModifier: ViewModifier {
+    let feedback: StudioTapFeedback
+    let triggerCount: Int
+    let isToggled: Bool
+    let accent: Color
+
+    @State private var scaleX: CGFloat = 1.0
+    @State private var scaleY: CGFloat = 1.0
+    @State private var pressOffsetY: CGFloat = 0.0
+    @State private var spinDeg: Double = 0.0
+
+    func body(content: Content) -> some View {
+        let toggleGlow = (feedback == .toggleState && isToggled)
+        content
+            .scaleEffect(x: scaleX, y: scaleY)
+            .offset(y: pressOffsetY)
+            .rotationEffect(.degrees(spinDeg))
+            .shadow(color: toggleGlow ? accent.opacity(0.65) : .clear, radius: toggleGlow ? 9 : 0)
+            .brightness(toggleGlow ? 0.14 : 0.0)
+            .onChange(of: triggerCount) { _ in
+                runAnimation()
+            }
+    }
+
+    private func runAnimation() {
+        switch feedback {
+        case .jelly:
+            withAnimation(.spring(response: 0.16, dampingFraction: 0.42)) {
+                scaleX = 1.18
+                scaleY = 0.84
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.13) {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.46)) {
+                    scaleX = 1.0
+                    scaleY = 1.0
+                }
+            }
+
+        case .press3D:
+            withAnimation(.easeOut(duration: 0.10)) {
+                scaleX = 0.90
+                scaleY = 0.90
+                pressOffsetY = 3.0
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.62)) {
+                    scaleX = 1.0
+                    scaleY = 1.0
+                    pressOffsetY = 0.0
+                }
+            }
+
+        case .heartbeat:
+            withAnimation(.easeOut(duration: 0.11)) {
+                scaleX = 1.18
+                scaleY = 1.18
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.11) {
+                withAnimation(.easeInOut(duration: 0.10)) {
+                    scaleX = 1.02
+                    scaleY = 1.02
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.21) {
+                withAnimation(.easeOut(duration: 0.11)) {
+                    scaleX = 1.14
+                    scaleY = 1.14
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.33) {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
+                    scaleX = 1.0
+                    scaleY = 1.0
+                }
+            }
+
+        case .spin360:
+            withAnimation(.spring(response: 0.44, dampingFraction: 0.72)) {
+                spinDeg += 360.0
+            }
+
+        case .toggleState:
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.68)) {
+                scaleX = 1.08
+                scaleY = 1.08
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.74)) {
+                    scaleX = 1.0
+                    scaleY = 1.0
+                }
+            }
+
+        default:
+            break
+        }
+    }
+}
+
+struct StudioTapFeedbackParticleLayer: View {
+    let feedback: StudioTapFeedback
+    let triggerCount: Int
+    let accent: Color
+    let width: CGFloat
+    let height: CGFloat
+    var cornerRadius: CGFloat = 14
+
+    @State private var rippleProg: CGFloat = 0
+    @State private var rippleVisible: Bool = false
+    @State private var burstProg: CGFloat = 0
+    @State private var burstVisible: Bool = false
+    @State private var shineProg: CGFloat = -1.2
+    @State private var shineVisible: Bool = false
+
+    private static let starAngles: [Double] = [0, 45, 90, 135, 180, 225, 270, 315]
+    private static let heartAngles: [Double] = [-145, -118, -95, -72, -48, -28]
+
+    var body: some View {
+        ZStack {
+            if feedback == .ripple && rippleVisible {
+                let maxSide = max(width, height)
+                Circle()
+                    .stroke(accent.opacity(Double(1.0 - rippleProg) * 0.85), lineWidth: max(1.0, 2.8 * (1.0 - rippleProg)))
+                    .frame(width: maxSide * (0.28 + rippleProg * 1.15), height: maxSide * (0.28 + rippleProg * 1.15))
+            }
+
+            if feedback == .starBurst && burstVisible {
+                let rad = max(24.0, min(width, height) * 0.72)
+                ForEach(0..<Self.starAngles.count, id: \.self) { i in
+                    let ang = Self.starAngles[i] * .pi / 180.0
+                    let dist = rad * (0.30 + burstProg * 0.95)
+                    Image(systemName: i % 2 == 0 ? "sparkle" : "star.fill")
+                        .font(.system(size: i % 2 == 0 ? 11 : 8, weight: .bold))
+                        .foregroundColor(i % 2 == 0 ? accent : ZeroTheme.amber)
+                        .shadow(color: accent.opacity(0.65), radius: 3)
+                        .scaleEffect(max(0.15, 1.15 - burstProg * 0.85))
+                        .opacity(Double(1.0 - burstProg))
+                        .offset(x: CGFloat(cos(ang)) * dist, y: CGFloat(sin(ang)) * dist)
+                }
+            }
+
+            if feedback == .heartBurst && burstVisible {
+                let rad = max(28.0, min(width, height) * 0.78)
+                ForEach(0..<Self.heartAngles.count, id: \.self) { i in
+                    let ang = Self.heartAngles[i] * .pi / 180.0
+                    let dist = rad * (0.25 + burstProg * 1.15)
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: i % 2 == 0 ? 11 : 8.5, weight: .bold))
+                        .foregroundColor(i % 2 == 0 ? ZeroTheme.pink : ZeroTheme.red)
+                        .shadow(color: ZeroTheme.pink.opacity(0.65), radius: 3)
+                        .scaleEffect(max(0.2, 1.12 - burstProg * 0.72))
+                        .opacity(Double(1.0 - burstProg))
+                        .offset(x: CGFloat(cos(ang)) * dist, y: CGFloat(sin(ang)) * dist - burstProg * 8)
+                }
+            }
+
+            if feedback == .shineSweep && shineVisible {
+                Rectangle()
+                    .fill(
+                        LinearGradient(
+                            colors: [.clear, Color.white.opacity(0.55), accent.opacity(0.35), .clear],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(width: max(26, width * 0.42), height: height * 1.8)
+                    .rotationEffect(.degrees(22))
+                    .offset(x: shineProg * width)
+                    .frame(width: width, height: height)
+                    .clipShape(RoundedRectangle(cornerRadius: min(cornerRadius, height / 2.0), style: .continuous))
+            }
+        }
+        .frame(width: width, height: height)
+        .allowsHitTesting(false)
+        .onChange(of: triggerCount) { _ in
+            runParticles()
+        }
+    }
+
+    private func runParticles() {
+        switch feedback {
+        case .ripple:
+            rippleProg = 0
+            rippleVisible = true
+            withAnimation(.easeOut(duration: 0.46)) {
+                rippleProg = 1.0
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.48) {
+                rippleVisible = false
+            }
+
+        case .starBurst, .heartBurst:
+            burstProg = 0
+            burstVisible = true
+            withAnimation(.easeOut(duration: 0.56)) {
+                burstProg = 1.0
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.58) {
+                burstVisible = false
+            }
+
+        case .shineSweep:
+            shineProg = -1.1
+            shineVisible = true
+            withAnimation(.easeInOut(duration: 0.44)) {
+                shineProg = 1.25
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.46) {
+                shineVisible = false
+            }
+
+        default:
+            break
+        }
+    }
+}
+
+// MARK: - Advanced Page Transition Modifiers (Blur Zoom · Card Stack · Circular Reveal)
+
+struct StudioBlurZoomModifier: ViewModifier {
+    let scale: CGFloat
+    let blurRadius: CGFloat
+    let opacity: Double
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(scale)
+            .blur(radius: blurRadius)
+            .opacity(opacity)
+    }
+}
+
+struct StudioCardStackModifier: ViewModifier {
+    let offsetX: CGFloat
+    let scale: CGFloat
+    let opacity: Double
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(scale)
+            .offset(x: offsetX)
+            .opacity(opacity)
+    }
+}
+
+struct StudioExpandingCircleShape: Shape {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let diag = hypot(rect.width, rect.height)
+        let r = max(1.0, diag * progress)
+        let center = CGPoint(x: rect.midX, y: rect.maxY - min(60, rect.height * 0.14))
+        return Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
+    }
+}
+
+struct StudioCircularRevealModifier: ViewModifier {
+    let progress: CGFloat
+    let opacity: Double
+
+    func body(content: Content) -> some View {
+        content
+            .clipShape(StudioExpandingCircleShape(progress: progress))
+            .opacity(opacity)
+    }
+}

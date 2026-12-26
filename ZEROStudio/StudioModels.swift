@@ -365,26 +365,77 @@ enum StudioExpandPushMode: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-enum StudioPageEffect: String, CaseIterable, Identifiable, Codable {
-    case fade       = "fade"
-    case slideRight = "slide_right"
-    case slideLeft  = "slide_left"
-    case slideUp    = "slide_up"
-    case slideDown  = "slide_down"
-    case zoom       = "zoom"
-    case flipCard   = "flip_card"
+enum StudioTapFeedback: String, CaseIterable, Identifiable, Codable {
+    case none        = "none"
+    case jelly       = "jelly"
+    case ripple      = "ripple"
+    case press3D     = "press_3d"
+    case starBurst   = "star_burst"
+    case heartBurst  = "heart_burst"
+    case shineSweep  = "shine_sweep"
+    case heartbeat   = "heartbeat"
+    case spin360     = "spin_360"
+    case toggleState = "toggle_state"
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .fade:       return "Mờ dần"
-        case .slideRight: return "Lướt phải"
-        case .slideLeft:  return "Lướt trái"
-        case .slideUp:    return "Trượt lên"
-        case .slideDown:  return "Trượt xuống"
-        case .zoom:       return "Phóng mượt"
-        case .flipCard:   return "Lật 3D"
+        case .none:        return "Không"
+        case .jelly:       return "Nhún thạch"
+        case .ripple:      return "Tỏa sóng"
+        case .press3D:     return "Nhấn 3D"
+        case .starBurst:   return "Bắn sao"
+        case .heartBurst:  return "Thả tim"
+        case .shineSweep:  return "Quét sáng"
+        case .heartbeat:   return "Nhịp tim"
+        case .spin360:     return "Xoay 360°"
+        case .toggleState: return "Đổi màu"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .none:        return "minus"
+        case .jelly:       return "drop.fill"
+        case .ripple:      return "dot.radiowaves.left.and.right"
+        case .press3D:     return "square.3.layers.3d.down.forward"
+        case .starBurst:   return "sparkles"
+        case .heartBurst:  return "heart.fill"
+        case .shineSweep:  return "sun.max.fill"
+        case .heartbeat:   return "waveform.path.ecg"
+        case .spin360:     return "arrow.triangle.2.circlepath"
+        case .toggleState: return "circle.lefthalf.filled"
+        }
+    }
+}
+
+enum StudioPageEffect: String, CaseIterable, Identifiable, Codable {
+    case blurZoom       = "blur_zoom"
+    case fade           = "fade"
+    case slideRight     = "slide_right"
+    case slideLeft      = "slide_left"
+    case slideUp        = "slide_up"
+    case slideDown      = "slide_down"
+    case cardStack      = "card_stack"
+    case circularReveal = "circular_reveal"
+    case zoom           = "zoom"
+    case flipCard       = "flip_card"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .blurZoom:       return "Phóng mờ"
+        case .fade:           return "Mờ dần"
+        case .slideRight:     return "Lướt phải"
+        case .slideLeft:      return "Lướt trái"
+        case .slideUp:        return "Trượt lên"
+        case .slideDown:      return "Trượt xuống"
+        case .cardStack:      return "Xếp thẻ"
+        case .circularReveal: return "Loang tròn"
+        case .zoom:           return "Phóng mượt"
+        case .flipCard:       return "Lật 3D"
         }
     }
 }
@@ -394,9 +445,14 @@ enum LiquidTabActionType: String, CaseIterable, Identifiable, Codable {
     case switchPage    = "switch_page"
     case bottomSheet   = "bottom_sheet"
     case dialog        = "dialog"
+    case sideDrawer    = "side_drawer"
+    case popoverMenu   = "popover_menu"
+    case loadingFlow   = "loading_flow"
     case topBanner     = "top_banner"
     case toggleVisible = "toggle_visible"
     case triggerExpand = "trigger_expand"
+    case counterPlus   = "counter_plus"
+    case copyText      = "copy_text"
     case shakeError    = "shake_error"
 
     var id: String { rawValue }
@@ -407,9 +463,14 @@ enum LiquidTabActionType: String, CaseIterable, Identifiable, Codable {
         case .switchPage:    return "Đổi trang"
         case .bottomSheet:   return "Bảng trượt"
         case .dialog:        return "Hộp thoại"
+        case .sideDrawer:    return "Ngăn kéo"
+        case .popoverMenu:   return "Menu nổi"
+        case .loadingFlow:   return "Xử lý → Xong"
         case .topBanner:     return "Thông báo"
         case .toggleVisible: return "Ẩn / Hiện"
         case .triggerExpand: return "Kích bung"
+        case .counterPlus:   return "Đếm +1"
+        case .copyText:      return "Sao chép"
         case .shakeError:    return "Lắc lỗi"
         }
     }
@@ -420,27 +481,64 @@ enum LiquidTabActionType: String, CaseIterable, Identifiable, Codable {
         case .switchPage:    return "rectangle.on.rectangle"
         case .bottomSheet:   return "rectangle.bottomhalf.inset.filled"
         case .dialog:        return "macwindow"
+        case .sideDrawer:    return "sidebar.left"
+        case .popoverMenu:   return "rectangle.grid.1x2.fill"
+        case .loadingFlow:   return "arrow.triangle.2.circlepath.circle.fill"
         case .topBanner:     return "bell.badge.fill"
         case .toggleVisible: return "eye.slash.fill"
         case .triggerExpand: return "arrow.up.and.down"
+        case .counterPlus:   return "plus.circle.fill"
+        case .copyText:      return "doc.on.doc.fill"
         case .shakeError:    return "exclamationmark.triangle.fill"
         }
     }
 
     var ownsPage: Bool {
-        self == .switchPage || self == .bottomSheet || self == .dialog
+        self == .switchPage || self == .bottomSheet || self == .dialog || self == .sideDrawer || self == .popoverMenu
     }
 
     var targetsPiece: Bool {
         self == .toggleVisible || self == .triggerExpand
     }
+
+    var needsTextInput: Bool {
+        self == .topBanner || self == .shakeError || self == .loadingFlow || self == .copyText
+    }
 }
 
 struct LiquidTabActionConfig: Equatable, Codable {
     var type: LiquidTabActionType = .off
-    var effect: StudioPageEffect = .fade
+    var effect: StudioPageEffect = .blurZoom
+    var feedback: StudioTapFeedback = .none
     var targetId: String = ""
     var message: String = ""
+
+    enum CodingKeys: String, CodingKey {
+        case type, effect, feedback, targetId, message
+    }
+
+    init(
+        type: LiquidTabActionType = .off,
+        effect: StudioPageEffect = .blurZoom,
+        feedback: StudioTapFeedback = .none,
+        targetId: String = "",
+        message: String = ""
+    ) {
+        self.type = type
+        self.effect = effect
+        self.feedback = feedback
+        self.targetId = targetId
+        self.message = message
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        type = try c.decodeIfPresent(LiquidTabActionType.self, forKey: .type) ?? .off
+        effect = try c.decodeIfPresent(StudioPageEffect.self, forKey: .effect) ?? .blurZoom
+        feedback = try c.decodeIfPresent(StudioTapFeedback.self, forKey: .feedback) ?? .none
+        targetId = try c.decodeIfPresent(String.self, forKey: .targetId) ?? ""
+        message = try c.decodeIfPresent(String.self, forKey: .message) ?? ""
+    }
 }
 
 struct LiquidTabColorConfig: Equatable, Codable {
@@ -453,6 +551,8 @@ struct LiquidTabColorConfig: Equatable, Codable {
 enum StudioTabOverlayKind: String, Equatable {
     case bottomSheet
     case dialog
+    case sideDrawer
+    case popoverMenu
 }
 
 struct StudioTabOverlay: Equatable {
@@ -470,6 +570,8 @@ struct StudioTopBannerPayload: Equatable, Identifiable {
     var icon: String
     var title: String
     var isError: Bool
+    var isSuccess: Bool = false
+    var isLoading: Bool = false
     var tintHex: String?
 }
 
@@ -814,6 +916,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var liquidDetachedRight: Bool = false
     var liquidTabActions: [LiquidTabActionConfig] = []
     var liquidTabColors: [LiquidTabColorConfig] = []
+    var tapFeedback: StudioTapFeedback = .none
 
     enum CodingKeys: String, CodingKey {
         case id, pieceType, frameKind, widgetKind, x, y, width, height, zIndex, cornerRadius
@@ -825,7 +928,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         case edgeDock, hideBorder
         case useCustomColor, customHue, customSaturation, customBrightness, applyColorToBorder
         case useCustomFill, fillHue, fillSaturation, fillBrightness
-        case liquidStretch, liquidBounce, liquidDarkness, liquidShowLabels, liquidDetachedRight, liquidTabActions, liquidTabColors
+        case liquidStretch, liquidBounce, liquidDarkness, liquidShowLabels, liquidDetachedRight, liquidTabActions, liquidTabColors, tapFeedback
     }
 
     init(
@@ -881,7 +984,8 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         liquidShowLabels: Bool = true,
         liquidDetachedRight: Bool = false,
         liquidTabActions: [LiquidTabActionConfig] = [],
-        liquidTabColors: [LiquidTabColorConfig] = []
+        liquidTabColors: [LiquidTabColorConfig] = [],
+        tapFeedback: StudioTapFeedback = .none
     ) {
         self.id = id
         self.pieceType = pieceType
@@ -936,6 +1040,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.liquidDetachedRight = liquidDetachedRight
         self.liquidTabActions = liquidTabActions
         self.liquidTabColors = liquidTabColors
+        self.tapFeedback = tapFeedback
     }
 
     init(from decoder: Decoder) throws {
@@ -998,6 +1103,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         liquidDetachedRight = try c.decodeIfPresent(Bool.self, forKey: .liquidDetachedRight) ?? false
         liquidTabActions = try c.decodeIfPresent([LiquidTabActionConfig].self, forKey: .liquidTabActions) ?? []
         liquidTabColors = try c.decodeIfPresent([LiquidTabColorConfig].self, forKey: .liquidTabColors) ?? []
+        tapFeedback = try c.decodeIfPresent(StudioTapFeedback.self, forKey: .tapFeedback) ?? .none
     }
 
     func liquidAction(at index: Int) -> LiquidTabActionConfig {

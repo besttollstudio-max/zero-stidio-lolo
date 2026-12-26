@@ -15,6 +15,17 @@ private struct StudioFlipCardModifier: ViewModifier {
 
 private func makeInnerPageTransition(effect: StudioPageEffect, isBack: Bool) -> AnyTransition {
     switch effect {
+    case .blurZoom:
+        return .asymmetric(
+            insertion: .modifier(
+                active: StudioBlurZoomModifier(scale: 0.92, blurRadius: 8, opacity: 0),
+                identity: StudioBlurZoomModifier(scale: 1.0, blurRadius: 0, opacity: 1)
+            ),
+            removal: .modifier(
+                active: StudioBlurZoomModifier(scale: 1.06, blurRadius: 8, opacity: 0),
+                identity: StudioBlurZoomModifier(scale: 1.0, blurRadius: 0, opacity: 1)
+            )
+        )
     case .fade:
         return .opacity
     case .slideRight:
@@ -35,6 +46,25 @@ private func makeInnerPageTransition(effect: StudioPageEffect, isBack: Bool) -> 
     case .slideDown:
         return .asymmetric(
             insertion: .opacity.combined(with: .move(edge: isBack ? .bottom : .top)),
+            removal: .opacity
+        )
+    case .cardStack:
+        return .asymmetric(
+            insertion: .modifier(
+                active: StudioCardStackModifier(offsetX: isBack ? -80 : 120, scale: 1.0, opacity: 0.0),
+                identity: StudioCardStackModifier(offsetX: 0, scale: 1.0, opacity: 1.0)
+            ),
+            removal: .modifier(
+                active: StudioCardStackModifier(offsetX: isBack ? 90 : -34, scale: 0.92, opacity: 0.0),
+                identity: StudioCardStackModifier(offsetX: 0, scale: 1.0, opacity: 1.0)
+            )
+        )
+    case .circularReveal:
+        return .asymmetric(
+            insertion: .modifier(
+                active: StudioCircularRevealModifier(progress: 0.01, opacity: 0.25),
+                identity: StudioCircularRevealModifier(progress: 1.25, opacity: 1.0)
+            ),
             removal: .opacity
         )
     case .zoom:
@@ -128,7 +158,7 @@ struct LiveCanvasPieceView: View {
     }
 
     private var hasTouchAction: Bool {
-        piece.touchMode != .off && piece.touchMode != .liquidGlass
+        (piece.touchMode != .off && piece.touchMode != .liquidGlass) || (!isPresetLiquidBar && piece.tapFeedback != .none)
     }
 
     var body: some View {
@@ -178,6 +208,9 @@ struct LiveCanvasPieceView: View {
                 },
                 liquidShakeTrigger: store.liveShakeCounts[piece.id] ?? 0,
                 liquidErrorFlash: store.liveErrorFlashIds.contains(piece.id),
+                tabFeedbackSeq: store.liveTabFeedbackSeq,
+                tabToggledKeys: store.liveTabToggledKeys,
+                tabCounters: store.liveTabCounters,
                 onChangeInput: { txt in
                     store.liveInputText[piece.id] = txt
                 }
@@ -198,7 +231,25 @@ struct LiveCanvasPieceView: View {
                     store: store
                 )
             }
+
+            // Live tap feedback particles for regular pieces (Ripple · Star Burst · Heart Burst · Shine Sweep)
+            if !isPresetLiquidBar && piece.tapFeedback != .none {
+                StudioTapFeedbackParticleLayer(
+                    feedback: piece.tapFeedback,
+                    triggerCount: store.liveTabFeedbackSeq[piece.id] ?? 0,
+                    accent: piece.effectiveAccentColor,
+                    width: renderWidth,
+                    height: finalHeight,
+                    cornerRadius: effectiveR
+                )
+            }
         }
+        .modifier(StudioTapFeedbackTransformModifier(
+            feedback: isPresetLiquidBar ? .none : piece.tapFeedback,
+            triggerCount: store.liveTabFeedbackSeq[piece.id] ?? 0,
+            isToggled: store.liveTabToggledKeys.contains(piece.id),
+            accent: piece.effectiveAccentColor
+        ))
         .scaleEffect(liquidScaleBoost)
         .brightness(Double(liquidFocus.intensity) * (liquidFocus.isTouching ? 0.16 : 0.04))
         .shadow(
@@ -599,6 +650,7 @@ struct ContentView: View {
     @StateObject private var store = CanvasStore()
     @State private var showAddSheet: Bool = false
     @State private var showEditCompartment: Bool = false
+    @State private var isEditTabDrilledIn: Bool = false
     @State private var activeEditTab: StudioEditTab = .text
     @State private var colorEditFillMode: Bool = false
     @State private var liquidColorScope: Int = 0
@@ -799,13 +851,20 @@ struct ContentView: View {
                 }
             }
 
-            // Live Top Notification Banner (from Tab Action: Thông báo / Lắc lỗi)
+            // Live Top Notification Banner (Thông báo · Xử lý → Xong · Sao chép · Lắc lỗi)
             if let banner = store.liveTopBanner {
+                let bannerAccent: Color = banner.isError ? ZeroTheme.red : (banner.isSuccess ? ZeroTheme.green : ZeroTheme.cyan)
                 VStack {
                     HStack(spacing: 8) {
-                        Image(systemName: banner.icon)
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundColor(banner.isError ? ZeroTheme.red : ZeroTheme.cyan)
+                        if banner.isLoading {
+                            ProgressView()
+                                .progressViewStyle(CircularProgressViewStyle(tint: ZeroTheme.cyan))
+                                .scaleEffect(0.85)
+                        } else {
+                            Image(systemName: banner.icon)
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundColor(bannerAccent)
+                        }
                         Text(banner.title)
                             .font(.system(size: 11.5, weight: .bold, design: .monospaced))
                             .foregroundColor(ZeroTheme.textWhite)
@@ -820,10 +879,7 @@ struct ContentView: View {
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(
-                                (banner.isError ? ZeroTheme.red : ZeroTheme.cyan).opacity(0.65),
-                                lineWidth: 1.1
-                            )
+                            .strokeBorder(bannerAccent.opacity(0.68), lineWidth: 1.1)
                     )
                     .shadow(color: Color.black.opacity(0.48), radius: 14, y: 6)
                     .padding(.top, store.isFullscreenPreview ? 12 : 52)
@@ -883,12 +939,35 @@ struct ContentView: View {
         let items = store.activeOverlayPieces
         let cardTransition = makeInnerPageTransition(effect: ov.effect, isBack: false)
         let isEditingMode = ov.isEditing && !store.isFullscreenPreview
-        let cardShape: StudioCornerRoundedShape = ov.kind == .bottomSheet
-            ? StudioCornerRoundedShape(radius: 24, corners: [.topLeft, .topRight])
-            : StudioCornerRoundedShape(radius: 20, corners: .allCorners)
+        let stageAlign: Alignment = {
+            switch ov.kind {
+            case .bottomSheet: return .bottom
+            case .dialog:      return .center
+            case .sideDrawer:  return .leading
+            case .popoverMenu: return .bottom
+            }
+        }()
+        let cardShape: StudioCornerRoundedShape = {
+            switch ov.kind {
+            case .bottomSheet:
+                return StudioCornerRoundedShape(radius: 24, corners: [.topLeft, .topRight])
+            case .sideDrawer:
+                return StudioCornerRoundedShape(radius: 22, corners: [.topRight, .bottomRight])
+            case .dialog, .popoverMenu:
+                return StudioCornerRoundedShape(radius: 20, corners: .allCorners)
+            }
+        }()
+        let emptyIcon: String = {
+            switch ov.kind {
+            case .bottomSheet: return "rectangle.bottomhalf.inset.filled"
+            case .dialog:      return "macwindow"
+            case .sideDrawer:  return "sidebar.left"
+            case .popoverMenu: return "rectangle.grid.1x2.fill"
+            }
+        }()
 
-        ZStack(alignment: ov.kind == .bottomSheet ? .bottom : .center) {
-            Color.black.opacity(ov.kind == .dialog ? 0.56 : 0.44)
+        ZStack(alignment: stageAlign) {
+            Color.black.opacity(ov.kind == .popoverMenu ? 0.28 : (ov.kind == .dialog ? 0.56 : 0.46))
                 .ignoresSafeArea()
                 .onTapGesture {
                     store.dismissKeyboard()
@@ -938,7 +1017,7 @@ struct ContentView: View {
                         .buttonStyle(.plain)
                     }
                     .padding(.horizontal, 14)
-                    .padding(.top, ov.kind == .bottomSheet ? 2 : 12)
+                    .padding(.top, ov.kind == .sideDrawer ? 54 : (ov.kind == .bottomSheet ? 2 : 12))
                     Spacer()
                 }
                 .frame(width: box.width, height: box.height)
@@ -946,7 +1025,7 @@ struct ContentView: View {
 
                 if items.isEmpty && !store.isFullscreenPreview {
                     VStack(spacing: 5) {
-                        Image(systemName: ov.kind == .bottomSheet ? "rectangle.bottomhalf.inset.filled" : "macwindow")
+                        Image(systemName: emptyIcon)
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundColor(ZeroTheme.cyan.opacity(0.65))
                         Text("Bấm + hoặc T để thêm vào \(ov.title)")
@@ -980,6 +1059,7 @@ struct ContentView: View {
             }
             .frame(width: box.width, height: box.height)
             .clipShape(cardShape)
+            .padding(.bottom, ov.kind == .popoverMenu ? 94 : 0)
             .transition(cardTransition)
         }
         .frame(width: canvasSize.width, height: canvasSize.height)
@@ -1298,6 +1378,7 @@ struct ContentView: View {
                     store.addText()
                     activeEditTab = .text
                     showEditCompartment = true
+                    isEditTabDrilledIn = true
                 }
                 quickHomeBtn(isCanvasLocked ? "lock.fill" : "lock.open", isCanvasLocked ? "Mở khóa" : "Khóa", ZeroTheme.amber) {
                     StudioHaptics.medium()
@@ -1364,6 +1445,9 @@ struct ContentView: View {
                         StudioHaptics.selection()
                         withAnimation(.spring(response: 0.24, dampingFraction: 0.84)) {
                             showEditCompartment.toggle()
+                            if !showEditCompartment {
+                                isEditTabDrilledIn = false
+                            }
                         }
                     }) {
                         HStack(spacing: 3.5) {
@@ -1455,20 +1539,50 @@ struct ContentView: View {
                 }
             }
 
-            // Expandable 6 Pill Tabs + Focused Compartment
+            // Expandable 6 Pill Tabs -> Collapses to compact `<  Title` when drilled in!
             if showEditCompartment {
                 VStack(spacing: 9) {
-                    let row1: [StudioEditTab] = [.text, .size, .color]
-                    let row2: [StudioEditTab] = [.shell, .frame, .touch]
+                    if isEditTabDrilledIn {
+                        ZStack {
+                            HStack(spacing: 6) {
+                                Image(systemName: activeEditTab.icon)
+                                    .font(.system(size: 11.5, weight: .bold))
+                                    .foregroundColor(ZeroTheme.green)
+                                Text(activeEditTab.rawValue)
+                                    .font(.system(size: 12.2, weight: .bold, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.textWhite)
+                            }
+                            HStack {
+                                Button(action: {
+                                    StudioHaptics.selection()
+                                    withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+                                        isEditTabDrilledIn = false
+                                    }
+                                }) {
+                                    Image(systemName: "chevron.left")
+                                        .font(.system(size: 11.5, weight: .bold))
+                                        .foregroundColor(ZeroTheme.textPrimary)
+                                        .frame(width: 28, height: 28)
+                                        .background(ZeroTheme.bgInput)
+                                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(ZeroTheme.hairline, lineWidth: 0.9))
+                                }
+                                .buttonStyle(.plain)
+                                Spacer()
+                            }
+                        }
+                        .frame(height: 28)
 
-                    VStack(spacing: 6) {
-                        pillTabRow(row1)
-                        pillTabRow(row2)
+                        activeTabCompartment(for: sel)
+                    } else {
+                        let row1: [StudioEditTab] = [.text, .size, .color]
+                        let row2: [StudioEditTab] = [.shell, .frame, .touch]
+
+                        VStack(spacing: 6) {
+                            pillTabRow(row1)
+                            pillTabRow(row2)
+                        }
                     }
-
-                    Rectangle().fill(ZeroTheme.hairline).frame(height: 1)
-
-                    activeTabCompartment(for: sel)
                 }
                 .padding(.top, 1)
                 .transition(.opacity)
@@ -1511,8 +1625,9 @@ struct ContentView: View {
                 let on = activeEditTab == tab
                 Button(action: {
                     StudioHaptics.selection()
-                    withAnimation(.easeOut(duration: 0.16)) {
+                    withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
                         activeEditTab = tab
+                        isEditTabDrilledIn = true
                     }
                 }) {
                     HStack(spacing: 4.5) {
@@ -2422,11 +2537,12 @@ struct ContentView: View {
         let tabCount = items.count
 
         return VStack(alignment: .leading, spacing: 8) {
-            // Row 1: Tab selector [🏠 1] · [🎮 2] · [⊞ 3] · [🕹 4] · [🔍 5] (clean & identical to Text tab)
+            // Row 1: Tab selector [🏠 1] · [🎮 2] · [⊞ 3] · [🕹 4] · [🔍 5]
             HStack(spacing: 5) {
                 ForEach(items) { item in
                     let on = (item.id == safeIdx)
-                    let wired = sel.liquidAction(at: item.id).type != .off
+                    let itemAct = sel.liquidAction(at: item.id)
+                    let wired = (itemAct.type != .off || itemAct.feedback != .none)
                     Button(action: {
                         StudioHaptics.selection()
                         liquidEditTabIndex = item.id
@@ -2449,104 +2565,160 @@ struct ContentView: View {
                 }
             }
 
-            // Row 2: 8 Action types (horizontal swipe, super compact!)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 5) {
-                    ForEach(LiquidTabActionType.allCases) { mode in
-                        let on = (act.type == mode)
-                        let activeTint: Color = {
-                            switch mode {
-                            case .off:           return ZeroTheme.bgBtnMuted
-                            case .switchPage:    return ZeroTheme.green
-                            case .bottomSheet:   return ZeroTheme.cyan
-                            case .dialog:        return ZeroTheme.purple
-                            case .topBanner:     return ZeroTheme.amber
-                            case .toggleVisible: return ZeroTheme.cyan
-                            case .triggerExpand: return ZeroTheme.green
-                            case .shakeError:    return ZeroTheme.red
-                            }
-                        }()
-                        let fg: Color = (mode == .off || mode == .dialog || mode == .shakeError) ? ZeroTheme.textWhite : ZeroTheme.bgOuter
+            // Row 2: Phản hồi (10 instant tactile effects — tapping previews immediately on the bar!)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Phản hồi")
+                    .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
+                    .foregroundColor(ZeroTheme.textMuted)
 
-                        Button(action: {
-                            StudioHaptics.selection()
-                            store.updateLiquidTabAction(barId: sel.id, tabIndex: safeIdx) { cfg in
-                                cfg.type = mode
-                                if mode == .bottomSheet && cfg.effect == .fade {
-                                    cfg.effect = .slideUp
-                                } else if mode == .dialog && cfg.effect == .fade {
-                                    cfg.effect = .zoom
-                                }
-                            }
-                        }) {
-                            HStack(spacing: 4) {
-                                Image(systemName: mode.icon)
-                                    .font(.system(size: 8.8, weight: .bold))
-                                Text(mode.title)
-                                    .font(.system(size: 9.3, weight: on ? .bold : .medium, design: .monospaced))
-                            }
-                            .foregroundColor(on ? fg : ZeroTheme.textPrimary)
-                            .padding(.horizontal, 10).frame(height: 28)
-                            .background(on ? activeTint : ZeroTheme.bgInput)
-                            .clipShape(Capsule())
-                            .overlay(Capsule().stroke(on ? (mode == .off ? ZeroTheme.borderInner : activeTint) : ZeroTheme.hairline, lineWidth: 0.85))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-
-            // Row 3: Context-aware minimal controls for selected action
-            if act.type.ownsPage {
-                // 7 Transitions (horizontal swipe)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 5) {
-                        ForEach(StudioPageEffect.allCases) { eff in
-                            let on = (act.effect == eff)
+                        ForEach(StudioTapFeedback.allCases) { fb in
+                            let on = (act.feedback == fb)
                             Button(action: {
-                                StudioHaptics.selection()
-                                store.updateLiquidTabAction(barId: sel.id, tabIndex: safeIdx) { $0.effect = eff }
+                                store.updateLiquidTabAction(barId: sel.id, tabIndex: safeIdx) { $0.feedback = fb }
+                                if fb != .none {
+                                    store.fireTapFeedback(key: "\(sel.id)_\(safeIdx)", feedback: fb)
+                                } else {
+                                    StudioHaptics.selection()
+                                }
                             }) {
-                                Text(eff.title)
-                                    .font(.system(size: 9.1, weight: on ? .bold : .medium, design: .monospaced))
-                                    .foregroundColor(on ? ZeroTheme.cyan : ZeroTheme.textMuted)
-                                    .padding(.horizontal, 10).frame(height: 26)
+                                Text(fb.title)
+                                    .font(.system(size: 9.2, weight: on ? .bold : .medium, design: .monospaced))
+                                    .foregroundColor(on ? ZeroTheme.cyan : ZeroTheme.textPrimary)
+                                    .padding(.horizontal, 10).frame(height: 27)
                                     .background(on ? ZeroTheme.bgBtnPrimary : ZeroTheme.bgOuter)
                                     .clipShape(Capsule())
-                                    .overlay(Capsule().stroke(on ? ZeroTheme.cyan.opacity(0.65) : ZeroTheme.hairline, lineWidth: 0.85))
+                                    .overlay(Capsule().stroke(on ? ZeroTheme.cyan.opacity(0.75) : ZeroTheme.hairline, lineWidth: 0.9))
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
+            }
 
-                // 1-tap Enter Editor button
+            // Row 3: Hành động (13 interactive actions)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Hành động")
+                    .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
+                    .foregroundColor(ZeroTheme.textMuted)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5) {
+                        ForEach(LiquidTabActionType.allCases) { mode in
+                            let on = (act.type == mode)
+                            let activeTint: Color = {
+                                switch mode {
+                                case .off:           return ZeroTheme.bgBtnMuted
+                                case .switchPage:    return ZeroTheme.green
+                                case .bottomSheet:   return ZeroTheme.cyan
+                                case .dialog:        return ZeroTheme.purple
+                                case .sideDrawer:    return ZeroTheme.cyan
+                                case .popoverMenu:   return ZeroTheme.amber
+                                case .loadingFlow:   return ZeroTheme.green
+                                case .topBanner:     return ZeroTheme.amber
+                                case .toggleVisible: return ZeroTheme.cyan
+                                case .triggerExpand: return ZeroTheme.green
+                                case .counterPlus:   return ZeroTheme.pink
+                                case .copyText:      return ZeroTheme.cyan
+                                case .shakeError:    return ZeroTheme.red
+                                }
+                            }()
+                            let fg: Color = (mode == .off || mode == .dialog || mode == .shakeError) ? ZeroTheme.textWhite : ZeroTheme.bgOuter
+
+                            Button(action: {
+                                StudioHaptics.selection()
+                                store.updateLiquidTabAction(barId: sel.id, tabIndex: safeIdx) { cfg in
+                                    cfg.type = mode
+                                    if mode == .bottomSheet {
+                                        cfg.effect = .slideUp
+                                    } else if mode == .sideDrawer {
+                                        cfg.effect = .slideLeft
+                                    } else if mode == .dialog || mode == .popoverMenu {
+                                        cfg.effect = .blurZoom
+                                    }
+                                }
+                            }) {
+                                Text(mode.title)
+                                    .font(.system(size: 9.3, weight: on ? .bold : .medium, design: .monospaced))
+                                    .foregroundColor(on ? fg : ZeroTheme.textPrimary)
+                                    .padding(.horizontal, 10.5).frame(height: 28)
+                                    .background(on ? activeTint : ZeroTheme.bgInput)
+                                    .clipShape(Capsule())
+                                    .overlay(Capsule().stroke(on ? (mode == .off ? ZeroTheme.borderInner : activeTint) : ZeroTheme.hairline, lineWidth: 0.85))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+
+            // Row 4: Context controls (10 Transitions + Vào sửa, OR text input, OR target picker, OR counter test)
+            if act.type.ownsPage {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Hiệu ứng")
+                        .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textMuted)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 5) {
+                            ForEach(StudioPageEffect.allCases) { eff in
+                                let on = (act.effect == eff)
+                                Button(action: {
+                                    StudioHaptics.selection()
+                                    store.updateLiquidTabAction(barId: sel.id, tabIndex: safeIdx) { $0.effect = eff }
+                                }) {
+                                    Text(eff.title)
+                                        .font(.system(size: 9.1, weight: on ? .bold : .medium, design: .monospaced))
+                                        .foregroundColor(on ? ZeroTheme.cyan : ZeroTheme.textPrimary)
+                                        .padding(.horizontal, 10).frame(height: 26)
+                                        .background(on ? ZeroTheme.bgBtnPrimary : ZeroTheme.bgOuter)
+                                        .clipShape(Capsule())
+                                        .overlay(Capsule().stroke(on ? ZeroTheme.cyan.opacity(0.75) : ZeroTheme.hairline, lineWidth: 0.85))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+
                 Button(action: {
                     showEditCompartment = false
+                    isEditTabDrilledIn = false
                     isPanelOpen = false
                     store.enterLiquidTabContentEditor(barId: sel.id, tabIndex: safeIdx)
                 }) {
                     HStack(spacing: 6) {
-                        Image(systemName: "pencil")
-                            .font(.system(size: 10.5, weight: .bold))
+                        Spacer(minLength: 4)
                         Text("Vào sửa \(curItem.title)")
                             .font(.system(size: 10.4, weight: .bold, design: .monospaced))
                             .lineLimit(1)
-                        Spacer(minLength: 4)
                         Image(systemName: "arrow.right")
                             .font(.system(size: 10, weight: .bold))
+                        Spacer(minLength: 4)
                     }
                     .foregroundColor(ZeroTheme.textWhite)
                     .padding(.horizontal, 12).frame(height: 33)
                     .background(ZeroTheme.bgInputActive)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(ZeroTheme.cyan.opacity(0.50), lineWidth: 0.95))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(ZeroTheme.borderInner.opacity(0.65), lineWidth: 0.9))
                 }
                 .buttonStyle(ZeroScaleButtonStyle(scale: 0.97))
 
-            } else if act.type == .topBanner || act.type == .shakeError {
+            } else if act.type.needsTextInput {
+                let placeholder: String = {
+                    switch act.type {
+                    case .shakeError:  return "Lời báo lỗi..."
+                    case .loadingFlow: return "Lời báo thành công..."
+                    case .copyText:    return "Nội dung cần sao chép..."
+                    default:           return "Nội dung thông báo..."
+                    }
+                }()
+                let btnBg: Color = act.type == .shakeError ? ZeroTheme.red : (act.type == .loadingFlow ? ZeroTheme.green : ZeroTheme.amber)
+                let btnFg: Color = act.type == .shakeError ? ZeroTheme.textWhite : ZeroTheme.bgOuter
+
                 HStack(spacing: 6) {
-                    TextField(act.type == .shakeError ? "Lời báo lỗi..." : "Nội dung thông báo...", text: Binding(
+                    TextField(placeholder, text: Binding(
                         get: { act.message },
                         set: { v in store.updateLiquidTabAction(barId: sel.id, tabIndex: safeIdx) { $0.message = v } }
                     ))
@@ -2561,12 +2733,43 @@ struct ContentView: View {
                     }) {
                         Text("Thử")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .foregroundColor(act.type == .shakeError ? ZeroTheme.textWhite : ZeroTheme.bgOuter)
+                            .foregroundColor(btnFg)
                             .padding(.horizontal, 12).frame(height: 32)
-                            .background(act.type == .shakeError ? ZeroTheme.red : ZeroTheme.amber)
+                            .background(btnBg)
                             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                     }
                     .buttonStyle(ZeroScaleButtonStyle(scale: 0.95))
+                }
+
+            } else if act.type == .counterPlus {
+                let curCnt = store.liveTabCounters["\(sel.id)_\(safeIdx)"] ?? 0
+                HStack(spacing: 6) {
+                    Button(action: {
+                        store.triggerLiquidTabAction(barId: sel.id, tabIndex: safeIdx)
+                    }) {
+                        Text("Thử +1 (Hiện tại: \(curCnt))")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundColor(ZeroTheme.bgOuter)
+                            .frame(maxWidth: .infinity).frame(height: 31)
+                            .background(ZeroTheme.pink)
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }
+                    .buttonStyle(ZeroScaleButtonStyle(scale: 0.96))
+
+                    if curCnt > 0 {
+                        Button(action: {
+                            store.resetTabCounter(barId: sel.id, tabIndex: safeIdx)
+                        }) {
+                            Text("Về 0")
+                                .font(.system(size: 9.8, weight: .bold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textPrimary)
+                                .padding(.horizontal, 12).frame(height: 31)
+                                .background(ZeroTheme.bgInput)
+                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(ZeroTheme.hairline, lineWidth: 0.85))
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
 
             } else if act.type.targetsPiece {
@@ -2619,7 +2822,7 @@ struct ContentView: View {
                 }
             }
 
-            // Row 4: Collapsible "Kính lỏng" toggle row (keeps drawer compact!)
+            // Row 5: Collapsible "Kính lỏng" toggle row
             Button(action: {
                 StudioHaptics.selection()
                 withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
@@ -2627,11 +2830,8 @@ struct ContentView: View {
                 }
             }) {
                 HStack(spacing: 6) {
-                    Image(systemName: "gearshape.fill")
-                        .font(.system(size: 9.8, weight: .bold))
-                        .foregroundColor(ZeroTheme.cyan)
                     Text("Kính lỏng · \(tabCount) nút · Phồng \(Int((sel.liquidStretch * 100).rounded()))%")
-                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 9.6, weight: .semibold, design: .monospaced))
                         .foregroundColor(ZeroTheme.textPrimary)
                         .lineLimit(1)
                     Spacer()
@@ -2639,10 +2839,10 @@ struct ContentView: View {
                         .font(.system(size: 9.2, weight: .bold))
                         .foregroundColor(ZeroTheme.textMuted)
                 }
-                .padding(.horizontal, 10).frame(height: 30)
+                .padding(.horizontal, 11).frame(height: 31)
                 .background(ZeroTheme.bgOuter)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(ZeroTheme.hairline, lineWidth: 0.85))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(ZeroTheme.hairline, lineWidth: 0.85))
             }
             .buttonStyle(.plain)
 
@@ -2728,7 +2928,38 @@ struct ContentView: View {
 
     private func standardTouchCompartment(_ sel: CanvasPiece) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            // 1 row of 4 clean mode pills
+            // Phản hồi chạm (10 hiệu ứng sống ngay tại khung/icon/chữ)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Phản hồi")
+                    .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
+                    .foregroundColor(ZeroTheme.textMuted)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5) {
+                        ForEach(StudioTapFeedback.allCases) { fb in
+                            let on = (sel.tapFeedback == fb)
+                            Button(action: {
+                                store.updatePiece(sel.id) { $0.tapFeedback = fb }
+                                if fb != .none {
+                                    store.fireTapFeedback(key: sel.id, feedback: fb)
+                                } else {
+                                    StudioHaptics.selection()
+                                }
+                            }) {
+                                Text(fb.title)
+                                    .font(.system(size: 9.2, weight: on ? .bold : .medium, design: .monospaced))
+                                    .foregroundColor(on ? ZeroTheme.cyan : ZeroTheme.textPrimary)
+                                    .padding(.horizontal, 10).frame(height: 27)
+                                    .background(on ? ZeroTheme.bgBtnPrimary : ZeroTheme.bgOuter)
+                                    .clipShape(Capsule())
+                                    .overlay(Capsule().stroke(on ? ZeroTheme.cyan.opacity(0.75) : ZeroTheme.hairline, lineWidth: 0.9))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+
+            // Hành động chạm cho khung thường
             HStack(spacing: 5) {
                 ForEach(StudioTouchMode.allCases) { mode in
                     let on = sel.touchMode == mode

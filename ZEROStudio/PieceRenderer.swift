@@ -128,6 +128,9 @@ struct PureFramePieceView: View {
     var onCommitLiquidTab: ((Int) -> Void)? = nil
     var liquidShakeTrigger: Int = 0
     var liquidErrorFlash: Bool = false
+    var tabFeedbackSeq: [String: Int] = [:]
+    var tabToggledKeys: Set<String> = []
+    var tabCounters: [String: Int] = [:]
     var onChangeInput: ((String) -> Void)? = nil
 
     private var w: CGFloat { overrideWidth ?? CGFloat(piece.width) }
@@ -264,6 +267,9 @@ struct PureFramePieceView: View {
                     externalPulse: liquidPreviewPulse,
                     shakeTrigger: liquidShakeTrigger,
                     errorFlash: liquidErrorFlash,
+                    tabFeedbackSeq: tabFeedbackSeq,
+                    tabToggledKeys: tabToggledKeys,
+                    tabCounters: tabCounters,
                     onSelect: onSelectChip,
                     onCommit: onCommitLiquidTab
                 )
@@ -985,6 +991,9 @@ struct CanvasPieceBodyView: View {
     var onCommitLiquidTab: ((Int) -> Void)? = nil
     var liquidShakeTrigger: Int = 0
     var liquidErrorFlash: Bool = false
+    var tabFeedbackSeq: [String: Int] = [:]
+    var tabToggledKeys: Set<String> = []
+    var tabCounters: [String: Int] = [:]
     var onChangeInput: ((String) -> Void)? = nil
 
     var body: some View {
@@ -1005,6 +1014,9 @@ struct CanvasPieceBodyView: View {
                 onCommitLiquidTab: onCommitLiquidTab,
                 liquidShakeTrigger: liquidShakeTrigger,
                 liquidErrorFlash: liquidErrorFlash,
+                tabFeedbackSeq: tabFeedbackSeq,
+                tabToggledKeys: tabToggledKeys,
+                tabCounters: tabCounters,
                 onChangeInput: onChangeInput
             )
         case .icon:
@@ -1247,6 +1259,9 @@ struct LiquidGlassTabBarView: View {
     var externalPulse: Bool = false
     var shakeTrigger: Int = 0
     var errorFlash: Bool = false
+    var tabFeedbackSeq: [String: Int] = [:]
+    var tabToggledKeys: Set<String> = []
+    var tabCounters: [String: Int] = [:]
     var onSelect: ((Int) -> Void)? = nil
     var onCommit: ((Int) -> Void)? = nil
 
@@ -1315,6 +1330,11 @@ struct LiquidGlassTabBarView: View {
                 let isDetActive = (activeIdx == detIndex)
                 let detAccent = piece.liquidTabAccentColor(at: detIndex)
                 let detCustom = piece.liquidTabCustomColor(at: detIndex)
+                let detKey = "\(piece.id)_\(detIndex)"
+                let detAct = piece.liquidAction(at: detIndex)
+                let detSeq = tabFeedbackSeq[detKey] ?? 0
+                let detTog = tabToggledKeys.contains(detKey)
+                let detCount = tabCounters[detKey] ?? 0
                 let cShape = Circle()
 
                 ZStack {
@@ -1355,6 +1375,32 @@ struct LiquidGlassTabBarView: View {
                         .font(.system(size: max(15, circleSide * 0.34), weight: isDetActive ? .bold : .semibold))
                         .foregroundColor(isDetActive ? detAccent : (detCustom?.opacity(0.78) ?? ZeroTheme.textPrimary.opacity(0.84)))
                         .scaleEffect(detachedPulse ? 1.20 : (isDetActive ? 1.07 : 1.0))
+                        .modifier(StudioTapFeedbackTransformModifier(
+                            feedback: detAct.feedback,
+                            triggerCount: detSeq,
+                            isToggled: detTog,
+                            accent: detAccent
+                        ))
+
+                    StudioTapFeedbackParticleLayer(
+                        feedback: detAct.feedback,
+                        triggerCount: detSeq,
+                        accent: detAccent,
+                        width: circleSide,
+                        height: circleSide,
+                        cornerRadius: circleSide / 2.0
+                    )
+
+                    if detCount > 0 {
+                        Text("\(detCount)")
+                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                            .foregroundColor(ZeroTheme.bgOuter)
+                            .padding(.horizontal, 4.5).frame(minWidth: 16, minHeight: 15)
+                            .background(detAccent)
+                            .clipShape(Capsule())
+                            .offset(x: circleSide * 0.30, y: -circleSide * 0.30)
+                            .allowsHitTesting(false)
+                    }
                 }
                 .frame(width: circleSide, height: circleSide)
                 .shadow(color: Color.black.opacity(0.36), radius: 10, y: 4)
@@ -1514,6 +1560,41 @@ struct LiquidGlassTabBarView: View {
                 .animation(springAnim, value: isGlassSwollen)
                 .animation(dropletAnim, value: dragVelocityX)
             }
+
+            // 6. UNCLIPPED PER-TAB PARTICLES (Ripple · Star Burst · Heart Burst · Shine) & LIVE COUNTER BADGES
+            HStack(spacing: 0) {
+                ForEach(mainItems) { item in
+                    let itemKey = "\(piece.id)_\(item.id)"
+                    let itemAct = piece.liquidAction(at: item.id)
+                    let itemAccent = piece.liquidTabAccentColor(at: item.id)
+                    let itemSeq = tabFeedbackSeq[itemKey] ?? 0
+                    let itemCount = tabCounters[itemKey] ?? 0
+
+                    ZStack {
+                        StudioTapFeedbackParticleLayer(
+                            feedback: itemAct.feedback,
+                            triggerCount: itemSeq,
+                            accent: itemAccent,
+                            width: slotW,
+                            height: barH,
+                            cornerRadius: pillR
+                        )
+                        if itemCount > 0 {
+                            Text("\(itemCount)")
+                                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.bgOuter)
+                                .padding(.horizontal, 4.5).frame(minWidth: 16, minHeight: 15)
+                                .background(itemAccent)
+                                .clipShape(Capsule())
+                                .shadow(color: Color.black.opacity(0.35), radius: 3)
+                                .offset(x: min(22, slotW * 0.25), y: -barH * 0.26)
+                        }
+                    }
+                    .frame(width: slotW, height: barH)
+                }
+            }
+            .padding(.horizontal, padX)
+            .allowsHitTesting(false)
         }
         .frame(width: barW, height: barH)
         .scaleEffect(x: barRubberScaleX, y: barRubberScaleY)
@@ -1623,6 +1704,12 @@ struct LiquidGlassTabBarView: View {
                             .padding(.horizontal, 2)
                     }
                 }
+                .modifier(StudioTapFeedbackTransformModifier(
+                    feedback: piece.liquidAction(at: item.id).feedback,
+                    triggerCount: tabFeedbackSeq["\(piece.id)_\(item.id)"] ?? 0,
+                    isToggled: tabToggledKeys.contains("\(piece.id)_\(item.id)"),
+                    accent: itemAccent
+                ))
                 .scaleEffect(lensScale)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
