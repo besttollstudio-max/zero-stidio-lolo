@@ -84,39 +84,38 @@ struct LiveCanvasPieceView: View {
         let effectiveR = piece.edgeDock == .full ? CGFloat(0) : CGFloat(max(6, piece.cornerRadius))
         let selShape = StudioCornerRoundedShape(radius: effectiveR, corners: piece.edgeDock.uiRectCorners)
 
-        ZStack(alignment: .topTrailing) {
-            CanvasPieceBodyView(
-                piece: piece,
-                activeStyle: activeStyle,
-                isPreviewMode: isControlLive,
-                previewStartDate: store.liveClockSeed,
-                isExpanded: isExpandedBox,
-                selectedChip: store.liveChipIndex[piece.id] ?? 0,
-                inputText: store.liveInputText[piece.id] ?? "",
-                onToggleExpand: {
-                    fireTouchFeedback()
-                    if !isFullscreen { onSelect() }
-                    store.toggleLiveExpanded(piece.id)
-                },
-                onToggleSwitch: {
-                    fireTouchFeedback()
-                    if !isFullscreen { onSelect() }
-                    store.toggleLiveControl(piece.id)
-                },
-                onSelectChip: { idx in
-                    fireTouchFeedback()
-                    StudioHaptics.selection()
-                    withAnimation(.easeOut(duration: 0.16)) {
-                        store.liveChipIndex[piece.id] = idx
-                    }
-                },
-                onChangeInput: { txt in
-                    store.liveInputText[piece.id] = txt
+        CanvasPieceBodyView(
+            piece: piece,
+            activeStyle: activeStyle,
+            isPreviewMode: isControlLive,
+            previewStartDate: store.liveClockSeed,
+            isExpanded: isExpandedBox,
+            selectedChip: store.liveChipIndex[piece.id] ?? 0,
+            inputText: store.liveInputText[piece.id] ?? "",
+            onToggleExpand: {
+                fireTouchFeedback()
+                if !isFullscreen { onSelect() }
+                store.toggleLiveExpanded(piece.id)
+            },
+            onToggleSwitch: {
+                fireTouchFeedback()
+                if !isFullscreen { onSelect() }
+                store.toggleLiveControl(piece.id)
+            },
+            onSelectChip: { idx in
+                fireTouchFeedback()
+                StudioHaptics.selection()
+                withAnimation(.easeOut(duration: 0.16)) {
+                    store.liveChipIndex[piece.id] = idx
                 }
-            )
-            .allowsHitTesting(isControlLive && piece.openRole == .off)
-
-            // Apple Liquid Glass Touch Ripple / Specular Shimmer Wave
+            },
+            onChangeInput: { txt in
+                store.liveInputText[piece.id] = txt
+            }
+        )
+        .allowsHitTesting(isControlLive && piece.openRole == .off)
+        .overlay(
+            // Bounded strictly to CanvasPieceBodyView's exact bounds — NEVER expands layout!
             AppleTouchFlashOverlay(
                 triggerCount: touchFlashCount,
                 mode: store.touchFXMode,
@@ -124,14 +123,11 @@ struct LiveCanvasPieceView: View {
                 radius: effectiveR,
                 corners: piece.edgeDock.uiRectCorners
             )
-
-            // Color-Matched Corner Pill (Tap Anytime To Open Sub-Tab Or Go Back!)
+        )
+        .overlay(alignment: .topTrailing) {
             if !isFullscreen && piece.openRole != .off {
                 cornerOpenPill
-            }
-
-            // Subtle Lock / Fixed Pin Dot in Edit Mode
-            if !isFullscreen && (piece.isLocked || piece.frameRole == .fixed) && piece.openRole == .off {
+            } else if !isFullscreen && (piece.isLocked || piece.frameRole == .fixed) {
                 HStack(spacing: 3) {
                     if piece.frameRole == .fixed {
                         Image(systemName: "pin.fill")
@@ -588,11 +584,6 @@ struct ContentView: View {
                                             StudioHaptics.soft()
                                             store.selectedId = item.piece.id
                                         }
-                                        if !isPanelOpen {
-                                            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                                                isPanelOpen = true
-                                            }
-                                        }
                                     },
                                     onDragGuides: { gx, gy in
                                         if showCenterGuideX != gx || showCenterGuideY != gy {
@@ -925,48 +916,42 @@ struct ContentView: View {
     // =========================================================================
 
     private func floatingHomeOrb(in size: CGSize) -> some View {
-        let base = homeOrbPos ?? CGPoint(x: size.width - 34, y: size.height * 0.68)
-        let curX = max(28, min(size.width - 28, base.x + homeOrbDragOffset.width))
-        let curY = max(72, min(size.height - 46, base.y + homeOrbDragOffset.height))
+        let base = homeOrbPos ?? CGPoint(x: size.width - 28, y: size.height * 0.72)
+        let curX = max(26, min(size.width - 26, base.x + homeOrbDragOffset.width))
+        let curY = max(76, min(size.height - 54, base.y + homeOrbDragOffset.height))
         let hasSel = store.selectedPiece != nil
-        let accent = hasSel ? ZeroTheme.cyan : store.workspaceStyle.previewAccent
 
-        return ZStack {
-            Circle()
-                .fill(.ultraThinMaterial)
-                .frame(width: 48, height: 48)
-                .overlay(
-                    Circle().fill(
-                        RadialGradient(
-                            colors: [Color.white.opacity(0.26), accent.opacity(0.14), .clear],
-                            center: .topLeading,
-                            startRadius: 2,
-                            endRadius: 34
-                        )
+        return ZStack(alignment: .topTrailing) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(Color.black.opacity(isDraggingHomeOrb ? 0.80 : 0.56))
+                    .background(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(.ultraThinMaterial)
                     )
-                )
-                .overlay(
-                    Circle().stroke(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.75), accent.opacity(0.55), Color.white.opacity(0.22)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1.25
+                    .frame(width: 42, height: 42)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .stroke(
+                                hasSel ? ZeroTheme.cyan.opacity(0.75) : Color.white.opacity(0.28),
+                                lineWidth: hasSel ? 1.2 : 1.0
+                            )
                     )
-                )
-            Circle()
-                .fill(Color.white.opacity(hasSel ? 0.94 : 0.78))
-                .frame(width: 24, height: 24)
-                .overlay(
-                    Image(systemName: hasSel ? "slider.horizontal.3" : "circle.grid.2x2.fill")
-                        .font(.system(size: 10.5, weight: .bold))
-                        .foregroundColor(ZeroTheme.bgOuter)
-                )
+
+                Image(systemName: hasSel ? "slider.horizontal.3" : "pencil")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(hasSel ? ZeroTheme.cyan : .white)
+            }
+
+            if hasSel {
+                Circle()
+                    .fill(ZeroTheme.cyan)
+                    .frame(width: 7, height: 7)
+                    .offset(x: 2, y: -2)
+            }
         }
-        .scaleEffect(isDraggingHomeOrb ? 1.08 : 1.0)
-        .shadow(color: Color.black.opacity(0.45), radius: 12, y: 5)
-        .shadow(color: accent.opacity(0.28), radius: 8)
+        .scaleEffect(isDraggingHomeOrb ? 1.06 : 1.0)
+        .shadow(color: Color.black.opacity(0.38), radius: 8, y: 3)
         .position(x: curX, y: curY)
         .gesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .named("studio_main_canvas"))
@@ -979,17 +964,18 @@ struct ContentView: View {
                 }
                 .onEnded { val in
                     if isDraggingHomeOrb {
-                        let nx = max(28, min(size.width - 28, base.x + val.translation.width))
-                        let ny = max(72, min(size.height - 46, base.y + val.translation.height))
+                        let rawX = base.x + val.translation.width
+                        // Auto-snap neatly to left or right edge just like the old Pencil AssistiveTouch button!
+                        let snapX: CGFloat = (rawX < size.width / 2.0) ? 28 : (size.width - 28)
+                        let ny = max(76, min(size.height - 54, base.y + val.translation.height))
                         withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
-                            homeOrbPos = CGPoint(x: nx, y: ny)
+                            homeOrbPos = CGPoint(x: snapX, y: ny)
                             homeOrbDragOffset = .zero
                             isDraggingHomeOrb = false
                         }
                     } else {
                         StudioHaptics.medium()
-                        // Spawn drawer near the orb's Y so thumb barely moves!
-                        let safeY = max(165, min(size.height - 165, curY))
+                        let safeY = max(170, min(size.height - 170, curY))
                         if drawerPos == nil {
                             drawerPos = CGPoint(x: size.width / 2.0, y: safeY)
                         }
@@ -1790,10 +1776,14 @@ struct ContentView: View {
     private func fullscreenExitOrb(geo: GeometryProxy) -> some View {
         let curPos = fullscreenOrbPos ?? CGPoint(x: geo.size.width - 30, y: max(96, min(geo.size.height - 96, geo.size.height * 0.78)))
         return ZStack {
-            Circle()
-                .fill(.ultraThinMaterial)
-                .frame(width: 44, height: 44)
-                .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1))
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(Color.black.opacity(isDraggingFullscreenOrb ? 0.80 : 0.56))
+                .background(
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .fill(.ultraThinMaterial)
+                )
+                .frame(width: 42, height: 42)
+                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(Color.white.opacity(0.28), lineWidth: 1))
             Image(systemName: "pencil")
                 .font(.system(size: 14, weight: .bold))
                 .foregroundColor(.white)
