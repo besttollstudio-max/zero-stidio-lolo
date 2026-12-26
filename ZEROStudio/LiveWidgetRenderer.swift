@@ -7,7 +7,6 @@ struct LiveWidgetPieceView: View {
     let tone: StudioSemanticTone
     let isOn: Bool
     let titleText: String
-    var activeStyle: StudioSurfaceStyle = .liquidGlass
     var isPreviewMode: Bool = false
     var isDisabled: Bool = false
     var onToggle: (() -> Void)? = nil
@@ -43,34 +42,15 @@ struct LiveWidgetPieceView: View {
 
         case .iosClassic:
             let knob = max(14, height - 4)
-            let isGlass = activeStyle.isGlassFamily
             ZStack(alignment: isOn ? .trailing : .leading) {
                 Capsule()
-                    .fill(isOn ? accent.opacity(isGlass ? 0.84 : 1.0) : Color(red: 56/255, green: 60/255, blue: 72/255).opacity(isGlass ? 0.62 : 1.0))
-                    .overlay(
-                        Capsule().stroke(
-                            LinearGradient(
-                                colors: [Color.white.opacity(isGlass ? 0.55 : 0.0), Color.white.opacity(isGlass ? 0.12 : 0.0)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                            lineWidth: isGlass ? 1.0 : 0.0
-                        )
-                    )
+                    .fill(isOn ? accent : Color(red: 56/255, green: 60/255, blue: 72/255))
                 Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [Color.white, Color(red: 235/255, green: 242/255, blue: 252/255)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                    .fill(Color.white)
                     .frame(width: knob, height: knob)
-                    .overlay(Circle().stroke(Color.white.opacity(isGlass ? 0.85 : 0.0), lineWidth: 0.8))
-                    .shadow(color: Color.black.opacity(0.28), radius: isGlass ? 3.5 : 2.5, y: 1.2)
+                    .shadow(color: Color.black.opacity(0.28), radius: 2.5, y: 1)
                     .padding(2)
             }
-            .shadow(color: (isGlass && isOn) ? accent.opacity(0.35) : .clear, radius: 6, y: 2)
             .animation(.spring(response: 0.26, dampingFraction: 0.72), value: isOn)
 
         case .iosIO:

@@ -1,4 +1,35 @@
 import SwiftUI
+import UIKit
+
+// MARK: - Edge Dock Modes (True 100% Full-Bleed Edge Snapping)
+
+enum StudioEdgeDock: String, CaseIterable, Identifiable, Codable {
+    case none   = "none"
+    case top    = "top"
+    case bottom = "bottom"
+    case full   = "full"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .none:   return "Tự do"
+        case .top:    return "Dính đỉnh"
+        case .bottom: return "Dính đáy"
+        case .full:   return "Tràn full"
+        }
+    }
+
+    var uiRectCorners: UIRectCorner {
+        switch self {
+        case .none:   return .allCorners
+        case .top:    return [.bottomLeft, .bottomRight]
+        case .bottom: return [.topLeft, .topRight]
+        case .full:   return []
+        }
+    }
+}
+
 
 // MARK: - 15 Core Frames (3 Groups)
 
@@ -665,11 +696,9 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var targetTabId: String = ""
     var morphKey: String = ""
 
-    // v4.2 Edge-to-Edge Full-Bleed & Apple Liquid Glass Style
+    // Edge-to-Edge Full-Bleed & Clean Borderless Toggle
     var edgeDock: StudioEdgeDock = .none
     var hideBorder: Bool = false
-    var glassJewel: Bool = false
-    var surfaceStyle: StudioSurfaceStyle? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, pieceType, frameKind, widgetKind, x, y, width, height, zIndex, cornerRadius
@@ -677,7 +706,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         case fontSize, isBoldText, textAlign, useMonoFont
         case motionEffect, isDisabled, isLocked
         case frameRole, parentId, scrollContentHeight, openRole, openEffect, targetTabId, morphKey
-        case edgeDock, hideBorder, glassJewel, surfaceStyle
+        case edgeDock, hideBorder
     }
 
     init(
@@ -714,9 +743,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         targetTabId: String = "",
         morphKey: String = "",
         edgeDock: StudioEdgeDock = .none,
-        hideBorder: Bool = false,
-        glassJewel: Bool = false,
-        surfaceStyle: StudioSurfaceStyle? = nil
+        hideBorder: Bool = false
     ) {
         self.id = id
         self.pieceType = pieceType
@@ -752,8 +779,6 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.morphKey = morphKey
         self.edgeDock = edgeDock
         self.hideBorder = hideBorder
-        self.glassJewel = glassJewel
-        self.surfaceStyle = surfaceStyle
     }
 
     init(from decoder: Decoder) throws {
@@ -792,8 +817,6 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         morphKey = try c.decodeIfPresent(String.self, forKey: .morphKey) ?? ""
         edgeDock = try c.decodeIfPresent(StudioEdgeDock.self, forKey: .edgeDock) ?? .none
         hideBorder = try c.decodeIfPresent(Bool.self, forKey: .hideBorder) ?? false
-        glassJewel = try c.decodeIfPresent(Bool.self, forKey: .glassJewel) ?? false
-        surfaceStyle = try c.decodeIfPresent(StudioSurfaceStyle.self, forKey: .surfaceStyle)
     }
 
     var displayTitle: String {
@@ -846,7 +869,4 @@ struct StudioTab: Identifiable, Equatable, Codable {
 struct StudioWorkspaceV4: Codable {
     var rootTabId: String
     var tabs: [StudioTab]
-    var workspaceStyle: StudioSurfaceStyle? = nil
-    var backdropTheme: StudioBackdropTheme? = nil
-    var touchFXMode: StudioTouchFXMode? = nil
 }
