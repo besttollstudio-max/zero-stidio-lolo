@@ -689,6 +689,18 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var edgeDock: StudioEdgeDock = .none
     var hideBorder: Bool = false
 
+    // Custom Color Controls (Dải màu Hue + Thanh kéo Sáng-Tối cho Viền/Chữ & Nền khung)
+    var useCustomColor: Bool = false
+    var customHue: Double = 193
+    var customSaturation: Double = 0.74
+    var customBrightness: Double = 0.80
+    var applyColorToBorder: Bool = false
+
+    var useCustomFill: Bool = false
+    var fillHue: Double = 220
+    var fillSaturation: Double = 0.24
+    var fillBrightness: Double = 0.14
+
     enum CodingKeys: String, CodingKey {
         case id, pieceType, frameKind, widgetKind, x, y, width, height, zIndex, cornerRadius
         case titleText, subText, iconSymbol, badgeStyle, tone, fxBadge, isToggledOn, isCleanEmptyFrame
@@ -697,6 +709,8 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         case frameRole, parentId, pageId, scrollContentHeight
         case touchMode, expandDirection, expandPushMode, expandHeight, pageEffect, targetPageId
         case edgeDock, hideBorder
+        case useCustomColor, customHue, customSaturation, customBrightness, applyColorToBorder
+        case useCustomFill, fillHue, fillSaturation, fillBrightness
     }
 
     init(
@@ -736,7 +750,16 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         pageEffect: StudioPageEffect = .slideRight,
         targetPageId: String = "",
         edgeDock: StudioEdgeDock = .none,
-        hideBorder: Bool = false
+        hideBorder: Bool = false,
+        useCustomColor: Bool = false,
+        customHue: Double = 193,
+        customSaturation: Double = 0.74,
+        customBrightness: Double = 0.80,
+        applyColorToBorder: Bool = false,
+        useCustomFill: Bool = false,
+        fillHue: Double = 220,
+        fillSaturation: Double = 0.24,
+        fillBrightness: Double = 0.14
     ) {
         self.id = id
         self.pieceType = pieceType
@@ -775,6 +798,15 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.targetPageId = targetPageId
         self.edgeDock = edgeDock
         self.hideBorder = hideBorder
+        self.useCustomColor = useCustomColor
+        self.customHue = customHue
+        self.customSaturation = customSaturation
+        self.customBrightness = customBrightness
+        self.applyColorToBorder = applyColorToBorder
+        self.useCustomFill = useCustomFill
+        self.fillHue = fillHue
+        self.fillSaturation = fillSaturation
+        self.fillBrightness = fillBrightness
     }
 
     init(from decoder: Decoder) throws {
@@ -821,6 +853,53 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         targetPageId = try c.decodeIfPresent(String.self, forKey: .targetPageId) ?? ""
         edgeDock = try c.decodeIfPresent(StudioEdgeDock.self, forKey: .edgeDock) ?? .none
         hideBorder = try c.decodeIfPresent(Bool.self, forKey: .hideBorder) ?? false
+        useCustomColor = try c.decodeIfPresent(Bool.self, forKey: .useCustomColor) ?? false
+        customHue = try c.decodeIfPresent(Double.self, forKey: .customHue) ?? 193
+        customSaturation = try c.decodeIfPresent(Double.self, forKey: .customSaturation) ?? 0.74
+        customBrightness = try c.decodeIfPresent(Double.self, forKey: .customBrightness) ?? 0.80
+        applyColorToBorder = try c.decodeIfPresent(Bool.self, forKey: .applyColorToBorder) ?? false
+        useCustomFill = try c.decodeIfPresent(Bool.self, forKey: .useCustomFill) ?? false
+        fillHue = try c.decodeIfPresent(Double.self, forKey: .fillHue) ?? 220
+        fillSaturation = try c.decodeIfPresent(Double.self, forKey: .fillSaturation) ?? 0.24
+        fillBrightness = try c.decodeIfPresent(Double.self, forKey: .fillBrightness) ?? 0.14
+    }
+
+    var effectiveAccentColor: Color {
+        if useCustomColor {
+            return StudioColorMath.color(hue: customHue, saturation: customSaturation, brightness: customBrightness)
+        }
+        return tone.color
+    }
+
+    var effectiveSoftBgColor: Color {
+        if useCustomColor {
+            return StudioColorMath.softBg(hue: customHue, saturation: customSaturation, brightness: customBrightness)
+        }
+        return tone.softBg
+    }
+
+    var effectiveOnSolidText: Color {
+        if useCustomColor {
+            return StudioColorMath.onSolidText(hue: customHue, saturation: customSaturation, brightness: customBrightness)
+        }
+        return tone.onSolidText
+    }
+
+    var effectiveAccentHex: String {
+        if useCustomColor {
+            return StudioColorMath.hexString(hue: customHue, saturation: customSaturation, brightness: customBrightness)
+        }
+        let d = tone.defaultHSB
+        return StudioColorMath.hexString(hue: d.hue, saturation: d.sat, brightness: d.bri)
+    }
+
+    var effectiveFillColor: Color? {
+        guard useCustomFill else { return nil }
+        return StudioColorMath.color(hue: fillHue, saturation: fillSaturation, brightness: fillBrightness)
+    }
+
+    var effectiveFillHex: String {
+        StudioColorMath.hexString(hue: fillHue, saturation: fillSaturation, brightness: fillBrightness)
     }
 
     var effectiveExpandHeight: Double {

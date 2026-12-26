@@ -5,14 +5,18 @@ struct LiveWidgetPieceView: View {
     let width: CGFloat
     let height: CGFloat
     let tone: StudioSemanticTone
+    var customAccent: Color? = nil
+    var customSoftBg: Color? = nil
+    var customOnSolid: Color? = nil
     let isOn: Bool
     let titleText: String
     var isPreviewMode: Bool = false
     var isDisabled: Bool = false
     var onToggle: (() -> Void)? = nil
 
-    private var accent: Color { tone.color }
-    private var softBg: Color { tone.softBg }
+    private var accent: Color { customAccent ?? tone.color }
+    private var softBg: Color { customSoftBg ?? tone.softBg }
+    private var onSolidText: Color { customOnSolid ?? tone.onSolidText }
     private var labelStr: String {
         titleText.isEmpty ? kind.defaultTitleText : titleText
     }
@@ -188,7 +192,7 @@ struct LiveWidgetPieceView: View {
                 if isOn {
                     Image(systemName: "checkmark")
                         .font(.system(size: max(10, side * 0.52), weight: .heavy))
-                        .foregroundColor(tone.onSolidText)
+                        .foregroundColor(onSolidText)
                         .transition(.scale.combined(with: .opacity))
                 }
             }

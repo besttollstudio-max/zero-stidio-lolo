@@ -29,6 +29,62 @@ enum ZeroTheme {
     static let gold          = Color(red: 234/255, green: 198/255, blue: 112/255)  // #EAC670
     static let red           = Color(red: 248/255, green: 82/255,  blue: 94/255)   // #F8525E
     static let purple        = Color(red: 168/255, green: 85/255,  blue: 247/255)  // #A855F7
+    static let pink          = Color(red: 244/255, green: 114/255, blue: 182/255)  // #F472B6
+    static let badgePinkBg   = Color(red: 58/255,  green: 22/255,  blue: 42/255)   // #3A162A
+}
+
+enum StudioColorMath {
+    /// Convert Hue (0...360), base Saturation (0...1), and Lightness/Brightness slider (0...1) to RGB (0...1).
+    /// 0.0 -> deep dark (tối), ~0.82 -> vivid neon/standard color, 1.0 -> bright pastel / pure white (sáng).
+    static func rgbComponents(hue: Double, saturation: Double, brightness: Double) -> (r: Double, g: Double, b: Double) {
+        let hNorm = ((hue.truncatingRemainder(dividingBy: 360.0)) + 360.0).truncatingRemainder(dividingBy: 360.0) / 360.0
+        let v = max(0.0, min(1.0, brightness))
+        let baseSat = max(0.0, min(1.0, saturation))
+
+        let effSat: Double
+        let effBri: Double
+        if v <= 0.82 {
+            effSat = baseSat
+            effBri = 0.05 + (v / 0.82) * 0.95
+        } else {
+            let t = (v - 0.82) / 0.18
+            effSat = baseSat * (1.0 - t)
+            effBri = 1.0
+        }
+
+        let ui = UIColor(hue: CGFloat(hNorm), saturation: CGFloat(effSat), brightness: CGFloat(effBri), alpha: 1.0)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 1
+        ui.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return (Double(r), Double(g), Double(b))
+    }
+
+    static func color(hue: Double, saturation: Double, brightness: Double) -> Color {
+        let c = rgbComponents(hue: hue, saturation: saturation, brightness: brightness)
+        return Color(red: c.r, green: c.g, blue: c.b)
+    }
+
+    static func hexString(hue: Double, saturation: Double, brightness: Double) -> String {
+        let c = rgbComponents(hue: hue, saturation: saturation, brightness: brightness)
+        let ri = max(0, min(255, Int((c.r * 255.0).rounded())))
+        let gi = max(0, min(255, Int((c.g * 255.0).rounded())))
+        let bi = max(0, min(255, Int((c.b * 255.0).rounded())))
+        return String(format: "#%02X%02X%02X", ri, gi, bi)
+    }
+
+    static func onSolidText(hue: Double, saturation: Double, brightness: Double) -> Color {
+        let c = rgbComponents(hue: hue, saturation: saturation, brightness: brightness)
+        let lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
+        return lum > 0.55 ? Color(red: 8/255, green: 10/255, blue: 14/255) : ZeroTheme.textWhite
+    }
+
+    static func softBg(hue: Double, saturation: Double, brightness: Double) -> Color {
+        let c = rgbComponents(hue: hue, saturation: saturation, brightness: brightness)
+        return Color(
+            red: 0.08 + c.r * 0.22,
+            green: 0.09 + c.g * 0.22,
+            blue: 0.12 + c.b * 0.22
+        )
+    }
 }
 
 enum StudioSemanticTone: String, CaseIterable, Identifiable, Codable {
@@ -38,6 +94,7 @@ enum StudioSemanticTone: String, CaseIterable, Identifiable, Codable {
     case gold    = "gold"
     case red     = "red"
     case purple  = "purple"
+    case pink    = "pink"
     case neutral = "neutral"
     case muted   = "muted"
     case onColor = "on_color"
@@ -52,6 +109,7 @@ enum StudioSemanticTone: String, CaseIterable, Identifiable, Codable {
         case .gold:    return "Vàng kim"
         case .red:     return "Đỏ"
         case .purple:  return "Tím"
+        case .pink:    return "Hồng"
         case .neutral: return "Trắng"
         case .muted:   return "Xám mờ"
         case .onColor: return "Sáng"
@@ -66,6 +124,7 @@ enum StudioSemanticTone: String, CaseIterable, Identifiable, Codable {
         case .gold:    return ZeroTheme.gold
         case .red:     return ZeroTheme.red
         case .purple:  return ZeroTheme.purple
+        case .pink:    return ZeroTheme.pink
         case .neutral: return ZeroTheme.textPrimary
         case .muted:   return ZeroTheme.textMuted
         case .onColor: return ZeroTheme.textWhite
@@ -80,6 +139,7 @@ enum StudioSemanticTone: String, CaseIterable, Identifiable, Codable {
         case .gold:    return ZeroTheme.badgeAmberBg
         case .red:     return ZeroTheme.badgeRedBg
         case .purple:  return ZeroTheme.badgePurpleBg
+        case .pink:    return ZeroTheme.badgePinkBg
         case .neutral: return ZeroTheme.bgBtnMuted
         case .muted:   return ZeroTheme.bgInput
         case .onColor: return ZeroTheme.bgBtnPrimary
@@ -88,10 +148,26 @@ enum StudioSemanticTone: String, CaseIterable, Identifiable, Codable {
 
     var onSolidText: Color {
         switch self {
-        case .cyan, .green, .amber, .gold, .neutral, .onColor:
+        case .cyan, .green, .amber, .gold, .pink, .neutral, .onColor:
             return Color(red: 8/255, green: 10/255, blue: 14/255)
         case .red, .purple, .muted:
             return ZeroTheme.textWhite
+        }
+    }
+
+    /// Default (Hue 0...360, Saturation 0...1, Brightness 0...1) synced with StudioColorMath
+    var defaultHSB: (hue: Double, sat: Double, bri: Double) {
+        switch self {
+        case .cyan:    return (193, 0.72, 0.80)
+        case .green:   return (148, 0.74, 0.78)
+        case .amber:   return (42,  0.76, 0.80)
+        case .gold:    return (44,  0.54, 0.76)
+        case .red:     return (356, 0.72, 0.80)
+        case .purple:  return (271, 0.68, 0.80)
+        case .pink:    return (328, 0.64, 0.80)
+        case .neutral: return (220, 0.06, 0.74)
+        case .muted:   return (220, 0.14, 0.48)
+        case .onColor: return (220, 0.0,  0.98)
         }
     }
 }

@@ -17,8 +17,8 @@ settings:
     SWIFT_OPTIMIZATION_LEVEL: "-Onone"
     GCC_OPTIMIZATION_LEVEL: "0"
     DEBUG_INFORMATION_FORMAT: dwarf
-    MARKETING_VERSION: "4.3.2"
-    CURRENT_PROJECT_VERSION: "59"
+    MARKETING_VERSION: "4.3.3"
+    CURRENT_PROJECT_VERSION: "60"
 targets:
   ZEROStudio:
     type: application
@@ -32,8 +32,8 @@ targets:
       path: ZEROStudio/Resources/Info.plist
       properties:
         CFBundleDisplayName: ZERO STUDIO
-        CFBundleShortVersionString: "4.3.2"
-        CFBundleVersion: "59"
+        CFBundleShortVersionString: "4.3.3"
+        CFBundleVersion: "60"
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

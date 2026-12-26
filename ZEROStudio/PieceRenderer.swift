@@ -129,8 +129,20 @@ struct PureFramePieceView: View {
     private var w: CGFloat { overrideWidth ?? CGFloat(piece.width) }
     private var h: CGFloat { overrideHeight ?? CGFloat(piece.height) }
     private var r: CGFloat { CGFloat(piece.cornerRadius) }
-    private var accent: Color { piece.tone.color }
-    private var softBg: Color { piece.tone.softBg }
+    private var accent: Color { piece.effectiveAccentColor }
+    private var softBg: Color { piece.effectiveSoftBgColor }
+    private var customBorderActive: Bool { piece.applyColorToBorder || piece.useCustomColor }
+
+    private func resolvedFill(_ base: Color) -> Color {
+        piece.effectiveFillColor ?? base
+    }
+
+    private func resolvedBorder(_ base: Color, expandedBoost: Bool = false) -> Color {
+        if customBorderActive {
+            return expandedBoost ? accent : accent.opacity(0.86)
+        }
+        return base
+    }
     private var title: String { piece.titleText.isEmpty ? piece.frameKind.defaultTitleText : piece.titleText }
     private var sub: String { piece.subText }
 
@@ -188,7 +200,7 @@ struct PureFramePieceView: View {
                     Spacer(minLength: 0)
                 }
                 .frame(width: w, height: h, alignment: .top)
-                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: ZeroTheme.bgInner, border: isExpanded ? accent.opacity(0.55) : ZeroTheme.borderInner.opacity(0.65)))
+                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInner), border: isExpanded ? accent.opacity(customBorderActive ? 1.0 : 0.65) : resolvedBorder(ZeroTheme.borderInner.opacity(0.65))))
 
             // 2. THẺ CHỨA + TIÊU ĐỀ CON (QUẢN LÝ SERVER | ↻ Đồng bộ)
             case .sectionContainer:
@@ -219,7 +231,7 @@ struct PureFramePieceView: View {
                     Spacer(minLength: 0)
                 }
                 .frame(width: w, height: h)
-                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: ZeroTheme.bgInner, border: ZeroTheme.borderInner.opacity(0.65)))
+                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInner), border: resolvedBorder(ZeroTheme.borderInner.opacity(0.65))))
 
             // 3. ĐƯỜNG GẠCH NGĂN (Tự chuyển vạch đứng nếu Cao > Rộng!)
             case .dividerLine:
@@ -268,7 +280,7 @@ struct PureFramePieceView: View {
                 }
                 .padding(.horizontal, 11)
                 .frame(width: w, height: h)
-                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: ZeroTheme.bgInput, border: ZeroTheme.hairline))
+                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInput), border: resolvedBorder(ZeroTheme.hairline)))
 
             // 5. DÒNG 2 TẦNG GỌN (48 mục con dịch vụ: chấm xanh + tên + giá vàng + nút BẬT/TẮT sống)
             case .compactTwoTierRow:
@@ -313,7 +325,7 @@ struct PureFramePieceView: View {
                 }
                 .padding(.horizontal, 11)
                 .frame(width: w, height: h)
-                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: ZeroTheme.bgInput, border: ZeroTheme.hairline))
+                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInput), border: resolvedBorder(ZeroTheme.hairline)))
 
             // 6. DÒNG XỔ MỞ RỘNG (ACCORDION — Thẻ tài khoản vip / Thẻ thư BOT-01)
             case .accordionRow:
@@ -389,7 +401,7 @@ struct PureFramePieceView: View {
                     }
                 }
                 .frame(width: w, height: boxH, alignment: .top)
-                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: ZeroTheme.bgInput, border: open ? accent.opacity(0.45) : ZeroTheme.hairline))
+                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInput), border: open ? accent.opacity(customBorderActive ? 1.0 : 0.55) : resolvedBorder(ZeroTheme.hairline)))
 
             // 7. THẺ BANNER VIỀN MÀU (SERVER ONLINE / Quy tắc cứng xanh lá)
             case .coloredBanner:
@@ -413,7 +425,7 @@ struct PureFramePieceView: View {
                 }
                 .padding(.horizontal, 11)
                 .frame(width: w, height: h)
-                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: softBg.opacity(0.55), border: accent.opacity(0.42)))
+                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(softBg.opacity(0.55)), border: customBorderActive ? accent.opacity(0.9) : accent.opacity(0.42)))
 
             // 8. THẺ CHỈ SỐ & TIẾN ĐỘ (Điểm an toàn / 4 ô thống kê / Thẻ Bot)
             case .statMetricCard:
@@ -436,7 +448,7 @@ struct PureFramePieceView: View {
                 .padding(.horizontal, 11)
                 .padding(.vertical, 10)
                 .frame(width: w, height: h)
-                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: ZeroTheme.bgInput, border: accent.opacity(0.35)))
+                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInput), border: customBorderActive ? accent.opacity(0.9) : accent.opacity(0.35)))
 
             // 9. KHUNG MÀN TRỐNG (Icon giữa + chữ mờ)
             case .emptyStateCard:
@@ -454,7 +466,7 @@ struct PureFramePieceView: View {
                 }
                 .padding(.horizontal, 12)
                 .frame(width: w, height: h)
-                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: ZeroTheme.bgInput.opacity(0.65), border: ZeroTheme.hairline))
+                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInput.opacity(0.65)), border: resolvedBorder(ZeroTheme.hairline)))
 
             // 10. THANH TÌM KIẾM (Kính lúp + gõ sống)
             case .searchBar:
@@ -477,7 +489,7 @@ struct PureFramePieceView: View {
                 }
                 .padding(.horizontal, 10)
                 .frame(width: w, height: h)
-                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: ZeroTheme.bgInput, border: ZeroTheme.hairline))
+                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInput), border: resolvedBorder(ZeroTheme.hairline)))
 
             // 11. Ô NHẬP 1 DÒNG (Có nút Dán / đơn vị bên phải)
             case .singleInput:
@@ -506,7 +518,7 @@ struct PureFramePieceView: View {
                 }
                 .padding(.horizontal, 10)
                 .frame(width: w, height: h)
-                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: ZeroTheme.bgInputActive, border: ZeroTheme.hairline))
+                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInputActive), border: resolvedBorder(ZeroTheme.hairline)))
 
             // 12. Ô NHẬP NHIỀU DÒNG (Kèm bộ đếm 0/200 sống!)
             case .multiTextArea:
@@ -539,7 +551,7 @@ struct PureFramePieceView: View {
                 }
                 .padding(9)
                 .frame(width: w, height: h, alignment: .topLeading)
-                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: ZeroTheme.bgInputActive, border: ZeroTheme.hairline))
+                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInputActive), border: resolvedBorder(ZeroTheme.hairline)))
 
             // 13. DẢI NÚT CHIP CHỌN / LỌC (Tất cả | Online | Đã khóa — sửa chữ ngăn cách bằng |)
             case .chipFilterRow:
@@ -591,7 +603,7 @@ struct PureFramePieceView: View {
                 }
                 .foregroundColor(accent)
                 .frame(width: w, height: h)
-                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: softBg, border: accent.opacity(0.5)))
+                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(softBg), border: customBorderActive ? accent.opacity(0.95) : accent.opacity(0.5)))
 
             // 15. DÒNG CÔNG TẮC GẠT (Switch sống kiểu iOS)
             case .switchRow:
@@ -632,7 +644,7 @@ struct PureFramePieceView: View {
                 }
                 .padding(.horizontal, 11)
                 .frame(width: w, height: h)
-                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: ZeroTheme.bgInput, border: ZeroTheme.hairline))
+                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInput), border: resolvedBorder(ZeroTheme.hairline)))
             }
         }
         .opacity(piece.isDisabled ? 0.38 : 1.0)
@@ -662,6 +674,7 @@ struct PureIconPieceView: View {
     let width: CGFloat
     let height: CGFloat
     let tone: StudioSemanticTone
+    var customColor: Color? = nil
     var motionEffect: StudioMotionEffect = .none
     var isPreviewMode: Bool = false
     var isDisabled: Bool = false
@@ -670,7 +683,7 @@ struct PureIconPieceView: View {
         let iconSize = max(12, min(width, height) * 0.85)
         Image(systemName: symbol.isEmpty ? "sparkles" : symbol)
             .font(.system(size: iconSize, weight: .semibold))
-            .foregroundColor(tone.color)
+            .foregroundColor(customColor ?? tone.color)
             .modifier(StudioSpinModifier(active: isPreviewMode && motionEffect == .spin))
             .modifier(StudioPulseModifier(active: isPreviewMode && motionEffect == .pulse))
             .frame(width: width, height: height)
@@ -733,6 +746,8 @@ struct PureBadgePieceView: View {
     let style: StudioBadgeStyle
     let symbol: String
     let tone: StudioSemanticTone
+    var customColor: Color? = nil
+    var customOnSolid: Color? = nil
     let width: CGFloat
     let height: CGFloat
     var fxBadge: ZeroBadgeSpec? = nil
@@ -741,7 +756,8 @@ struct PureBadgePieceView: View {
     var isDisabled: Bool = false
     var previewStartDate: Date = Date()
 
-    private var tint: Color { tone.color }
+    private var tint: Color { customColor ?? tone.color }
+    private var solidFg: Color { customOnSolid ?? tone.onSolidText }
     private var fontSize: CGFloat { max(9.5, min(16, height * 0.44)) }
 
     var body: some View {
@@ -785,7 +801,7 @@ struct PureBadgePieceView: View {
                 case .solidPill:
                     Text(display)
                         .font(.system(size: fontSize, weight: .bold, design: .monospaced))
-                        .foregroundColor(tone.onSolidText)
+                        .foregroundColor(solidFg)
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .padding(.horizontal, 10)
                         .frame(width: width, height: height)
@@ -845,7 +861,7 @@ struct PureBadgePieceView: View {
                 case .counterDot:
                     Text(display)
                         .font(.system(size: max(9, min(13, height * 0.52)), weight: .heavy, design: .rounded))
-                        .foregroundColor(tone.onSolidText)
+                        .foregroundColor(solidFg)
                         .lineLimit(1).minimumScaleFactor(0.65)
                         .padding(.horizontal, 4)
                         .frame(width: width, height: height)
@@ -886,7 +902,7 @@ struct PureBadgePieceView: View {
                         startDate: previewStartDate,
                         isLive: isPreviewMode && !isDisabled,
                         fontSize: max(9.5, min(14, height * 0.45)),
-                        onTint: tone.onSolidText
+                        onTint: solidFg
                     )
                     .frame(width: width, height: height)
                     .background(tint)
@@ -910,6 +926,7 @@ struct PureTextPieceView: View {
     let align: StudioTextAlign
     let useMono: Bool
     let tone: StudioSemanticTone
+    var customColor: Color? = nil
     var motionEffect: StudioMotionEffect = .none
     var isPreviewMode: Bool = false
     var isDisabled: Bool = false
@@ -922,7 +939,7 @@ struct PureTextPieceView: View {
                 weight: isBold ? .bold : .regular,
                 design: useMono ? .monospaced : .default
             ))
-            .foregroundColor(tone.color)
+            .foregroundColor(customColor ?? tone.color)
             .multilineTextAlignment(align.multilineAlignment)
             .frame(width: width, height: height, alignment: align.swiftUIAlignment)
             .modifier(StudioPulseModifier(active: isPreviewMode && motionEffect == .pulse))
@@ -968,6 +985,7 @@ struct CanvasPieceBodyView: View {
                 width: CGFloat(piece.width),
                 height: CGFloat(piece.height),
                 tone: piece.tone,
+                customColor: piece.effectiveAccentColor,
                 motionEffect: piece.motionEffect,
                 isPreviewMode: isPreviewMode,
                 isDisabled: piece.isDisabled
@@ -978,6 +996,8 @@ struct CanvasPieceBodyView: View {
                 style: piece.badgeStyle,
                 symbol: piece.iconSymbol,
                 tone: piece.tone,
+                customColor: piece.effectiveAccentColor,
+                customOnSolid: piece.effectiveOnSolidText,
                 width: CGFloat(piece.width),
                 height: CGFloat(piece.height),
                 fxBadge: piece.fxBadge,
@@ -996,6 +1016,7 @@ struct CanvasPieceBodyView: View {
                 align: piece.textAlign,
                 useMono: piece.useMonoFont,
                 tone: piece.tone,
+                customColor: piece.effectiveAccentColor,
                 motionEffect: piece.motionEffect,
                 isPreviewMode: isPreviewMode,
                 isDisabled: piece.isDisabled
@@ -1006,6 +1027,9 @@ struct CanvasPieceBodyView: View {
                 width: CGFloat(piece.width),
                 height: CGFloat(piece.height),
                 tone: piece.tone,
+                customAccent: piece.effectiveAccentColor,
+                customSoftBg: piece.effectiveSoftBgColor,
+                customOnSolid: piece.effectiveOnSolidText,
                 isOn: piece.isToggledOn,
                 titleText: piece.titleText,
                 isPreviewMode: isPreviewMode,

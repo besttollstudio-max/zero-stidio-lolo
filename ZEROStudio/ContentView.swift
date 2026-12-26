@@ -158,13 +158,22 @@ struct LiveCanvasPieceView: View {
         }
         .overlay(
             selShape
-                .strokeBorder((isSelected && !isFullscreen) ? ZeroTheme.cyan.opacity(0.88) : Color.clear, lineWidth: 1.35)
+                .strokeBorder(
+                    (isSelected && !isFullscreen)
+                        ? ((piece.applyColorToBorder || piece.useCustomColor) ? piece.effectiveAccentColor : ZeroTheme.cyan.opacity(0.88))
+                        : Color.clear,
+                    lineWidth: 1.45
+                )
                 .allowsHitTesting(false)
         )
         .scaleEffect(isDragging ? 1.02 : 1.0)
         .shadow(
-            color: isDragging ? ZeroTheme.cyan.opacity(0.32) : ((isSelected && !isFullscreen) ? piece.tone.color.opacity(0.32) : .clear),
-            radius: isDragging ? 12 : ((isSelected && !isFullscreen) ? 8 : 0)
+            color: isDragging
+                ? ZeroTheme.cyan.opacity(0.32)
+                : ((isSelected && !isFullscreen)
+                    ? piece.effectiveAccentColor.opacity(0.36)
+                    : ((piece.applyColorToBorder || piece.useCustomColor) && piece.pieceType == .frame && !piece.hideBorder ? piece.effectiveAccentColor.opacity(0.18) : .clear)),
+            radius: isDragging ? 12 : ((isSelected && !isFullscreen) ? 9 : 6)
         )
         .animation(.spring(response: 0.22, dampingFraction: 0.82), value: isDragging)
         .opacity(sib.opacity)
@@ -301,19 +310,20 @@ struct ScrollParentContainerView: View {
         let contentH = store.effectiveScrollContentHeight(for: parent)
         let effectiveR = parent.edgeDock == .full ? CGFloat(0) : CGFloat(parent.cornerRadius)
         let clipShape = StudioCornerRoundedShape(radius: effectiveR, corners: parent.edgeDock.uiRectCorners)
-        let accent = parent.tone.color
+        let accent = parent.effectiveAccentColor
+        let hasCustomBorder = parent.applyColorToBorder || parent.useCustomColor
         let lastTrans = store.containerLastTransition[parent.id] ?? (effect: .slideRight, isBack: false)
         let innerTransition = makeInnerPageTransition(effect: lastTrans.effect, isBack: lastTrans.isBack)
 
         ZStack(alignment: .topLeading) {
             // Fixed outer frame shell
             clipShape
-                .fill(ZeroTheme.bgInner)
+                .fill(parent.effectiveFillColor ?? ZeroTheme.bgInner)
                 .overlay(
                     clipShape.strokeBorder(
                         (isSelected && !isFullscreen)
-                            ? ZeroTheme.cyan.opacity(0.90)
-                            : (parent.hideBorder ? Color.clear : ZeroTheme.borderOuter.opacity(0.82)),
+                            ? (hasCustomBorder ? accent : ZeroTheme.cyan.opacity(0.90))
+                            : (parent.hideBorder ? Color.clear : (hasCustomBorder ? accent.opacity(0.86) : ZeroTheme.borderOuter.opacity(0.82))),
                         lineWidth: (isSelected && !isFullscreen) ? 1.5 : 1.0
                     )
                 )
@@ -456,8 +466,10 @@ struct ScrollParentContainerView: View {
         .allowsHitTesting(sib.opacity > 0.15)
         .scaleEffect(isDragging ? 1.01 : 1.0)
         .shadow(
-            color: (isSelected && !isFullscreen) ? ZeroTheme.cyan.opacity(0.24) : .clear,
-            radius: 10
+            color: (isSelected && !isFullscreen)
+                ? (hasCustomBorder ? accent.opacity(0.32) : ZeroTheme.cyan.opacity(0.24))
+                : (hasCustomBorder && !parent.hideBorder ? accent.opacity(0.16) : .clear),
+            radius: (isSelected && !isFullscreen) ? 10 : 6
         )
         .position(
             x: CGFloat(parent.x) + dragDelta.width,
@@ -475,6 +487,7 @@ struct ContentView: View {
     @State private var showAddSheet: Bool = false
     @State private var showEditCompartment: Bool = false
     @State private var activeEditTab: StudioEditTab = .text
+    @State private var colorEditFillMode: Bool = false
     @State private var isCanvasLocked: Bool = false
     @State private var showClearAlert: Bool = false
 
@@ -1436,27 +1449,307 @@ struct ContentView: View {
         .buttonStyle(.plain)
     }
 
-    // 3. MÀU
+    // 3. MÀU (Bảng màu nhanh + Dải màu Hue + Thanh kéo Sáng - Tối mượt 120Hz)
     private func colorCompartment(_ sel: CanvasPiece) -> some View {
-        VStack(spacing: 8) {
-            tonePickerRow(selected: sel.tone) { t in
-                store.updatePiece(sel.id) { $0.tone = t }
+        let isFrame = sel.pieceType == .frame
+        let editingFill = isFrame && colorEditFillMode
+
+        let curHue: Double = editingFill
+            ? sel.fillHue
+            : (sel.useCustomColor ? sel.customHue : sel.tone.defaultHSB.hue)
+        let curSat: Double = editingFill
+            ? sel.fillSaturation
+            : (sel.useCustomColor ? sel.customSaturation : sel.tone.defaultHSB.sat)
+        let curBri: Double = editingFill
+            ? sel.fillBrightness
+            : (sel.useCustomColor ? sel.customBrightness : sel.tone.defaultHSB.bri)
+
+        let previewColor = editingFill
+            ? StudioColorMath.color(hue: curHue, saturation: curSat, brightness: curBri)
+            : sel.effectiveAccentColor
+        let previewHex = editingFill
+            ? StudioColorMath.hexString(hue: curHue, saturation: curSat, brightness: curBri)
+            : sel.effectiveAccentHex
+        let briPct = Int((curBri * 100.0).rounded())
+        let hueDeg = Int(curHue.rounded())
+        let isCustomized = editingFill ? sel.useCustomFill : (sel.useCustomColor || sel.applyColorToBorder)
+
+        return VStack(alignment: .leading, spacing: 8) {
+            // Target selector for Frames: Viền (mặc định) · Nền
+            if isFrame {
+                HStack(spacing: 6) {
+                    colorTargetPill("Viền khung", active: !colorEditFillMode, tint: ZeroTheme.green) {
+                        colorEditFillMode = false
+                    }
+                    colorTargetPill("Nền khung", active: colorEditFillMode, tint: ZeroTheme.cyan) {
+                        colorEditFillMode = true
+                    }
+                    Spacer(minLength: 4)
+                    if isCustomized {
+                        Button(action: {
+                            StudioHaptics.light()
+                            store.updatePiece(sel.id) {
+                                if editingFill {
+                                    $0.useCustomFill = false
+                                    $0.fillHue = 220
+                                    $0.fillSaturation = 0.24
+                                    $0.fillBrightness = 0.14
+                                } else {
+                                    $0.useCustomColor = false
+                                    $0.applyColorToBorder = false
+                                }
+                            }
+                        }) {
+                            Text("Gốc")
+                                .font(.system(size: 9.4, weight: .bold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textMuted)
+                                .padding(.horizontal, 9).frame(height: 25)
+                                .background(ZeroTheme.bgOuter)
+                                .clipShape(Capsule())
+                                .overlay(Capsule().stroke(ZeroTheme.hairline, lineWidth: 0.85))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
             }
 
-            if sel.pieceType == .widget {
-                let isLoader = sel.widgetKind.group == .loaders
+            // Quick preset pills + "+ Tự chọn"
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 5) {
+                    ForEach(StudioSemanticTone.allCases) { t in
+                        let on: Bool = editingFill
+                            ? false
+                            : (!sel.useCustomColor && sel.tone == t)
+                        Button(action: {
+                            StudioHaptics.selection()
+                            let d = t.defaultHSB
+                            store.updatePiece(sel.id) {
+                                if editingFill {
+                                    $0.useCustomFill = true
+                                    $0.fillHue = d.hue
+                                    $0.fillSaturation = d.sat
+                                    $0.fillBrightness = (t == .onColor || t == .neutral) ? d.bri : 0.22
+                                } else {
+                                    $0.tone = t
+                                    $0.useCustomColor = false
+                                    $0.customHue = d.hue
+                                    $0.customSaturation = d.sat
+                                    $0.customBrightness = d.bri
+                                    if $0.pieceType == .frame {
+                                        $0.applyColorToBorder = true
+                                    }
+                                    if $0.fxBadge != nil {
+                                        $0.fxBadge?.primaryHex = StudioColorMath.hexString(hue: d.hue, saturation: d.sat, brightness: d.bri)
+                                    }
+                                }
+                            }
+                        }) {
+                            HStack(spacing: 4) {
+                                Circle().fill(t.color).frame(width: 8, height: 8)
+                                Text(t.title)
+                                    .font(.system(size: 9.6, weight: on ? .bold : .medium, design: .monospaced))
+                                    .foregroundColor(on ? t.onSolidText : ZeroTheme.textPrimary)
+                            }
+                            .padding(.horizontal, 9).frame(height: 27)
+                            .background(on ? t.color : ZeroTheme.bgInput)
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(on ? t.color : ZeroTheme.hairline, lineWidth: 0.85))
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    let customActive = editingFill ? sel.useCustomFill : sel.useCustomColor
+                    Button(action: {
+                        StudioHaptics.selection()
+                        store.updatePiece(sel.id) {
+                            if editingFill {
+                                $0.useCustomFill = true
+                                if $0.fillSaturation < 0.05 { $0.fillSaturation = 0.65 }
+                            } else {
+                                $0.useCustomColor = true
+                                if $0.customSaturation < 0.05 { $0.customSaturation = 0.74 }
+                                if $0.pieceType == .frame { $0.applyColorToBorder = true }
+                            }
+                        }
+                    }) {
+                        HStack(spacing: 3.5) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 8.8, weight: .bold))
+                            Text("Tự chọn")
+                                .font(.system(size: 9.6, weight: customActive ? .bold : .medium, design: .monospaced))
+                        }
+                        .foregroundColor(customActive ? ZeroTheme.bgOuter : ZeroTheme.cyan)
+                        .padding(.horizontal, 9).frame(height: 27)
+                        .background(customActive ? previewColor : ZeroTheme.bgOuter)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(customActive ? previewColor : ZeroTheme.cyan.opacity(0.45), lineWidth: 0.9))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            // 1. DẢI MÀU (Hue 0°...360°)
+            VStack(spacing: 4) {
+                HStack(spacing: 5) {
+                    Image(systemName: "paintpalette.fill")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(previewColor)
+                    Text("Dải màu")
+                        .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textWhite)
+                    Spacer()
+                    Text("Hue: \(hueDeg)°")
+                        .font(.system(size: 9.6, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundColor(ZeroTheme.textMuted)
+                }
+
+                StudioGradientSlider(
+                    value: Binding(
+                        get: { curHue / 360.0 },
+                        set: { norm in
+                            let newHue = max(0.0, min(360.0, norm * 360.0))
+                            store.updatePiece(sel.id) {
+                                if editingFill {
+                                    $0.useCustomFill = true
+                                    $0.fillHue = newHue
+                                    if $0.fillSaturation < 0.15 { $0.fillSaturation = 0.65 }
+                                    if $0.fillBrightness < 0.12 { $0.fillBrightness = 0.28 }
+                                } else {
+                                    $0.useCustomColor = true
+                                    $0.customHue = newHue
+                                    if $0.customSaturation < 0.15 { $0.customSaturation = 0.74 }
+                                    if $0.pieceType == .frame { $0.applyColorToBorder = true }
+                                    if $0.fxBadge != nil {
+                                        $0.fxBadge?.primaryHex = StudioColorMath.hexString(hue: newHue, saturation: $0.customSaturation, brightness: $0.customBrightness)
+                                    }
+                                }
+                            }
+                        }
+                    ),
+                    gradientColors: [
+                        Color(hue: 0.00, saturation: 0.82, brightness: 1.0),
+                        Color(hue: 0.16, saturation: 0.82, brightness: 1.0),
+                        Color(hue: 0.33, saturation: 0.82, brightness: 1.0),
+                        Color(hue: 0.50, saturation: 0.82, brightness: 1.0),
+                        Color(hue: 0.67, saturation: 0.82, brightness: 1.0),
+                        Color(hue: 0.83, saturation: 0.82, brightness: 1.0),
+                        Color(hue: 1.00, saturation: 0.82, brightness: 1.0)
+                    ],
+                    thumbColor: StudioColorMath.color(hue: curHue, saturation: max(0.70, curSat), brightness: 0.82)
+                )
+            }
+
+            // 2. SÁNG - TỐI (0%...100%)
+            VStack(spacing: 4) {
+                HStack(spacing: 5) {
+                    Image(systemName: "sun.max.fill")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(ZeroTheme.textPrimary)
+                    Text("Sáng - Tối")
+                        .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textWhite)
+                    Spacer()
+                    Text("Độ sáng: \(briPct)%")
+                        .font(.system(size: 9.6, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundColor(ZeroTheme.textMuted)
+                }
+
+                StudioGradientSlider(
+                    value: Binding(
+                        get: { curBri },
+                        set: { newBri in
+                            let clamped = max(0.0, min(1.0, newBri))
+                            store.updatePiece(sel.id) {
+                                if editingFill {
+                                    $0.useCustomFill = true
+                                    $0.fillBrightness = clamped
+                                } else {
+                                    $0.useCustomColor = true
+                                    $0.customHue = curHue
+                                    $0.customSaturation = curSat
+                                    $0.customBrightness = clamped
+                                    if $0.pieceType == .frame { $0.applyColorToBorder = true }
+                                    if $0.fxBadge != nil {
+                                        $0.fxBadge?.primaryHex = StudioColorMath.hexString(hue: $0.customHue, saturation: $0.customSaturation, brightness: clamped)
+                                    }
+                                }
+                            }
+                        }
+                    ),
+                    gradientColors: [
+                        StudioColorMath.color(hue: curHue, saturation: curSat, brightness: 0.0),
+                        StudioColorMath.color(hue: curHue, saturation: curSat, brightness: 0.35),
+                        StudioColorMath.color(hue: curHue, saturation: curSat, brightness: 0.82),
+                        StudioColorMath.color(hue: curHue, saturation: curSat, brightness: 1.0)
+                    ],
+                    thumbColor: previewColor
+                )
+
+                HStack {
+                    HStack(spacing: 3) {
+                        Image(systemName: "moon.fill").font(.system(size: 8.5))
+                        Text("Tối").font(.system(size: 8.8, design: .monospaced))
+                    }
+                    .foregroundColor(ZeroTheme.textMuted)
+                    Spacer()
+                    HStack(spacing: 3) {
+                        Text("Sáng").font(.system(size: 8.8, design: .monospaced))
+                        Image(systemName: "sun.max").font(.system(size: 8.5))
+                    }
+                    .foregroundColor(ZeroTheme.textMuted)
+                }
+            }
+
+            // 3. Live status pill: Màu đang chọn: #4ADE80 · Sáng 82%
+            HStack(spacing: 6) {
                 HStack(spacing: 6) {
+                    Circle()
+                        .fill(previewColor)
+                        .frame(width: 8, height: 8)
+                        .overlay(Circle().stroke(ZeroTheme.textWhite.opacity(0.35), lineWidth: 0.6))
+                    Text("Màu đang chọn: \(previewHex) · Sáng \(briPct)%")
+                        .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundColor(ZeroTheme.textPrimary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 10).frame(height: 26)
+                .background(ZeroTheme.bgOuter)
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(ZeroTheme.hairline, lineWidth: 0.85))
+
+                Spacer(minLength: 2)
+
+                if sel.pieceType == .widget {
+                    let isLoader = sel.widgetKind.group == .loaders
                     toggleChip(
-                        isLoader ? (sel.isToggledOn ? "Đang chạy: BẬT" : "Tạm dừng") : (sel.isToggledOn ? "Trạng thái: BẬT" : "Trạng thái: TẮT"),
+                        isLoader ? (sel.isToggledOn ? "Chạy" : "Dừng") : (sel.isToggledOn ? "BẬT" : "TẮT"),
                         active: sel.isToggledOn,
                         color: ZeroTheme.green
                     ) {
                         store.toggleLiveControl(sel.id)
                     }
-                    Spacer()
                 }
             }
         }
+    }
+
+    private func colorTargetPill(_ title: String, active: Bool, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: {
+            StudioHaptics.selection()
+            action()
+        }) {
+            Text(title)
+                .font(.system(size: 9.5, weight: active ? .bold : .semibold, design: .monospaced))
+                .foregroundColor(active ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                .padding(.horizontal, 11).frame(height: 25)
+                .background(active ? tint : ZeroTheme.bgInput)
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(active ? tint : ZeroTheme.hairline, lineWidth: 0.85))
+        }
+        .buttonStyle(.plain)
     }
 
     // 4. VỎ TRỐNG
@@ -1844,28 +2137,51 @@ struct ContentView: View {
         }
     }
 
-    private func tonePickerRow(selected: StudioSemanticTone, onPick: @escaping (StudioSemanticTone) -> Void) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 5) {
-                ForEach(StudioSemanticTone.allCases) { t in
-                    let on = selected == t
-                    Button(action: {
-                        StudioHaptics.selection()
-                        onPick(t)
-                    }) {
-                        HStack(spacing: 4) {
-                            Circle().fill(t.color).frame(width: 8, height: 8)
-                            Text(t.title)
-                                .font(.system(size: 9.8, weight: on ? .bold : .medium, design: .monospaced))
-                                .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
-                        }
-                        .padding(.horizontal, 9).frame(height: 27)
-                        .background(on ? ZeroTheme.green : ZeroTheme.bgInput)
-                        .clipShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
+}
+
+// MARK: - 120Hz Custom Gradient Color & Brightness Slider (Zero Native ColorPicker Lag!)
+
+private struct StudioGradientSlider: View {
+    @Binding var value: Double
+    let gradientColors: [Color]
+    let thumbColor: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = max(1, geo.size.width)
+            let knobSize: CGFloat = 22
+            let travel = max(1, w - knobSize)
+            let clamped = max(0.0, min(1.0, value))
+            let knobX = (knobSize / 2.0) + CGFloat(clamped) * travel
+
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            colors: gradientColors,
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(height: 10)
+                    .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 0.7))
+
+                Circle()
+                    .fill(thumbColor)
+                    .frame(width: knobSize, height: knobSize)
+                    .overlay(Circle().stroke(Color.white, lineWidth: 2.5))
+                    .shadow(color: thumbColor.opacity(0.65), radius: 5)
+                    .position(x: knobX, y: geo.size.height / 2.0)
             }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { val in
+                        let norm = Double((val.location.x - knobSize / 2.0) / travel)
+                        value = max(0.0, min(1.0, norm))
+                    }
+            )
         }
+        .frame(height: 24)
     }
 }
