@@ -58,7 +58,6 @@ struct AddPickerSheet: View {
     // Custom badge creator state (18 clean swatches)
     @State private var customText: String = "VIP PRO"
     @State private var customIcon: String = "crown.fill"
-    @State private var customSymbolInput: String = ""
     @State private var customShape: ZeroBadgeShape = .gradient
     @State private var customAnim: ZeroBadgeAnim = .starFlare
     @State private var customPrimaryHex: String = "#FFD700"
@@ -179,20 +178,16 @@ struct AddPickerSheet: View {
 
     private var framesTabContent: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // MARK: - 6 SEPARATED COLOR-CODED CATEGORY ITEMS (EACH WITH ITS OWN SUB-TAB!)
+            // MARK: - 6 CLEAN COLOR-CODED EMPTY SHELLS
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "rectangle.stack.fill.badge.plus")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundColor(ZeroTheme.green)
-                    Text("Ô DANH MỤC TÁCH MÀU (CÓ SẴN TAB CON)")
+                    Text("KHUNG VỎ TRỐNG TÁCH MÀU")
                         .font(.system(size: 10.2, weight: .bold, design: .monospaced))
                         .foregroundColor(ZeroTheme.green)
                 }
-
-                Text("Mỗi ô tách riêng theo màu & tự có viên màu nối sẵn Tab con. Bấm viên màu ở góc để nhảy qua sửa ngay.")
-                    .font(.system(size: 9.8, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textMuted)
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                     ForEach(StudioColorCategoryPreset.allCases) { preset in
@@ -231,15 +226,7 @@ struct AddPickerSheet: View {
                                             .stroke(col.opacity(0.45), lineWidth: 1)
                                     )
 
-                                    Text("→ \(preset.pillLabel)")
-                                        .font(.system(size: 8.2, weight: .bold, design: .monospaced))
-                                        .foregroundColor(preset.tone.onSolidText)
-                                        .padding(.horizontal, 6).padding(.vertical, 2)
-                                        .background(col)
-                                        .clipShape(Capsule())
-                                        .offset(x: -4, y: -5)
                                 }
-                                .padding(.top, 5)
 
                                 HStack(spacing: 4) {
                                     Text(preset.title)
@@ -662,6 +649,9 @@ struct AddPickerSheet: View {
             }
         }
         if fxCategory == .vip {
+            if fxVipSeriesId == "_classic" {
+                return ZeroBadgeCatalog.badges(in: .vip)
+            }
             return ZeroBadgeCatalog.vipBadges(in: fxVipSeriesId)
         }
         return ZeroBadgeCatalog.badges(in: fxCategory)
@@ -699,6 +689,23 @@ struct AddPickerSheet: View {
                 if fxCategory == .vip {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
+                            let isClassic = fxVipSeriesId == "_classic"
+                            Button(action: {
+                                StudioHaptics.selection()
+                                fxVipSeriesId = "_classic"
+                            }) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "star.fill").font(.system(size: 10))
+                                    Text("VIP Cổ Điển")
+                                        .font(.system(size: 10, weight: isClassic ? .bold : .medium, design: .monospaced))
+                                }
+                                .foregroundColor(isClassic ? ZeroTheme.cyan : ZeroTheme.textMuted)
+                                .padding(.horizontal, 9).frame(height: 27)
+                                .background(isClassic ? ZeroTheme.bgBtnPrimary : ZeroTheme.bgInput)
+                                .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+
                             ForEach(ZeroBadgeCatalog.vipSeriesList) { series in
                                 let on = fxVipSeriesId == series.id
                                 Button(action: {
@@ -729,7 +736,7 @@ struct AddPickerSheet: View {
                         dismiss()
                     }) {
                         VStack(spacing: 7) {
-                            ZeroBadgeView(spec: spec, compact: false, animated: true)
+                            ZeroBadgeView(spec: spec, compact: false, animated: false)
                                 .frame(height: 28)
                             Text(spec.name)
                                 .font(.system(size: 9.2, design: .monospaced))
@@ -751,9 +758,7 @@ struct AddPickerSheet: View {
     // MARK: - Custom Badge Creator (Unlimited)
 
     private var draftCustomSpec: ZeroBadgeSpec {
-        let effIcon = customSymbolInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? customIcon
-            : customSymbolInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let effIcon = customIcon
         let clean = customText.trimmingCharacters(in: .whitespacesAndNewlines)
         let finalText = (customShape == .iconOnly) ? "" : (clean.isEmpty ? "NHÃN MỚI" : clean)
         return ZeroBadgeSpec(
@@ -797,10 +802,9 @@ struct AddPickerSheet: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 5) {
                     ForEach(ZeroBadgePalette.quickIcons, id: \.symbol) { item in
-                        let on = customSymbolInput.isEmpty && customIcon == item.symbol
+                        let on = customIcon == item.symbol
                         Button(action: {
                             StudioHaptics.selection()
-                            customSymbolInput = ""
                             customIcon = item.symbol
                         }) {
                             Group {

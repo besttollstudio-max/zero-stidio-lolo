@@ -137,24 +137,6 @@ struct LivePulseDot: View {
     }
 }
 
-struct LiveSpinArc: View {
-    let color: Color
-    var size: CGFloat = 12
-    @State private var spin = false
-
-    var body: some View {
-        Circle()
-            .trim(from: 0.12, to: 0.84)
-            .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-            .frame(width: size, height: size)
-            .rotationEffect(.degrees(spin ? 360 : 0))
-            .onAppear {
-                withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) {
-                    spin = true
-                }
-            }
-    }
-}
 
 struct StudioCornerRoundedShape: Shape {
     var radius: CGFloat = 20

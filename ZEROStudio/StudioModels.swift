@@ -227,7 +227,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-// MARK: - 6 Separated Color-Coded Category Items (Each Spawns Its Own Sub-Tab!)
+// MARK: - 6 Separated Color-Coded Empty Frame Presets (Clean, No Auto Sub-Tab Clutter)
 
 enum StudioColorCategoryPreset: String, CaseIterable, Identifiable {
     case topExpand   = "top_expand"
@@ -242,22 +242,11 @@ enum StudioColorCategoryPreset: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .topExpand: return "Thanh Đầu Trang"
-        case .catCyan:   return "Ô Danh Mục Cyan"
-        case .catGreen:  return "Ô Danh Mục Xanh Lá"
-        case .catAmber:  return "Ô Danh Mục Vàng"
-        case .catGold:   return "Ô Danh Mục Vàng Kim"
-        case .catPurple: return "Ô Danh Mục Tím"
-        }
-    }
-
-    var pillLabel: String {
-        switch self {
-        case .topExpand: return "Chi Tiết"
-        case .catCyan:   return "Tab Cyan"
-        case .catGreen:  return "Tab Xanh"
-        case .catAmber:  return "Tab Vàng"
-        case .catGold:   return "Tab Kim"
-        case .catPurple: return "Tab Tím"
+        case .catCyan:   return "Khung Vạch Cyan"
+        case .catGreen:  return "Khung Vạch Xanh Lá"
+        case .catAmber:  return "Khung Vạch Vàng"
+        case .catGold:   return "Khung Vạch Vàng Kim"
+        case .catPurple: return "Khung Vạch Tím"
         }
     }
 
@@ -274,14 +263,6 @@ enum StudioColorCategoryPreset: String, CaseIterable, Identifiable {
 
     var frameKind: StudioFrameKind {
         self == .topExpand ? .statusStrip2Tier : .accentBarRow
-    }
-
-    var defaultEffect: StudioOpenEffect {
-        self == .topExpand ? .expandDown : .slideRight
-    }
-
-    var defaultRole: StudioFrameRole {
-        self == .topExpand ? .fixed : .normal
     }
 }
 

@@ -36,9 +36,6 @@ struct LiveCanvasPieceView: View {
         guard isExpandedBox && piece.pieceType == .frame else { return 0 }
         let baseH = CGFloat(piece.height)
         switch piece.frameKind {
-        case .statusStrip2Tier:
-            let openH = max(baseH + 236, 326)
-            return (openH - baseH) / 2.0
         case .accordionRow:
             let openH = max(baseH + 92, 146)
             return (openH - baseH) / 2.0
@@ -48,7 +45,7 @@ struct LiveCanvasPieceView: View {
     }
 
     private var isControlLive: Bool {
-        isFullscreen || isMovementLocked || piece.pieceType == .widget
+        isFullscreen || isMovementLocked
     }
 
     var body: some View {
@@ -82,9 +79,7 @@ struct LiveCanvasPieceView: View {
         )
         .allowsHitTesting(isControlLive && piece.openRole == .off)
         .overlay(alignment: .topTrailing) {
-            if !isFullscreen && piece.openRole != .off {
-                cornerOpenPill
-            } else if !isFullscreen && (piece.isLocked || piece.frameRole == .fixed) {
+            if !isFullscreen && (piece.isLocked || piece.frameRole == .fixed) {
                 HStack(spacing: 3) {
                     if piece.frameRole == .fixed {
                         Image(systemName: "pin.fill")
@@ -143,32 +138,6 @@ struct LiveCanvasPieceView: View {
         ))
     }
 
-    private var cornerOpenPill: some View {
-        let isBack = piece.openRole == .goBack
-        let col = isBack ? ZeroTheme.cyan : (piece.tone == .muted ? ZeroTheme.green : piece.tone.color)
-        let txtColor = isBack ? ZeroTheme.bgOuter : (piece.tone == .muted ? ZeroTheme.bgOuter : piece.tone.onSolidText)
-        let title = isBack ? "← Trở về" : "→ \(store.tabName(for: piece.targetTabId))"
-
-        return Button(action: {
-            if isBack {
-                store.goBackTab()
-            } else {
-                store.openSubTab(for: piece)
-            }
-        }) {
-            Text(title)
-                .font(.system(size: 8.8, weight: .bold, design: .monospaced))
-                .foregroundColor(txtColor)
-                .lineLimit(1)
-                .padding(.horizontal, 7.5).padding(.vertical, 3)
-                .background(col)
-                .clipShape(Capsule())
-                .shadow(color: Color.black.opacity(0.45), radius: 4, y: 2)
-        }
-        .buttonStyle(ZeroScaleButtonStyle(scale: 0.92))
-        .offset(x: -5, y: -11)
-        .zIndex(40)
-    }
 }
 
 // Clean Gesture Router: Zero Conflict With ScrollView When Locked + Magnetic Center Guides!
@@ -208,8 +177,10 @@ private struct PieceInteractionModifier: ViewModifier {
                 content.onTapGesture { onSelect() }
             }
         } else {
-            content.gesture(
-                DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            content
+                .onTapGesture { onSelect() }
+                .gesture(
+                DragGesture(minimumDistance: isTopLevel ? 0 : 8, coordinateSpace: .global)
                     .onChanged { val in
                         let dist = hypot(val.translation.width, val.translation.height)
                         if !isDragging && dist > 3 {

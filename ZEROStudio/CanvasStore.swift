@@ -46,6 +46,8 @@ final class CanvasStore: ObservableObject {
     private let legacyV4Key = "zero_studio_v4_minimal_canvas"
     private let customBadgesKey = "zero_studio_v3_custom_badges"
     private var toastTask: Task<Void, Never>? = nil
+    private var saveTask: Task<Void, Never>? = nil
+    private var lastUndoCoalesceAt: TimeInterval = 0
 
     init() {
         load()
@@ -304,7 +306,8 @@ final class CanvasStore: ObservableObject {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
         recordUndoCheckpoint()
         StudioHaptics.medium()
-        if pieces[idx].parentId != nil { detachFromParent(id: id) }
+        if pieces[idx].frameRole == .scrollParent { releaseAllChildren(of: id) }
+        if let curIdx = pieces.firstIndex(where: { $0.id == id }), pieces[curIdx].parentId != nil { detachFromParent(id: id) }
         guard let freshIdx = pieces.firstIndex(where: { $0.id == id }) else { return }
         withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
             let h = max(96.0, pieces[freshIdx].height)
@@ -327,7 +330,8 @@ final class CanvasStore: ObservableObject {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
         recordUndoCheckpoint()
         StudioHaptics.medium()
-        if pieces[idx].parentId != nil { detachFromParent(id: id) }
+        if pieces[idx].frameRole == .scrollParent { releaseAllChildren(of: id) }
+        if let curIdx = pieces.firstIndex(where: { $0.id == id }), pieces[curIdx].parentId != nil { detachFromParent(id: id) }
         guard let freshIdx = pieces.firstIndex(where: { $0.id == id }) else { return }
         withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
             let h = max(86.0, pieces[freshIdx].height)
@@ -350,7 +354,8 @@ final class CanvasStore: ObservableObject {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
         recordUndoCheckpoint()
         StudioHaptics.medium()
-        if pieces[idx].parentId != nil { detachFromParent(id: id) }
+        if pieces[idx].frameRole == .scrollParent { releaseAllChildren(of: id) }
+        if let curIdx = pieces.firstIndex(where: { $0.id == id }), pieces[curIdx].parentId != nil { detachFromParent(id: id) }
         guard let freshIdx = pieces.firstIndex(where: { $0.id == id }) else { return }
         withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
             pieces[freshIdx].width = boundsW
@@ -402,7 +407,7 @@ final class CanvasStore: ObservableObject {
         let countNum = max(1, tabs.count)
         let title = preferredName ?? (!p.titleText.isEmpty ? p.titleText : "Tab \(countNum)")
 
-        // Copy any .fixed frames from current tab with matching morphKey so they stay rock-solid or morph smoothly!
+        // Chỉ giữ lại các khung Cố định (.fixed) nếu người dùng chủ động ghim — không tự đẻ nút Trở về thừa!
         var initialPieces: [CanvasPiece] = []
         for fi in pieces.indices where pieces[fi].frameRole == .fixed && pieces[fi].parentId == nil {
             if pieces[fi].morphKey.isEmpty {
@@ -410,38 +415,10 @@ final class CanvasStore: ObservableObject {
             }
             var cloned = pieces[fi]
             cloned.id = "pc_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
-            // If expanding top bar with expandDown, stretch smoothly to 300pt on the detail tab!
-            if pieces[fi].id == p.id && p.openEffect == .expandDown {
-                let topEdge = cloned.y - cloned.height / 2.0
-                cloned.height = max(290.0, cloned.height + 200.0)
-                cloned.y = topEdge + cloned.height / 2.0
-                cloned.openRole = .goBack
-                cloned.targetTabId = ""
-            }
+            cloned.openRole = .off
+            cloned.targetTabId = ""
             initialPieces.append(cloned)
         }
-
-        // Always add a crisp, ready-to-use "< Trở về" button pill so live testing is effortless!
-        let topOffset: Double = {
-            if let fixedTop = initialPieces.first(where: { $0.y < 140 && $0.height < 120 }) {
-                return fixedTop.y + fixedTop.height / 2.0 + 30.0
-            }
-            return 108.0
-        }()
-        let backBtn = CanvasPiece(
-            pieceType: .badge,
-            x: 68,
-            y: topOffset,
-            width: 96,
-            height: 30,
-            zIndex: 420,
-            titleText: "Trở về",
-            iconSymbol: "chevron.left",
-            badgeStyle: .iconPill,
-            tone: p.tone == .muted ? .cyan : p.tone,
-            openRole: .goBack
-        )
-        initialPieces.append(backBtn)
 
         let newTab = StudioTab(
             id: newId,
@@ -508,9 +485,13 @@ final class CanvasStore: ObservableObject {
         pieces[idx].openRole = role
         if role == .subTab {
             _ = ensureSubTab(for: id)
-            showToast("✓ Đã gắn Tab con (chạm viên màu để vào sửa)")
-        } else if role == .goBack {
-            showToast("✓ Đã gắn nút Trở về")
+            showToast("✓ Đã gắn Tab con (bấm Vào Tab để sửa)")
+        } else {
+            pieces[idx].targetTabId = ""
+            pruneOrphanTabs()
+            if role == .goBack {
+                showToast("✓ Đã gắn nút Trở về")
+            }
         }
         save()
     }
@@ -661,7 +642,7 @@ final class CanvasStore: ObservableObject {
             switch piece.frameKind {
             case .switchRow, .compactTwoTierRow:
                 toggleLiveControl(piece.id)
-            case .statusStrip2Tier, .accordionRow:
+            case .accordionRow:
                 toggleLiveExpanded(piece.id)
             default:
                 break
@@ -703,7 +684,7 @@ final class CanvasStore: ObservableObject {
         return (nil, cx, cy)
     }
 
-    // Separated Color-Coded Category Spawner (Each gets its own dedicated Sub-Tab!)
+    // Clean Color-Coded Empty Shell Spawner (Zero auto sub-tab / zero extra junk!)
     func addColorCategory(_ preset: StudioColorCategoryPreset) {
         recordUndoCheckpoint()
         StudioHaptics.medium()
@@ -736,18 +717,15 @@ final class CanvasStore: ObservableObject {
             tone: preset.tone,
             isToggledOn: true,
             isCleanEmptyFrame: true,
-            motionEffect: preset == .topExpand ? .pulse : .none,
-            frameRole: preset.defaultRole,
+            motionEffect: .none,
+            frameRole: .normal,
             parentId: origin.parentId,
-            openRole: .subTab,
-            openEffect: preset.defaultEffect,
-            morphKey: preset == .topExpand ? "top_\(Int.random(in: 1000...9999))" : ""
+            openRole: .off
         )
         pieces.append(p)
-        _ = ensureSubTab(for: p.id, preferredName: preset.pillLabel)
         selectedId = p.id
         save()
-        showToast("+ \(preset.title) (có sẵn Tab con)")
+        showToast("+ \(preset.title)")
     }
 
     func addText(initialText: String = "Tiêu đề mới") {
@@ -945,7 +923,9 @@ final class CanvasStore: ObservableObject {
     func deleteCustomBadge(_ id: String) {
         StudioHaptics.light()
         customBadges.removeAll { $0.id == id }
-        if let data = try? JSONEncoder().encode(customBadges) {
+        if customBadges.isEmpty {
+            UserDefaults.standard.removeObject(forKey: customBadgesKey)
+        } else if let data = try? JSONEncoder().encode(customBadges) {
             UserDefaults.standard.set(data, forKey: customBadgesKey)
         }
         showToast("Đã xóa nhãn tự tạo")
@@ -1025,14 +1005,24 @@ final class CanvasStore: ObservableObject {
         save()
     }
 
+    private func recordCoalescedUndoCheckpoint() {
+        let now = Date().timeIntervalSinceReferenceDate
+        if now - lastUndoCoalesceAt > 0.65 {
+            recordUndoCheckpoint()
+        }
+        lastUndoCoalesceAt = now
+    }
+
     func updatePiece(_ id: String, mutate: (inout CanvasPiece) -> Void) {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        recordCoalescedUndoCheckpoint()
         mutate(&pieces[idx])
-        save()
+        scheduleSave()
     }
 
     func setSize(id: String, width: Double, height: Double) {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        recordCoalescedUndoCheckpoint()
         let maxW: Double
         let maxH: Double
         if let pid = pieces[idx].parentId, let parent = piece(by: pid) {
@@ -1050,7 +1040,7 @@ final class CanvasStore: ObservableObject {
             pieces[idx].x = max(hw, min(boundsW - hw, pieces[idx].x))
             pieces[idx].y = max(hh, min(boundsH - hh, pieces[idx].y))
         }
-        save()
+        scheduleSave()
     }
 
     func togglePieceLock(_ id: String) {
@@ -1112,7 +1102,6 @@ final class CanvasStore: ObservableObject {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
         recordUndoCheckpoint()
         StudioHaptics.light()
-        // If deleting a scrollParent, release children first so they don't disappear unexpectedly (or remove cleanly)
         if pieces[idx].frameRole == .scrollParent {
             releaseAllChildren(of: id)
         }
@@ -1120,6 +1109,7 @@ final class CanvasStore: ObservableObject {
             pieces.remove(at: freshIdx)
         }
         if selectedId == id { selectedId = nil }
+        pruneOrphanTabs()
         save()
     }
 
@@ -1128,8 +1118,49 @@ final class CanvasStore: ObservableObject {
         StudioHaptics.medium()
         pieces.removeAll()
         selectedId = nil
+        pruneOrphanTabs()
         save()
         showToast("Đã xóa sạch màn hiện tại")
+    }
+
+    /// Tự động dọn Tab con mồ côi, mục con mất cha và state tạm thừa để không lưu rác vào máy.
+    func pruneOrphanTabs() {
+        let rootId = tabs.first?.id ?? "tab_main"
+        var reachable: Set<String> = [rootId, activeTabId]
+        var queue: [String] = [rootId, activeTabId]
+
+        while !queue.isEmpty {
+            let curId = queue.removeFirst()
+            guard let tab = tabs.first(where: { $0.id == curId }) else { continue }
+            for p in tab.pieces where p.openRole == .subTab && !p.targetTabId.isEmpty {
+                if !reachable.contains(p.targetTabId) {
+                    reachable.insert(p.targetTabId)
+                    queue.append(p.targetTabId)
+                }
+            }
+        }
+
+        if tabs.count > reachable.count {
+            tabs.removeAll { !reachable.contains($0.id) }
+        }
+        navStack.removeAll { !reachable.contains($0.tabId) }
+
+        // Dọn mọi mục con bị kẹt parentId không còn tồn tại trong từng tab
+        var validPieceIds = Set<String>()
+        for ti in tabs.indices {
+            let scrollIds = Set(tabs[ti].pieces.filter { $0.pieceType == .frame && $0.frameRole == .scrollParent }.map(\.id))
+            for pi in tabs[ti].pieces.indices {
+                if let pid = tabs[ti].pieces[pi].parentId, !scrollIds.contains(pid) {
+                    tabs[ti].pieces[pi].parentId = nil
+                }
+                validPieceIds.insert(tabs[ti].pieces[pi].id)
+            }
+        }
+
+        // Dọn state tạm thời của các phần tử đã xóa
+        liveExpandedIds = liveExpandedIds.intersection(validPieceIds)
+        liveChipIndex = liveChipIndex.filter { validPieceIds.contains($0.key) }
+        liveInputText = liveInputText.filter { validPieceIds.contains($0.key) }
     }
 
     func showToast(_ msg: String) {
@@ -1143,9 +1174,25 @@ final class CanvasStore: ObservableObject {
         }
     }
 
-    // MARK: - Persistence (with seamless v4.0 migration)
+    // MARK: - Persistence (Gom lưu chống giật + tự dọn sạch rác lưu trữ)
+
+    private func scheduleSave() {
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard let self, !Task.isCancelled else { return }
+            self.save()
+        }
+    }
 
     private func save() {
+        saveTask?.cancel()
+        pruneOrphanTabs()
+        let isCompletelyEmpty = tabs.allSatisfy { $0.pieces.isEmpty }
+        if isCompletelyEmpty {
+            UserDefaults.standard.removeObject(forKey: storageKey)
+            return
+        }
         let ws = StudioWorkspaceV4(rootTabId: "tab_main", tabs: tabs)
         if let data = try? JSONEncoder().encode(ws) {
             UserDefaults.standard.set(data, forKey: storageKey)
@@ -1158,13 +1205,16 @@ final class CanvasStore: ObservableObject {
            !ws.tabs.isEmpty {
             tabs = ws.tabs
             activeTabId = ws.tabs.first?.id ?? "tab_main"
+            UserDefaults.standard.removeObject(forKey: legacyV4Key)
+            pruneOrphanTabs()
             return
         }
-        // Migrate existing pieces from v4.0 if any
         if let legacyData = UserDefaults.standard.data(forKey: legacyV4Key),
            let legacyPieces = try? JSONDecoder().decode([CanvasPiece].self, from: legacyData) {
             tabs = [StudioTab(id: "tab_main", name: "Màn Chính", tone: .cyan, parentTabId: nil, pieces: legacyPieces)]
             activeTabId = "tab_main"
+            UserDefaults.standard.removeObject(forKey: legacyV4Key)
+            save()
         }
     }
 }

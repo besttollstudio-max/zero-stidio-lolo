@@ -138,124 +138,55 @@ struct PureFramePieceView: View {
         Group {
             switch piece.frameKind {
 
-            // 1. THANH TRẠNG THÁI 2 TẦNG (SERVER ONLINE · v1.0 · ping · giờ + 5 cột số + bung CHI TIẾT SERVER mượt lò xo!)
+            // 1. THANH TRẠNG THÁI 2 TẦNG (Sạch gọn, không tự bung bảng chữ giả)
             case .statusStrip2Tier:
-                let open = isPreviewMode && isExpanded
-                let boxH = open ? max(h + 236, 326) : h
                 VStack(spacing: 0) {
                     if !emptyShell {
-                        let stripHeader = VStack(spacing: 0) {
-                            HStack(spacing: 6) {
-                                LivePulseDot(color: accent, size: 7.5, active: isPreviewMode && piece.motionEffect == .pulse)
-                                Text(title)
-                                    .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                                    .foregroundColor(accent)
-                                    .lineLimit(1)
-                                Spacer(minLength: 4)
-                                HStack(spacing: 4) {
-                                    Text(sub.isEmpty ? "v1.0 · 343ms" : sub)
-                                        .foregroundColor(ZeroTheme.cyan)
-                                    Text("·").foregroundColor(ZeroTheme.textMuted)
-                                    LiveClockLabel(live: isPreviewMode)
-                                }
-                                .font(.system(size: 10.5, design: .monospaced))
+                        HStack(spacing: 6) {
+                            LivePulseDot(color: accent, size: 7.5, active: isPreviewMode && piece.motionEffect == .pulse)
+                            Text(title)
+                                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                                .foregroundColor(accent)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-
-                            Rectangle().fill(ZeroTheme.hairline).frame(height: 1).padding(.horizontal, 10)
-
-                            HStack(spacing: 0) {
-                                miniStat("ONL", "0", ZeroTheme.green)
-                                statSep
-                                miniStat("TK", "1", ZeroTheme.textWhite)
-                                statSep
-                                miniStat("ĐƠN", "0", ZeroTheme.textPrimary)
-                                statSep
-                                miniStat("DV", "48/48", ZeroTheme.gold)
-                                statSep
-                                miniStat("THƯ", "0", ZeroTheme.textMuted)
-                            }
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 7)
-
-                            Capsule()
-                                .fill(open ? ZeroTheme.cyan.opacity(0.75) : ZeroTheme.borderInner.opacity(0.6))
-                                .frame(width: 30, height: 3)
-                                .padding(.bottom, 6)
-                        }
-                        .contentShape(Rectangle())
-
-                        if isPreviewMode && !piece.isDisabled, let onExp = onToggleExpand {
-                            Button(action: onExp) { stripHeader }.buttonStyle(.plain)
-                        } else {
-                            stripHeader
-                        }
-
-                        if open {
-                            Rectangle().fill(ZeroTheme.hairline).frame(height: 1).padding(.horizontal, 10)
-
-                            HStack(spacing: 6) {
-                                Text("CHI TIẾT SERVER")
-                                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                            Spacer(minLength: 4)
+                            HStack(spacing: 4) {
+                                Text(sub.isEmpty ? "v1.0 · 343ms" : sub)
                                     .foregroundColor(ZeroTheme.cyan)
-                                Spacer(minLength: 4)
-                                if let onExp = onToggleExpand {
-                                    Button(action: onExp) {
-                                        HStack(spacing: 3) {
-                                            Image(systemName: "chevron.up").font(.system(size: 9.5, weight: .bold))
-                                            Text("Gọn").font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                                        }
-                                        .foregroundColor(ZeroTheme.textMuted)
-                                        .padding(.horizontal, 8).padding(.vertical, 4.5)
-                                        .background(ZeroTheme.bgBtnMuted)
-                                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                                    }
-                                    .buttonStyle(.plain)
-                                }
+                                Text("·").foregroundColor(ZeroTheme.textMuted)
+                                LiveClockLabel(live: isPreviewMode)
                             }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-
-                            Rectangle().fill(ZeroTheme.hairline).frame(height: 1).padding(.horizontal, 10)
-
-                            VStack(spacing: 7) {
-                                statusDetailRow("Máy chủ", "admin-core.onrender.com", ZeroTheme.textPrimary)
-                                statusDetailRow("Cơ sở dữ liệu", "Neon PostgreSQL", ZeroTheme.green)
-                                statusDetailRow("Uptime", "1d 13h", ZeroTheme.cyan)
-                                statusDetailRow("Mã thiết bị", "IOS-F5D9C758360F", ZeroTheme.textMuted)
-                            }
-                            .padding(10)
-                            .background(ZeroTheme.bgInput)
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(ZeroTheme.hairline, lineWidth: 1))
-                            .padding(.horizontal, 11)
-                            .padding(.top, 9)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-
-                            HStack(spacing: 6) {
-                                Image(systemName: "rectangle.portrait.and.arrow.right")
-                                    .font(.system(size: 11))
-                                Text("Đăng xuất & Xóa khóa Keychain")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                            }
-                            .foregroundColor(ZeroTheme.red)
-                            .frame(maxWidth: .infinity).frame(height: 34)
-                            .background(ZeroTheme.badgeRedBg.opacity(0.85))
-                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(ZeroTheme.red.opacity(0.35), lineWidth: 1))
-                            .padding(.horizontal, 11)
-                            .padding(.top, 8)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                         }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+
+                        Rectangle().fill(ZeroTheme.hairline).frame(height: 1).padding(.horizontal, 10)
+
+                        HStack(spacing: 0) {
+                            miniStat("ONL", "0", ZeroTheme.green)
+                            statSep
+                            miniStat("TK", "1", ZeroTheme.textWhite)
+                            statSep
+                            miniStat("ĐƠN", "0", ZeroTheme.textPrimary)
+                            statSep
+                            miniStat("DV", "48/48", ZeroTheme.gold)
+                            statSep
+                            miniStat("THƯ", "0", ZeroTheme.textMuted)
+                        }
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 7)
+
+                        Capsule()
+                            .fill(ZeroTheme.borderInner.opacity(0.6))
+                            .frame(width: 30, height: 3)
+                            .padding(.bottom, 6)
                     }
                     Spacer(minLength: 0)
                 }
-                .frame(width: w, height: boxH, alignment: .top)
+                .frame(width: w, height: h, alignment: .top)
                 .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: ZeroTheme.bgInner, border: ZeroTheme.borderInner.opacity(0.65)))
-                .animation(.spring(response: 0.32, dampingFraction: 0.86), value: open)
 
             // 2. THẺ CHỨA + TIÊU ĐỀ CON (QUẢN LÝ SERVER | ↻ Đồng bộ)
             case .sectionContainer:
@@ -716,20 +647,6 @@ struct PureFramePieceView: View {
         .frame(maxWidth: .infinity)
     }
 
-
-    private func statusDetailRow(_ label: String, _ value: String, _ color: Color) -> some View {
-        HStack(spacing: 6) {
-            Text(label)
-                .font(.system(size: 10.8, design: .monospaced))
-                .foregroundColor(ZeroTheme.textMuted)
-            Spacer(minLength: 4)
-            Text(value)
-                .font(.system(size: 10.8, weight: .semibold, design: .monospaced))
-                .foregroundColor(color)
-                .lineLimit(1)
-                .truncationMode(.middle)
-        }
-    }
 
     private var statSep: some View {
         Rectangle().fill(ZeroTheme.hairline).frame(width: 1, height: 12)
