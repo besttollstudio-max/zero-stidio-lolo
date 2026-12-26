@@ -115,6 +115,8 @@ private struct StudioFrameShellModifier: ViewModifier {
 
 struct PureFramePieceView: View {
     let piece: CanvasPiece
+    var overrideWidth: CGFloat? = nil
+    var overrideHeight: CGFloat? = nil
     var isPreviewMode: Bool = false
     var isExpanded: Bool = false
     var selectedChip: Int = 0
@@ -124,8 +126,8 @@ struct PureFramePieceView: View {
     var onSelectChip: ((Int) -> Void)? = nil
     var onChangeInput: ((String) -> Void)? = nil
 
-    private var w: CGFloat { CGFloat(piece.width) }
-    private var h: CGFloat { CGFloat(piece.height) }
+    private var w: CGFloat { overrideWidth ?? CGFloat(piece.width) }
+    private var h: CGFloat { overrideHeight ?? CGFloat(piece.height) }
     private var r: CGFloat { CGFloat(piece.cornerRadius) }
     private var accent: Color { piece.tone.color }
     private var softBg: Color { piece.tone.softBg }
@@ -138,7 +140,7 @@ struct PureFramePieceView: View {
         Group {
             switch piece.frameKind {
 
-            // 1. THANH TRẠNG THÁI 2 TẦNG (Sạch gọn, không tự bung bảng chữ giả)
+            // 1. THANH TRẠNG THÁI 2 TẦNG (Sạch gọn, bung mượt qua mục Chạm -> Bung khung)
             case .statusStrip2Tier:
                 VStack(spacing: 0) {
                     if !emptyShell {
@@ -179,14 +181,14 @@ struct PureFramePieceView: View {
                         .padding(.vertical, 7)
 
                         Capsule()
-                            .fill(ZeroTheme.borderInner.opacity(0.6))
+                            .fill(isExpanded ? ZeroTheme.cyan.opacity(0.75) : ZeroTheme.borderInner.opacity(0.6))
                             .frame(width: 30, height: 3)
                             .padding(.bottom, 6)
                     }
                     Spacer(minLength: 0)
                 }
                 .frame(width: w, height: h, alignment: .top)
-                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: ZeroTheme.bgInner, border: ZeroTheme.borderInner.opacity(0.65)))
+                .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: ZeroTheme.bgInner, border: isExpanded ? accent.opacity(0.55) : ZeroTheme.borderInner.opacity(0.65)))
 
             // 2. THẺ CHỨA + TIÊU ĐỀ CON (QUẢN LÝ SERVER | ↻ Đồng bộ)
             case .sectionContainer:
@@ -315,7 +317,7 @@ struct PureFramePieceView: View {
 
             // 6. DÒNG XỔ MỞ RỘNG (ACCORDION — Thẻ tài khoản vip / Thẻ thư BOT-01)
             case .accordionRow:
-                let open = isPreviewMode && isExpanded
+                let open = isPreviewMode && isExpanded && piece.touchMode != .expand
                 let boxH = open ? max(h + 92, 146) : h
                 VStack(spacing: 0) {
                     let headerContent = HStack(spacing: 8) {
@@ -932,6 +934,8 @@ struct PureTextPieceView: View {
 
 struct CanvasPieceBodyView: View {
     let piece: CanvasPiece
+    var overrideWidth: CGFloat? = nil
+    var overrideHeight: CGFloat? = nil
     var isPreviewMode: Bool = false
     var previewStartDate: Date = Date()
     var isExpanded: Bool = false
@@ -947,6 +951,8 @@ struct CanvasPieceBodyView: View {
         case .frame:
             PureFramePieceView(
                 piece: piece,
+                overrideWidth: overrideWidth,
+                overrideHeight: overrideHeight,
                 isPreviewMode: isPreviewMode,
                 isExpanded: isExpanded,
                 selectedChip: selectedChip,

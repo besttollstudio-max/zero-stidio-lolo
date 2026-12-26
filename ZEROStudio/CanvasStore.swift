@@ -1,10 +1,9 @@
 import SwiftUI
 import UIKit
 
-struct LiveRenderItem: Identifiable {
-    let id: String
-    let piece: CanvasPiece
-    let isShared: Bool
+struct PageNavStep: Equatable {
+    let pageId: String
+    let effect: StudioPageEffect
 }
 
 struct SelectionBarChip: Identifiable, Equatable {
@@ -15,15 +14,26 @@ struct SelectionBarChip: Identifiable, Equatable {
     let tone: StudioSemanticTone
 }
 
+private struct MigratedTabV4: Codable {
+    var id: String
+    var name: String
+    var pieces: [CanvasPiece]
+}
+
+private struct MigratedWorkspaceV4: Codable {
+    var rootTabId: String
+    var tabs: [MigratedTabV4]
+}
+
 @MainActor
 final class CanvasStore: ObservableObject {
-    @Published var tabs: [StudioTab] = [
-        StudioTab(id: "tab_main", name: "Màn Chính", tone: .cyan, parentTabId: nil, pieces: [])
-    ]
-    @Published var activeTabId: String = "tab_main"
-    @Published var navStack: [(tabId: String, effect: StudioOpenEffect)] = []
-    @Published var activeTransitionEffect: StudioOpenEffect = .slideRight
-    @Published var isNavigatingBack: Bool = false
+    @Published var pieces: [CanvasPiece] = []
+    @Published var innerPages: [StudioInnerPage] = []
+
+    // Per-container in-frame page navigation stacks (outer frame & canvas stay 100% fixed!)
+    @Published var containerNavStacks: [String: [PageNavStep]] = [:]
+    @Published var containerLastTransition: [String: (effect: StudioPageEffect, isBack: Bool)] = [:]
+    private var navContainerOrder: [String] = []
 
     @Published var selectedId: String? = nil
     @Published var canvasSize: CGSize = CGSize(width: 390, height: 780)
@@ -32,19 +42,21 @@ final class CanvasStore: ObservableObject {
     @Published var spawnEmptyShellByDefault: Bool = true
     @Published var isFullscreenPreview: Bool = false
 
-    // Live interactive runtime states (always alive right on the canvas!)
+    // Live interactive runtime states
     @Published var liveExpandedIds: Set<String> = []
     @Published var liveChipIndex: [String: Int] = [:]
     @Published var liveInputText: [String: String] = [:]
     @Published var liveClockSeed: Date = Date()
 
-    // Undo (20 steps of whole workspace)
-    private var undoStack: [[StudioTab]] = []
+    // 20-step Undo
+    private var undoStack: [StudioWorkspaceV5] = []
     var canUndo: Bool { !undoStack.isEmpty }
 
-    private let storageKey = "zero_studio_v4_1_workspace"
-    private let legacyV4Key = "zero_studio_v4_minimal_canvas"
+    private let storageKey = "zero_studio_v4_3_workspace"
+    private let legacyV41Key = "zero_studio_v4_1_workspace"
+    private let legacyV40Key = "zero_studio_v4_minimal_canvas"
     private let customBadgesKey = "zero_studio_v3_custom_badges"
+
     private var toastTask: Task<Void, Never>? = nil
     private var saveTask: Task<Void, Never>? = nil
     private var lastUndoCoalesceAt: TimeInterval = 0
@@ -54,35 +66,7 @@ final class CanvasStore: ObservableObject {
         loadCustomBadges()
     }
 
-    // MARK: - Active Tab Accessors
-
-    var activeTabIndex: Int {
-        tabs.firstIndex(where: { $0.id == activeTabId }) ?? 0
-    }
-
-    var activeTab: StudioTab {
-        if let t = tabs.first(where: { $0.id == activeTabId }) { return t }
-        return tabs[0]
-    }
-
-    var pieces: [CanvasPiece] {
-        get { tabs[activeTabIndex].pieces }
-        set { tabs[activeTabIndex].pieces = newValue }
-    }
-
-    var isInsideSubTab: Bool {
-        activeTabId != "tab_main" && (!navStack.isEmpty || activeTab.parentTabId != nil)
-    }
-
-    var backBreadcrumbTitle: String {
-        if let last = navStack.last, let parent = tabs.first(where: { $0.id == last.tabId }) {
-            return parent.name
-        }
-        if let pid = activeTab.parentTabId, let parent = tabs.first(where: { $0.id == pid }) {
-            return parent.name
-        }
-        return "Màn Chính"
-    }
+    // MARK: - Basic Lookups
 
     var selectedPiece: CanvasPiece? {
         guard let sid = selectedId else { return nil }
@@ -93,34 +77,61 @@ final class CanvasStore: ObservableObject {
         pieces.first(where: { $0.id == id })
     }
 
-    func tab(by id: String) -> StudioTab? {
-        tabs.first(where: { $0.id == id })
-    }
-
-    func tabName(for id: String) -> String {
-        tabs.first(where: { $0.id == id })?.name ?? "Tab con"
-    }
-
-    // Top-level pieces (not nested inside a scrollParent) with stable morph IDs for .fixed frames!
-    var activeTopLevelRenderItems: [LiveRenderItem] {
-        let top = pieces
+    var topLevelPieces: [CanvasPiece] {
+        pieces
             .filter { $0.parentId == nil }
             .sorted { $0.zIndex < $1.zIndex }
-        return top.map { p in
-            let isShared = (p.frameRole == .fixed || !p.morphKey.isEmpty)
-            let renderId = isShared ? "shared_\(p.morphKey.isEmpty ? p.id : p.morphKey)" : "\(activeTabId)_\(p.id)"
-            return LiveRenderItem(id: renderId, piece: p, isShared: isShared)
-        }
     }
 
-    func childrenOf(_ parentId: String) -> [CanvasPiece] {
-        pieces
-            .filter { $0.parentId == parentId }
+    func currentPageId(for containerId: String) -> String? {
+        containerNavStacks[containerId]?.last?.pageId
+    }
+
+    func isContainerOnSubPage(_ containerId: String) -> Bool {
+        !(containerNavStacks[containerId]?.isEmpty ?? true)
+    }
+
+    var activeOpenContainerId: String? {
+        if let sel = selectedPiece {
+            if sel.pieceType == .frame && sel.frameRole == .scrollParent && isContainerOnSubPage(sel.id) {
+                return sel.id
+            }
+            if let pid = sel.parentId, isContainerOnSubPage(pid) {
+                return pid
+            }
+        }
+        for cid in navContainerOrder.reversed() {
+            if isContainerOnSubPage(cid) {
+                return cid
+            }
+        }
+        return containerNavStacks.first(where: { !$0.value.isEmpty })?.key
+    }
+
+    var canGoBackInAnyContainer: Bool {
+        activeOpenContainerId != nil
+    }
+
+    func pageName(for pageId: String) -> String {
+        innerPages.first(where: { $0.id == pageId })?.name ?? "Trang con"
+    }
+
+    func renameInnerPage(_ pageId: String, to newName: String) {
+        guard let idx = innerPages.firstIndex(where: { $0.id == pageId }) else { return }
+        recordCoalescedUndoCheckpoint()
+        innerPages[idx].name = newName
+        scheduleSave()
+    }
+
+    func visibleChildren(of containerId: String) -> [CanvasPiece] {
+        let curPage = currentPageId(for: containerId)
+        return pieces
+            .filter { $0.parentId == containerId && $0.pageId == curPage }
             .sorted { $0.zIndex < $1.zIndex }
     }
 
     func effectiveScrollContentHeight(for parent: CanvasPiece) -> CGFloat {
-        let kids = childrenOf(parent.id)
+        let kids = visibleChildren(of: parent.id)
         let maxBottom = kids.map { $0.y + $0.height / 2.0 }.max() ?? 0
         let autoH = max(parent.height + 64.0, maxBottom + 56.0)
         return CGFloat(max(autoH, parent.scrollContentHeight))
@@ -132,113 +143,61 @@ final class CanvasStore: ObservableObject {
             let clean = raw.replacingOccurrences(of: "|", with: " / ").replacingOccurrences(of: "\n", with: " ")
             return clean.count > 14 ? String(clean.prefix(13)) + "…" : clean
         }
-        if piece.openRole == .subTab && !piece.targetTabId.isEmpty {
-            return tabName(for: piece.targetTabId)
+        if piece.touchMode == .openPage && !piece.targetPageId.isEmpty {
+            return pageName(for: piece.targetPageId)
         }
-        if piece.openRole == .goBack {
-            return "Trở về"
+        if piece.touchMode == .goBack {
+            return "Quay lại"
         }
         return piece.displayTitle
     }
 
-    // MARK: - Child Picker Bar Under Toolbar (Aaa · bbb · Icon · Nhãn)
+    // MARK: - Child Picker Strip Under Toolbar
 
     func selectionBarChips(for selected: CanvasPiece) -> [SelectionBarChip] {
-        // 1. If selected is nested inside a scrollParent, show [Parent] + all its children
         if let pid = selected.parentId, let parent = piece(by: pid) {
-            let kids = childrenOf(pid)
+            let kids = visibleChildren(of: pid)
             var out: [SelectionBarChip] = [
-                SelectionBarChip(
-                    id: parent.id,
-                    label: "Khung mẹ",
-                    isParent: true,
-                    isSelected: false,
-                    tone: parent.tone
-                )
+                SelectionBarChip(id: parent.id, label: "Khung mẹ", isParent: true, isSelected: false, tone: parent.tone)
             ]
             out.append(contentsOf: kids.map { k in
-                SelectionBarChip(
-                    id: k.id,
-                    label: pieceDisplayName(k),
-                    isParent: false,
-                    isSelected: k.id == selected.id,
-                    tone: k.tone
-                )
+                SelectionBarChip(id: k.id, label: pieceDisplayName(k), isParent: false, isSelected: k.id == selected.id, tone: k.tone)
             })
             return out
         }
 
-        // 2. If selected is a scrollParent, show [Khung mẹ] + its nested children
         if selected.pieceType == .frame && selected.frameRole == .scrollParent {
-            let kids = childrenOf(selected.id)
+            let kids = visibleChildren(of: selected.id)
             guard !kids.isEmpty else { return [] }
             var out: [SelectionBarChip] = [
-                SelectionBarChip(
-                    id: selected.id,
-                    label: "Khung mẹ",
-                    isParent: true,
-                    isSelected: true,
-                    tone: selected.tone
-                )
+                SelectionBarChip(id: selected.id, label: "Khung mẹ", isParent: true, isSelected: true, tone: selected.tone)
             ]
             out.append(contentsOf: kids.map { k in
-                SelectionBarChip(
-                    id: k.id,
-                    label: pieceDisplayName(k),
-                    isParent: false,
-                    isSelected: false,
-                    tone: k.tone
-                )
+                SelectionBarChip(id: k.id, label: pieceDisplayName(k), isParent: false, isSelected: false, tone: k.tone)
             })
             return out
         }
 
-        // 3. Spatial detection for ANY frame (even normal/fixed frames with small Text/Icons/Badges inside!)
         if selected.pieceType == .frame {
             let contained = spatiallyContainedPieces(inside: selected)
             if !contained.isEmpty {
                 var out: [SelectionBarChip] = [
-                    SelectionBarChip(
-                        id: selected.id,
-                        label: "Khung",
-                        isParent: true,
-                        isSelected: true,
-                        tone: selected.tone
-                    )
+                    SelectionBarChip(id: selected.id, label: "Khung", isParent: true, isSelected: true, tone: selected.tone)
                 ]
                 out.append(contentsOf: contained.map { k in
-                    SelectionBarChip(
-                        id: k.id,
-                        label: pieceDisplayName(k),
-                        isParent: false,
-                        isSelected: false,
-                        tone: k.tone
-                    )
+                    SelectionBarChip(id: k.id, label: pieceDisplayName(k), isParent: false, isSelected: false, tone: k.tone)
                 })
                 return out
             }
         }
 
-        // 4. If selected is a small piece sitting visually inside a larger frame, offer quick jump back to [Khung] + siblings
         if let container = enclosingFrame(for: selected) {
             let siblings = spatiallyContainedPieces(inside: container)
             var out: [SelectionBarChip] = [
-                SelectionBarChip(
-                    id: container.id,
-                    label: pieceDisplayName(container),
-                    isParent: true,
-                    isSelected: false,
-                    tone: container.tone
-                )
+                SelectionBarChip(id: container.id, label: pieceDisplayName(container), isParent: true, isSelected: false, tone: container.tone)
             ]
             out.append(contentsOf: siblings.map { k in
-                SelectionBarChip(
-                    id: k.id,
-                    label: pieceDisplayName(k),
-                    isParent: false,
-                    isSelected: k.id == selected.id,
-                    tone: k.tone
-                )
+                SelectionBarChip(id: k.id, label: pieceDisplayName(k), isParent: false, isSelected: k.id == selected.id, tone: k.tone)
             })
             return out
         }
@@ -246,7 +205,7 @@ final class CanvasStore: ObservableObject {
         return []
     }
 
-    private func rectOf(_ p: CanvasPiece) -> CGRect {
+    func rectOf(_ p: CanvasPiece) -> CGRect {
         CGRect(x: p.x - p.width / 2.0, y: p.y - p.height / 2.0, width: p.width, height: p.height)
     }
 
@@ -264,7 +223,7 @@ final class CanvasStore: ObservableObject {
             .sorted { $0.zIndex < $1.zIndex }
     }
 
-    private func enclosingFrame(for item: CanvasPiece) -> CanvasPiece? {
+    func enclosingFrame(for item: CanvasPiece) -> CanvasPiece? {
         guard item.parentId == nil else { return nil }
         let pt = CGPoint(x: item.x, y: item.y)
         let itemArea = item.width * item.height
@@ -282,8 +241,357 @@ final class CanvasStore: ObservableObject {
             .first
     }
 
+    // MARK: - Touch Interaction ("Chạm") Logic: Tắt · Bung khung · Mở trang · Quay lại
 
-    // MARK: - True 100% Edge-to-Edge Snapping (Tràn ngang · Dính đỉnh · Dính đáy · Tràn full)
+    func setTouchMode(id: String, mode: StudioTouchMode) {
+        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        recordUndoCheckpoint()
+        StudioHaptics.selection()
+
+        switch mode {
+        case .off:
+            pieces[idx].touchMode = .off
+            pieces[idx].targetPageId = ""
+            liveExpandedIds.remove(id)
+            pruneOrphans()
+            save()
+
+        case .expand:
+            pieces[idx].touchMode = .expand
+            pieces[idx].targetPageId = ""
+            if pieces[idx].expandHeight < pieces[idx].height + 40.0 {
+                pieces[idx].expandHeight = max(pieces[idx].height + 160.0, 240.0)
+            }
+            pruneOrphans()
+            save()
+
+        case .openPage:
+            liveExpandedIds.remove(id)
+            // If standalone, try auto-adopting into an overlapping Khung mẹ or upgrading enclosing big frame
+            if pieces[idx].parentId == nil && pieces[idx].frameRole != .scrollParent {
+                let p = pieces[idx]
+                if let existingParent = pieces.first(where: {
+                    $0.id != p.id &&
+                    $0.parentId == nil &&
+                    $0.pieceType == .frame &&
+                    $0.frameRole == .scrollParent &&
+                    rectOf($0).contains(CGPoint(x: p.x, y: p.y))
+                }) {
+                    adoptPiece(p.id, into: existingParent.id)
+                } else if let bigFrame = enclosingFrame(for: p) {
+                    setFrameRole(id: bigFrame.id, role: .scrollParent)
+                }
+            }
+
+            guard let freshIdx = pieces.firstIndex(where: { $0.id == id }) else { return }
+            pieces[freshIdx].touchMode = .openPage
+            if pieces[freshIdx].parentId != nil {
+                _ = ensureInnerPage(for: id)
+                showToast("✓ Đã gắn trang con bên trong Khung to")
+            }
+            save()
+
+        case .goBack:
+            pieces[idx].touchMode = .goBack
+            pieces[idx].targetPageId = ""
+            liveExpandedIds.remove(id)
+            pruneOrphans()
+            save()
+            showToast("✓ Đã gắn nút Quay lại")
+        }
+    }
+
+    /// 1-tap helper when user picks "Mở trang" on a standalone piece: wraps it in a clean Khung to!
+    func wrapInNewContainerAndEnableOpenPage(pieceId: String) {
+        guard let idx = pieces.firstIndex(where: { $0.id == pieceId }) else { return }
+        let target = pieces[idx]
+        guard target.parentId == nil && target.frameRole != .scrollParent else { return }
+
+        recordUndoCheckpoint()
+        StudioHaptics.medium()
+
+        let cW = min(boundsW - 20.0, max(target.width + 28.0, 340.0))
+        let cH = min(boundsH - 140.0, max(target.height + 240.0, 360.0))
+        let cX = boundsW / 2.0
+        let cY = max(cH / 2.0 + 70.0, min(boundsH - cH / 2.0 - 40.0, target.y + cH / 2.0 - target.height / 2.0 - 24.0))
+        let minZ = pieces.filter { $0.parentId == nil }.map(\.zIndex).min() ?? 20
+
+        let container = CanvasPiece(
+            pieceType: .frame,
+            frameKind: .sectionContainer,
+            x: cX,
+            y: cY,
+            width: cW,
+            height: cH,
+            zIndex: max(1, minZ - 1),
+            cornerRadius: 16,
+            tone: .cyan,
+            isCleanEmptyFrame: true,
+            frameRole: .scrollParent
+        )
+        pieces.append(container)
+        adoptPiece(pieceId, into: container.id)
+
+        if let freshIdx = pieces.firstIndex(where: { $0.id == pieceId }) {
+            pieces[freshIdx].touchMode = .openPage
+            _ = ensureInnerPage(for: pieceId)
+        }
+        save()
+        showToast("✓ Đã tạo Khung to & gắn trang con bên trong")
+    }
+
+    @discardableResult
+    func ensureInnerPage(for pieceId: String) -> String? {
+        guard let idx = pieces.firstIndex(where: { $0.id == pieceId }),
+              let containerId = pieces[idx].parentId else { return nil }
+
+        let existingId = pieces[idx].targetPageId
+        if !existingId.isEmpty, innerPages.contains(where: { $0.id == existingId && $0.containerId == containerId }) {
+            return existingId
+        }
+
+        let newId = "pg_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
+        let rawTitle = pieces[idx].titleText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let countInContainer = innerPages.filter { $0.containerId == containerId }.count + 1
+        let pageTitle = rawTitle.isEmpty ? "Trang \(countInContainer)" : rawTitle
+
+        innerPages.append(StudioInnerPage(id: newId, containerId: containerId, name: pageTitle))
+        pieces[idx].targetPageId = newId
+        save()
+        return newId
+    }
+
+    func openInnerPage(for piece: CanvasPiece) {
+        guard let containerId = piece.parentId else {
+            showToast("Đặt ô này vào Khung mẹ để mở trang bên trong")
+            return
+        }
+        guard let destPageId = ensureInnerPage(for: piece.id) else { return }
+        if currentPageId(for: containerId) == destPageId { return }
+
+        StudioHaptics.light()
+        dismissKeyboard()
+        selectedId = nil
+
+        containerLastTransition[containerId] = (effect: piece.pageEffect, isBack: false)
+        navContainerOrder.removeAll { $0 == containerId }
+        navContainerOrder.append(containerId)
+
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.85)) {
+            var stack = containerNavStacks[containerId] ?? []
+            stack.append(PageNavStep(pageId: destPageId, effect: piece.pageEffect))
+            containerNavStacks[containerId] = stack
+        }
+    }
+
+    func goBackInContainer(_ containerId: String? = nil) {
+        guard let cid = containerId ?? activeOpenContainerId else { return }
+        guard var stack = containerNavStacks[cid], let popped = stack.popLast() else { return }
+
+        StudioHaptics.light()
+        dismissKeyboard()
+
+        if let sel = selectedPiece, sel.parentId == cid {
+            selectedId = nil
+        }
+
+        containerLastTransition[cid] = (effect: popped.effect, isBack: true)
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.85)) {
+            if stack.isEmpty {
+                containerNavStacks.removeValue(forKey: cid)
+                navContainerOrder.removeAll { $0 == cid }
+            } else {
+                containerNavStacks[cid] = stack
+            }
+        }
+    }
+
+    // MARK: - Live Controls & Expand Testing
+
+    func toggleLiveControl(_ id: String) {
+        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        StudioHaptics.selection()
+        withAnimation(.spring(response: 0.25, dampingFraction: 0.74)) {
+            pieces[idx].isToggledOn.toggle()
+        }
+        save()
+    }
+
+    func toggleLiveExpanded(_ id: String) {
+        StudioHaptics.light()
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
+            if liveExpandedIds.contains(id) {
+                liveExpandedIds.remove(id)
+            } else {
+                liveExpandedIds.insert(id)
+            }
+        }
+    }
+
+    func handleLiveTap(on piece: CanvasPiece) {
+        switch piece.touchMode {
+        case .expand:
+            toggleLiveExpanded(piece.id)
+            return
+        case .openPage:
+            openInnerPage(for: piece)
+            return
+        case .goBack:
+            goBackInContainer(piece.parentId)
+            return
+        case .off:
+            break
+        }
+
+        if piece.pieceType == .widget {
+            toggleLiveControl(piece.id)
+            return
+        }
+        if piece.pieceType == .frame {
+            switch piece.frameKind {
+            case .switchRow, .compactTwoTierRow:
+                toggleLiveControl(piece.id)
+            case .accordionRow:
+                toggleLiveExpanded(piece.id)
+            default:
+                break
+            }
+        }
+    }
+
+    // MARK: - Frame Role (Khung thường ↔ Khung mẹ)
+
+    func setFrameRole(id: String, role: StudioFrameRole) {
+        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        guard pieces[idx].pieceType == .frame else { return }
+        let oldRole = pieces[idx].frameRole
+        if oldRole == role { return }
+
+        recordUndoCheckpoint()
+        StudioHaptics.medium()
+
+        if oldRole == .scrollParent {
+            // Release root-face children cleanly; sub-pages attached to this container are pruned
+            releaseRootChildren(of: id)
+            containerNavStacks.removeValue(forKey: id)
+            navContainerOrder.removeAll { $0 == id }
+        }
+
+        guard let freshIdx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        pieces[freshIdx].frameRole = role
+
+        if role == .scrollParent {
+            if pieces[freshIdx].parentId != nil {
+                detachFromParent(id: id)
+            }
+            if let fIdx = pieces.firstIndex(where: { $0.id == id }) {
+                pieces[fIdx].touchMode = .off
+                pieces[fIdx].targetPageId = ""
+            }
+            let adopted = adoptOverlappingPieces(into: id, silent: true)
+            showToast(adopted > 0 ? "✓ Khung mẹ · Đã gom \(adopted) mục bên trong" : "✓ Đã đặt làm Khung mẹ (cuộn & mở trang bên trong)")
+        } else {
+            showToast("Đã chuyển về Khung thường")
+        }
+
+        pruneOrphans()
+        save()
+    }
+
+    private func adoptPiece(_ childId: String, into parentId: String) {
+        guard let parent = piece(by: parentId),
+              parent.frameRole == .scrollParent,
+              let idx = pieces.firstIndex(where: { $0.id == childId }) else { return }
+        let pLeft = parent.x - parent.width / 2.0
+        let pTop = parent.y - parent.height / 2.0
+        let cand = pieces[idx]
+        let localX = max(cand.width / 2.0 + 4, min(parent.width - cand.width / 2.0 - 4, cand.x - pLeft))
+        let localY = max(cand.height / 2.0 + 8, cand.y - pTop)
+        pieces[idx].parentId = parentId
+        pieces[idx].pageId = currentPageId(for: parentId)
+        pieces[idx].x = (localX * 2.0).rounded() / 2.0
+        pieces[idx].y = (localY * 2.0).rounded() / 2.0
+    }
+
+    @discardableResult
+    func adoptOverlappingPieces(into parentId: String, silent: Bool = false) -> Int {
+        guard let parent = piece(by: parentId), parent.frameRole == .scrollParent else { return 0 }
+        let pRect = rectOf(parent)
+        let curPage = currentPageId(for: parentId)
+        let pLeft = parent.x - parent.width / 2.0
+        let pTop = parent.y - parent.height / 2.0
+
+        var count = 0
+        for i in pieces.indices {
+            let cand = pieces[i]
+            if cand.id == parentId { continue }
+            if cand.parentId != nil { continue }
+            if cand.frameRole == .scrollParent { continue }
+            if pRect.contains(CGPoint(x: cand.x, y: cand.y)) {
+                let localX = max(cand.width / 2.0 + 4, min(parent.width - cand.width / 2.0 - 4, cand.x - pLeft))
+                let localY = max(cand.height / 2.0 + 8, cand.y - pTop)
+                pieces[i].parentId = parentId
+                pieces[i].pageId = curPage
+                pieces[i].x = (localX * 2.0).rounded() / 2.0
+                pieces[i].y = (localY * 2.0).rounded() / 2.0
+                count += 1
+            }
+        }
+        if count > 0 { save() }
+        if !silent {
+            StudioHaptics.selection()
+            showToast(count > 0 ? "✓ Đã gom \(count) mục vào Khung mẹ" : "Chưa có mục nào nằm đè lên Khung mẹ")
+        }
+        return count
+    }
+
+    func releaseRootChildren(of parentId: String) {
+        guard let parent = piece(by: parentId) else { return }
+        let pLeft = parent.x - parent.width / 2.0
+        let pTop = parent.y - parent.height / 2.0
+        for i in pieces.indices where pieces[i].parentId == parentId && pieces[i].pageId == nil {
+            pieces[i].parentId = nil
+            pieces[i].pageId = nil
+            pieces[i].x = max(20, min(boundsW - 20, pLeft + pieces[i].x))
+            pieces[i].y = max(20, min(boundsH - 20, pTop + pieces[i].y))
+            if pieces[i].touchMode == .openPage {
+                pieces[i].touchMode = .off
+                pieces[i].targetPageId = ""
+            }
+        }
+    }
+
+    func detachFromParent(id: String) {
+        guard let idx = pieces.firstIndex(where: { $0.id == id }),
+              let pid = pieces[idx].parentId,
+              let parent = piece(by: pid) else { return }
+        recordUndoCheckpoint()
+        StudioHaptics.light()
+        let pLeft = parent.x - parent.width / 2.0
+        let pTop = parent.y - parent.height / 2.0
+        pieces[idx].parentId = nil
+        pieces[idx].pageId = nil
+        pieces[idx].x = max(24, min(boundsW - 24, pLeft + pieces[idx].x))
+        pieces[idx].y = max(24, min(boundsH - 24, pTop + pieces[idx].y))
+        if pieces[idx].touchMode == .openPage {
+            pieces[idx].touchMode = .off
+            pieces[idx].targetPageId = ""
+        }
+        pruneOrphans()
+        save()
+        showToast("Đã tách ra khỏi Khung mẹ")
+    }
+
+    func extendScrollHeight(for parentId: String, delta: Double) {
+        guard let idx = pieces.firstIndex(where: { $0.id == parentId }) else { return }
+        recordUndoCheckpoint()
+        StudioHaptics.light()
+        let cur = Double(effectiveScrollContentHeight(for: pieces[idx]))
+        pieces[idx].scrollContentHeight = max(pieces[idx].height + 64.0, cur + delta)
+        save()
+    }
+
+    // MARK: - 100% Edge-to-Edge Snapping (Safe With Khung Mẹ!)
 
     func snapFullWidth(id: String) {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
@@ -306,8 +614,7 @@ final class CanvasStore: ObservableObject {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
         recordUndoCheckpoint()
         StudioHaptics.medium()
-        if pieces[idx].frameRole == .scrollParent { releaseAllChildren(of: id) }
-        if let curIdx = pieces.firstIndex(where: { $0.id == id }), pieces[curIdx].parentId != nil { detachFromParent(id: id) }
+        if pieces[idx].parentId != nil { detachFromParent(id: id) }
         guard let freshIdx = pieces.firstIndex(where: { $0.id == id }) else { return }
         withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
             let h = max(96.0, pieces[freshIdx].height)
@@ -317,10 +624,6 @@ final class CanvasStore: ObservableObject {
             pieces[freshIdx].y = h / 2.0
             pieces[freshIdx].edgeDock = .top
             pieces[freshIdx].cornerRadius = max(20.0, pieces[freshIdx].cornerRadius)
-            pieces[freshIdx].frameRole = .fixed
-            if pieces[freshIdx].morphKey.isEmpty {
-                pieces[freshIdx].morphKey = "topdock_\(pieces[freshIdx].id)"
-            }
         }
         save()
         showToast("⬆ Dính sát đỉnh phủ thanh giờ")
@@ -330,8 +633,7 @@ final class CanvasStore: ObservableObject {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
         recordUndoCheckpoint()
         StudioHaptics.medium()
-        if pieces[idx].frameRole == .scrollParent { releaseAllChildren(of: id) }
-        if let curIdx = pieces.firstIndex(where: { $0.id == id }), pieces[curIdx].parentId != nil { detachFromParent(id: id) }
+        if pieces[idx].parentId != nil { detachFromParent(id: id) }
         guard let freshIdx = pieces.firstIndex(where: { $0.id == id }) else { return }
         withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
             let h = max(86.0, pieces[freshIdx].height)
@@ -341,10 +643,6 @@ final class CanvasStore: ObservableObject {
             pieces[freshIdx].y = boundsH - h / 2.0
             pieces[freshIdx].edgeDock = .bottom
             pieces[freshIdx].cornerRadius = max(22.0, pieces[freshIdx].cornerRadius)
-            pieces[freshIdx].frameRole = .fixed
-            if pieces[freshIdx].morphKey.isEmpty {
-                pieces[freshIdx].morphKey = "botdock_\(pieces[freshIdx].id)"
-            }
         }
         save()
         showToast("⬇ Dính sát đáy tràn thanh Home")
@@ -354,8 +652,7 @@ final class CanvasStore: ObservableObject {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
         recordUndoCheckpoint()
         StudioHaptics.medium()
-        if pieces[idx].frameRole == .scrollParent { releaseAllChildren(of: id) }
-        if let curIdx = pieces.firstIndex(where: { $0.id == id }), pieces[curIdx].parentId != nil { detachFromParent(id: id) }
+        if pieces[idx].parentId != nil { detachFromParent(id: id) }
         guard let freshIdx = pieces.firstIndex(where: { $0.id == id }) else { return }
         withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
             pieces[freshIdx].width = boundsW
@@ -373,318 +670,72 @@ final class CanvasStore: ObservableObject {
     // MARK: - Undo
 
     func recordUndoCheckpoint() {
-        if let last = undoStack.last, last == tabs { return }
-        undoStack.append(tabs)
+        let snap = StudioWorkspaceV5(pieces: pieces, innerPages: innerPages)
+        if let last = undoStack.last, last == snap { return }
+        undoStack.append(snap)
         if undoStack.count > 20 { undoStack.removeFirst(undoStack.count - 20) }
+    }
+
+    private func recordCoalescedUndoCheckpoint() {
+        let now = Date().timeIntervalSinceReferenceDate
+        if now - lastUndoCoalesceAt > 0.65 {
+            recordUndoCheckpoint()
+        }
+        lastUndoCoalesceAt = now
     }
 
     func undo() {
         guard let prev = undoStack.popLast() else { return }
         StudioHaptics.medium()
-        tabs = prev
-        if !tabs.contains(where: { $0.id == activeTabId }) {
-            activeTabId = tabs.first?.id ?? "tab_main"
-            navStack = []
-        }
+        pieces = prev.pieces
+        innerPages = prev.innerPages
         if let sid = selectedId, !pieces.contains(where: { $0.id == sid }) {
             selectedId = nil
         }
+        pruneOrphans()
         save()
         showToast("↩ Đã hoàn tác")
-    }
-
-    // MARK: - Live Sub-Tab Navigation (8 Smooth Spring Effects!)
-
-    @discardableResult
-    func ensureSubTab(for pieceId: String, preferredName: String? = nil) -> String {
-        guard let idx = pieces.firstIndex(where: { $0.id == pieceId }) else { return activeTabId }
-        let p = pieces[idx]
-        if !p.targetTabId.isEmpty, tabs.contains(where: { $0.id == p.targetTabId }) {
-            return p.targetTabId
-        }
-
-        let newId = "tab_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
-        let countNum = max(1, tabs.count)
-        let title = preferredName ?? (!p.titleText.isEmpty ? p.titleText : "Tab \(countNum)")
-
-        // Chỉ giữ lại các khung Cố định (.fixed) nếu người dùng chủ động ghim — không tự đẻ nút Trở về thừa!
-        var initialPieces: [CanvasPiece] = []
-        for fi in pieces.indices where pieces[fi].frameRole == .fixed && pieces[fi].parentId == nil {
-            if pieces[fi].morphKey.isEmpty {
-                pieces[fi].morphKey = "fixed_\(pieces[fi].id)"
-            }
-            var cloned = pieces[fi]
-            cloned.id = "pc_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
-            cloned.openRole = .off
-            cloned.targetTabId = ""
-            initialPieces.append(cloned)
-        }
-
-        let newTab = StudioTab(
-            id: newId,
-            name: title,
-            tone: p.tone,
-            parentTabId: activeTabId,
-            pieces: initialPieces
-        )
-        tabs.append(newTab)
-        pieces[idx].targetTabId = newId
-        save()
-        return newId
-    }
-
-    func openSubTab(for piece: CanvasPiece) {
-        let destId = ensureSubTab(for: piece.id)
-        guard destId != activeTabId else { return }
-        StudioHaptics.light()
-        dismissKeyboard()
-        selectedId = nil
-        activeTransitionEffect = piece.openEffect
-        isNavigatingBack = false
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.85)) {
-            navStack.append((tabId: activeTabId, effect: piece.openEffect))
-            activeTabId = destId
-        }
-    }
-
-    func goBackTab() {
-        StudioHaptics.light()
-        dismissKeyboard()
-        selectedId = nil
-        if let last = navStack.popLast() {
-            activeTransitionEffect = last.effect
-            isNavigatingBack = true
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.85)) {
-                activeTabId = last.tabId
-            }
-        } else if let pid = activeTab.parentTabId, tabs.contains(where: { $0.id == pid }) {
-            activeTransitionEffect = .slideRight
-            isNavigatingBack = true
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.85)) {
-                activeTabId = pid
-            }
-        } else if activeTabId != "tab_main" {
-            activeTransitionEffect = .slideRight
-            isNavigatingBack = true
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.85)) {
-                activeTabId = "tab_main"
-            }
-        }
-    }
-
-    func renameTab(_ tabId: String, to newName: String) {
-        guard let idx = tabs.firstIndex(where: { $0.id == tabId }) else { return }
-        tabs[idx].name = newName
-        save()
-    }
-
-    func setOpenRole(id: String, role: StudioOpenRole) {
-        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
-        recordUndoCheckpoint()
-        StudioHaptics.selection()
-        pieces[idx].openRole = role
-        if role == .subTab {
-            _ = ensureSubTab(for: id)
-            showToast("✓ Đã gắn Tab con (bấm Vào Tab để sửa)")
-        } else {
-            pieces[idx].targetTabId = ""
-            pruneOrphanTabs()
-            if role == .goBack {
-                showToast("✓ Đã gắn nút Trở về")
-            }
-        }
-        save()
-    }
-
-    // MARK: - Frame Role: Thường · Cố định · Khung mẹ (Always-Live Scroll Container!)
-
-    func setFrameRole(id: String, role: StudioFrameRole) {
-        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
-        guard pieces[idx].pieceType == .frame else { return }
-        let oldRole = pieces[idx].frameRole
-        if oldRole == role { return }
-
-        recordUndoCheckpoint()
-        StudioHaptics.medium()
-
-        // If previously scrollParent, release children back to top-level canvas coordinates so nothing is lost
-        if oldRole == .scrollParent {
-            releaseAllChildren(of: id)
-        }
-
-        guard let freshIdx = pieces.firstIndex(where: { $0.id == id }) else { return }
-        pieces[freshIdx].frameRole = role
-
-        if role == .fixed {
-            if pieces[freshIdx].morphKey.isEmpty {
-                pieces[freshIdx].morphKey = "fixed_\(pieces[freshIdx].id)"
-            }
-            showToast("📌 Đã đặt làm Khung cố định")
-        } else if role == .scrollParent {
-            // Ensure parent is top-level
-            if pieces[freshIdx].parentId != nil {
-                detachFromParent(id: id)
-            }
-            let adopted = adoptOverlappingPieces(into: id, silent: true)
-            if adopted > 0 {
-                showToast("✓ Khung mẹ sống · Đã gom \(adopted) mục con & cuộn mượt!")
-            } else {
-                showToast("✓ Khung mẹ sống · Thả mục con vào là cuộn luôn!")
-            }
-        } else {
-            pieces[freshIdx].morphKey = ""
-            showToast("Đã chuyển về Khung thường")
-        }
-        save()
-    }
-
-    @discardableResult
-    func adoptOverlappingPieces(into parentId: String, silent: Bool = false) -> Int {
-        guard let parent = piece(by: parentId), parent.frameRole == .scrollParent else { return 0 }
-        let pLeft = parent.x - parent.width / 2.0
-        let pTop = parent.y - parent.height / 2.0
-        let pRect = CGRect(x: pLeft, y: pTop, width: parent.width, height: parent.height)
-
-        var count = 0
-        for i in pieces.indices {
-            let cand = pieces[i]
-            if cand.id == parentId { continue }
-            if cand.parentId != nil { continue }
-            if cand.frameRole == .scrollParent || cand.frameRole == .fixed { continue }
-            if pRect.contains(CGPoint(x: cand.x, y: cand.y)) {
-                let localX = max(cand.width / 2.0 + 4, min(parent.width - cand.width / 2.0 - 4, cand.x - pLeft))
-                let localY = max(cand.height / 2.0 + 8, cand.y - pTop)
-                pieces[i].parentId = parentId
-                pieces[i].x = (localX * 2.0).rounded() / 2.0
-                pieces[i].y = (localY * 2.0).rounded() / 2.0
-                count += 1
-            }
-        }
-        if count > 0 { save() }
-        if !silent {
-            StudioHaptics.selection()
-            showToast(count > 0 ? "✓ Đã gom \(count) mục vào Khung mẹ" : "Chưa có mục nào nằm đè lên Khung mẹ")
-        }
-        return count
-    }
-
-    func releaseAllChildren(of parentId: String) {
-        guard let parent = piece(by: parentId) else { return }
-        let pLeft = parent.x - parent.width / 2.0
-        let pTop = parent.y - parent.height / 2.0
-        for i in pieces.indices where pieces[i].parentId == parentId {
-            pieces[i].parentId = nil
-            pieces[i].x = max(20, min(boundsW - 20, pLeft + pieces[i].x))
-            pieces[i].y = max(20, min(boundsH - 20, pTop + pieces[i].y))
-        }
-        save()
-    }
-
-    func detachFromParent(id: String) {
-        guard let idx = pieces.firstIndex(where: { $0.id == id }),
-              let pid = pieces[idx].parentId,
-              let parent = piece(by: pid) else { return }
-        recordUndoCheckpoint()
-        StudioHaptics.light()
-        let pLeft = parent.x - parent.width / 2.0
-        let pTop = parent.y - parent.height / 2.0
-        pieces[idx].parentId = nil
-        pieces[idx].x = max(24, min(boundsW - 24, pLeft + pieces[idx].x))
-        pieces[idx].y = max(24, min(boundsH - 24, pTop + pieces[idx].y))
-        save()
-        showToast("Đã tách ra khỏi Khung mẹ")
-    }
-
-    func extendScrollHeight(for parentId: String, delta: Double) {
-        guard let idx = pieces.firstIndex(where: { $0.id == parentId }) else { return }
-        StudioHaptics.light()
-        let cur = Double(effectiveScrollContentHeight(for: pieces[idx]))
-        pieces[idx].scrollContentHeight = max(pieces[idx].height + 64.0, cur + delta)
-        save()
-    }
-
-    // MARK: - Live Controls Execution (Works Directly on Canvas!)
-
-    func toggleLiveControl(_ id: String) {
-        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
-        StudioHaptics.selection()
-        withAnimation(.spring(response: 0.25, dampingFraction: 0.74)) {
-            pieces[idx].isToggledOn.toggle()
-        }
-        save()
-    }
-
-    func toggleLiveExpanded(_ id: String) {
-        StudioHaptics.light()
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
-            if liveExpandedIds.contains(id) {
-                liveExpandedIds.remove(id)
-            } else {
-                liveExpandedIds.insert(id)
-            }
-        }
-    }
-
-    func handleLiveTap(on piece: CanvasPiece) {
-        if piece.openRole == .subTab {
-            openSubTab(for: piece)
-            return
-        }
-        if piece.openRole == .goBack {
-            goBackTab()
-            return
-        }
-        if piece.pieceType == .widget {
-            toggleLiveControl(piece.id)
-            return
-        }
-        if piece.pieceType == .frame {
-            switch piece.frameKind {
-            case .switchRow, .compactTwoTierRow:
-                toggleLiveControl(piece.id)
-            case .accordionRow:
-                toggleLiveExpanded(piece.id)
-            default:
-                break
-            }
-        }
     }
 
     func dismissKeyboard() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
-    // MARK: - Spawn Helpers (Auto-Nests Inside Selected Khung Mẹ!)
+    // MARK: - Spawners (Auto-Nest Into Selected OR Currently-Open Sub-Page Container!)
 
     private var boundsW: Double { max(320, Double(canvasSize.width)) }
     private var boundsH: Double { max(580, Double(canvasSize.height)) }
 
     private var activeTargetScrollParent: CanvasPiece? {
-        guard let sel = selectedPiece else { return nil }
-        if sel.pieceType == .frame && sel.frameRole == .scrollParent {
-            return sel
+        if let sel = selectedPiece {
+            if sel.pieceType == .frame && sel.frameRole == .scrollParent {
+                return sel
+            }
+            if let pid = sel.parentId, let parent = piece(by: pid), parent.frameRole == .scrollParent {
+                return parent
+            }
         }
-        if let pid = sel.parentId, let parent = piece(by: pid), parent.frameRole == .scrollParent {
+        if let openCid = activeOpenContainerId, let parent = piece(by: openCid), parent.frameRole == .scrollParent {
             return parent
         }
         return nil
     }
 
-    private func spawnOrigin(width: Double, height: Double, allowNesting: Bool = true) -> (parentId: String?, x: Double, y: Double) {
+    private func spawnOrigin(width: Double, height: Double, allowNesting: Bool = true) -> (parentId: String?, pageId: String?, x: Double, y: Double) {
         if allowNesting, let parent = activeTargetScrollParent {
-            let kids = childrenOf(parent.id)
+            let curPage = currentPageId(for: parent.id)
+            let kids = visibleChildren(of: parent.id)
             let lastBottom = kids.map { $0.y + $0.height / 2.0 }.max() ?? 10.0
             let ny = lastBottom + 12.0 + height / 2.0
             let nx = parent.width / 2.0
-            return (parent.id, nx, ny)
+            return (parent.id, curPage, nx, ny)
         }
-        let step = Double(pieces.filter { $0.parentId == nil }.count % 6) * 14.0
+        let step = Double(topLevelPieces.count % 6) * 14.0
         let cx = boundsW / 2.0
         let cy = min(boundsH - height / 2 - 20, max(height / 2 + 20, boundsH * 0.34 + step))
-        return (nil, cx, cy)
+        return (nil, nil, cx, cy)
     }
 
-    // Clean Color-Coded Empty Shell Spawner (Zero auto sub-tab / zero extra junk!)
     func addColorCategory(_ preset: StudioColorCategoryPreset) {
         recordUndoCheckpoint()
         StudioHaptics.medium()
@@ -695,9 +746,9 @@ final class CanvasStore: ObservableObject {
         let targetW = parent != nil ? max(120.0, parent!.width - 20.0) : min(Double(kind.defaultSize.width), boundsW - 18.0)
         let targetH = Double(kind.defaultSize.height)
 
-        let origin: (parentId: String?, x: Double, y: Double)
+        let origin: (parentId: String?, pageId: String?, x: Double, y: Double)
         if preset == .topExpand {
-            origin = (nil, boundsW / 2.0, 114.0)
+            origin = (nil, nil, boundsW / 2.0, 114.0)
         } else {
             origin = spawnOrigin(width: targetW, height: targetH, allowNesting: true)
         }
@@ -712,15 +763,13 @@ final class CanvasStore: ObservableObject {
             height: targetH,
             zIndex: max(preset == .topExpand ? 45 : 130, maxZ + 1),
             cornerRadius: kind.defaultRadius,
-            titleText: "",
-            subText: "",
             tone: preset.tone,
             isToggledOn: true,
             isCleanEmptyFrame: true,
-            motionEffect: .none,
             frameRole: .normal,
             parentId: origin.parentId,
-            openRole: .off
+            pageId: origin.pageId,
+            touchMode: .off
         )
         pieces.append(p)
         selectedId = p.id
@@ -746,7 +795,8 @@ final class CanvasStore: ObservableObject {
             isBoldText: true,
             textAlign: .leading,
             useMonoFont: true,
-            parentId: origin.parentId
+            parentId: origin.parentId,
+            pageId: origin.pageId
         )
         pieces.append(p)
         selectedId = p.id
@@ -773,7 +823,8 @@ final class CanvasStore: ObservableObject {
             titleText: kind.defaultTitleText,
             tone: kind.defaultTone,
             isToggledOn: true,
-            parentId: origin.parentId
+            parentId: origin.parentId,
+            pageId: origin.pageId
         )
         pieces.append(p)
         selectedId = p.id
@@ -808,7 +859,8 @@ final class CanvasStore: ObservableObject {
             isToggledOn: true,
             isCleanEmptyFrame: spawnEmptyShellByDefault,
             motionEffect: (kind == .statusStrip2Tier || kind == .coloredBanner) ? .pulse : .none,
-            parentId: origin.parentId
+            parentId: origin.parentId,
+            pageId: origin.pageId
         )
         pieces.append(p)
         selectedId = p.id
@@ -830,7 +882,8 @@ final class CanvasStore: ObservableObject {
             iconSymbol: preset.symbol,
             tone: preset.tone,
             motionEffect: preset.defaultMotion,
-            parentId: origin.parentId
+            parentId: origin.parentId,
+            pageId: origin.pageId
         )
         pieces.append(p)
         selectedId = p.id
@@ -870,7 +923,8 @@ final class CanvasStore: ObservableObject {
             badgeStyle: preset.style,
             tone: preset.tone,
             motionEffect: preset.defaultMotion,
-            parentId: origin.parentId
+            parentId: origin.parentId,
+            pageId: origin.pageId
         )
         pieces.append(p)
         selectedId = p.id
@@ -896,7 +950,8 @@ final class CanvasStore: ObservableObject {
             badgeStyle: .solidPill,
             tone: .cyan,
             fxBadge: spec,
-            parentId: origin.parentId
+            parentId: origin.parentId,
+            pageId: origin.pageId
         )
         pieces.append(p)
         selectedId = p.id
@@ -904,7 +959,7 @@ final class CanvasStore: ObservableObject {
         showToast("+ Nhãn FX: \(spec.text.isEmpty ? spec.name : spec.text)")
     }
 
-    // MARK: - Custom Badges (Preserved)
+    // MARK: - Custom Badges
 
     func saveCustomBadge(_ spec: ZeroBadgeSpec) {
         StudioHaptics.success()
@@ -938,14 +993,13 @@ final class CanvasStore: ObservableObject {
         }
     }
 
-    // MARK: - Piece Manipulation (With Auto-Nesting Into Khung Mẹ!)
+    // MARK: - Piece Manipulation
 
     func commitPosition(id: String, x: Double, y: Double) {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
         recordUndoCheckpoint()
 
         if let pid = pieces[idx].parentId, let parent = piece(by: pid) {
-            // Reposition inside scroll parent's local coordinate space
             let hw = pieces[idx].width / 2.0
             let hh = pieces[idx].height / 2.0
             let maxY = Double(effectiveScrollContentHeight(for: parent)) - hh - 4.0
@@ -968,9 +1022,9 @@ final class CanvasStore: ObservableObject {
         pieces[idx].x = nx
         pieces[idx].y = ny
 
-        // Auto-adopt if dropped inside a live .scrollParent frame!
+        // Auto-adopt if dropped inside a live Khung mẹ!
         let moved = pieces[idx]
-        if moved.frameRole != .scrollParent && moved.frameRole != .fixed {
+        if moved.frameRole != .scrollParent {
             if let targetParent = pieces.first(where: {
                 $0.id != moved.id &&
                 $0.parentId == nil &&
@@ -981,9 +1035,10 @@ final class CanvasStore: ObservableObject {
                 let pLeft = targetParent.x - targetParent.width / 2.0
                 let pTop = targetParent.y - targetParent.height / 2.0
                 pieces[idx].parentId = targetParent.id
+                pieces[idx].pageId = currentPageId(for: targetParent.id)
                 pieces[idx].x = max(hw + 4, min(targetParent.width - hw - 4, ((nx - pLeft) * 2.0).rounded() / 2.0))
                 pieces[idx].y = max(hh + 8, ((ny - pTop) * 2.0).rounded() / 2.0)
-                showToast("✓ Đã gắn vào Khung mẹ (cuộn sống)")
+                showToast("✓ Đã gắn vào Khung mẹ")
             }
         }
         save()
@@ -1003,14 +1058,6 @@ final class CanvasStore: ObservableObject {
             pieces[idx].x = centerX
         }
         save()
-    }
-
-    private func recordCoalescedUndoCheckpoint() {
-        let now = Date().timeIntervalSinceReferenceDate
-        if now - lastUndoCoalesceAt > 0.65 {
-            recordUndoCheckpoint()
-        }
-        lastUndoCoalesceAt = now
     }
 
     func updatePiece(_ id: String, mutate: (inout CanvasPiece) -> Void) {
@@ -1034,6 +1081,9 @@ final class CanvasStore: ObservableObject {
         }
         pieces[idx].width = max(Double(pieces[idx].minSize.width), min(maxW, width))
         pieces[idx].height = max(Double(pieces[idx].minSize.height), min(maxH, height))
+        if pieces[idx].expandHeight > 0 && pieces[idx].expandHeight < pieces[idx].height + 40.0 {
+            pieces[idx].expandHeight = pieces[idx].height + 40.0
+        }
         if pieces[idx].parentId == nil {
             let hw = pieces[idx].width / 2.0
             let hh = pieces[idx].height / 2.0
@@ -1050,14 +1100,16 @@ final class CanvasStore: ObservableObject {
             $0.isLocked.toggle()
             nowLocked = $0.isLocked
         }
-        showToast(nowLocked ? "🔒 Đã khóa di chuyển (vẫn bấm dùng sống)" : "🔓 Đã mở khóa di chuyển")
+        showToast(nowLocked ? "🔒 Đã khóa di chuyển" : "🔓 Đã mở khóa di chuyển")
     }
 
     func bringToFront(_ id: String) {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        recordUndoCheckpoint()
         StudioHaptics.light()
         let pid = pieces[idx].parentId
-        let maxZ = pieces.filter { $0.parentId == pid }.map(\.zIndex).max() ?? 200
+        let pg = pieces[idx].pageId
+        let maxZ = pieces.filter { $0.parentId == pid && $0.pageId == pg }.map(\.zIndex).max() ?? 200
         pieces[idx].zIndex = maxZ + 1
         save()
         showToast("Đã đưa lên trên")
@@ -1065,9 +1117,11 @@ final class CanvasStore: ObservableObject {
 
     func sendToBack(_ id: String) {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        recordUndoCheckpoint()
         StudioHaptics.light()
         let pid = pieces[idx].parentId
-        let minZ = pieces.filter { $0.parentId == pid }.map(\.zIndex).min() ?? 10
+        let pg = pieces[idx].pageId
+        let minZ = pieces.filter { $0.parentId == pid && $0.pageId == pg }.map(\.zIndex).min() ?? 10
         pieces[idx].zIndex = minZ - 1
         save()
         showToast("Đã đưa xuống dưới")
@@ -1079,8 +1133,10 @@ final class CanvasStore: ObservableObject {
         StudioHaptics.medium()
         var copy = orig
         copy.id = "pc_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
-        copy.morphKey = ""
-        copy.targetTabId = ""
+        copy.targetPageId = ""
+        if copy.frameRole == .scrollParent {
+            copy.frameRole = .normal
+        }
         if let pid = orig.parentId, let parent = piece(by: pid) {
             copy.x = min(parent.width - copy.width / 2 - 4, orig.x)
             copy.y = orig.y + orig.height + 10
@@ -1090,8 +1146,8 @@ final class CanvasStore: ObservableObject {
         }
         copy.zIndex = (pieces.map(\.zIndex).max() ?? 200) + 1
         pieces.append(copy)
-        if copy.openRole == .subTab {
-            _ = ensureSubTab(for: copy.id)
+        if copy.touchMode == .openPage && copy.parentId != nil {
+            _ = ensureInnerPage(for: copy.id)
         }
         selectedId = copy.id
         save()
@@ -1103,61 +1159,95 @@ final class CanvasStore: ObservableObject {
         recordUndoCheckpoint()
         StudioHaptics.light()
         if pieces[idx].frameRole == .scrollParent {
-            releaseAllChildren(of: id)
-        }
-        if let freshIdx = pieces.firstIndex(where: { $0.id == id }) {
-            pieces.remove(at: freshIdx)
+            // Delete entire container and all nested sub-pages/children cleanly (zero orphan junk!)
+            pieces.removeAll { $0.id == id || $0.parentId == id }
+            containerNavStacks.removeValue(forKey: id)
+            navContainerOrder.removeAll { $0 == id }
+        } else {
+            pieces.remove(at: idx)
         }
         if selectedId == id { selectedId = nil }
-        pruneOrphanTabs()
+        pruneOrphans()
         save()
     }
 
-    func clearCurrentTab() {
+    func clearCurrentScope() {
         recordUndoCheckpoint()
         StudioHaptics.medium()
-        pieces.removeAll()
-        selectedId = nil
-        pruneOrphanTabs()
-        save()
-        showToast("Đã xóa sạch màn hiện tại")
+        if let openCid = activeOpenContainerId, let curPage = currentPageId(for: openCid) {
+            pieces.removeAll { $0.parentId == openCid && $0.pageId == curPage }
+            selectedId = nil
+            pruneOrphans()
+            save()
+            showToast("Đã xóa sạch trang con hiện tại")
+        } else {
+            pieces.removeAll()
+            innerPages.removeAll()
+            containerNavStacks.removeAll()
+            navContainerOrder.removeAll()
+            selectedId = nil
+            pruneOrphans()
+            save()
+            showToast("Đã xóa sạch toàn bộ màn hình")
+        }
     }
 
-    /// Tự động dọn Tab con mồ côi, mục con mất cha và state tạm thừa để không lưu rác vào máy.
-    func pruneOrphanTabs() {
-        let rootId = tabs.first?.id ?? "tab_main"
-        var reachable: Set<String> = [rootId, activeTabId]
-        var queue: [String] = [rootId, activeTabId]
+    // MARK: - Strict Anti-Junk Garbage Collector
+
+    func pruneOrphans() {
+        let validContainerIds = Set(
+            pieces.filter { $0.parentId == nil && $0.pieceType == .frame && $0.frameRole == .scrollParent }.map(\.id)
+        )
+
+        // Drop any piece referencing a deleted container
+        pieces.removeAll { p in
+            if let pid = p.parentId, !validContainerIds.contains(pid) { return true }
+            return false
+        }
+
+        // BFS from root faces (pageId == nil) of each valid container to find all reachable inner pages
+        var reachablePages = Set<String>()
+        var queue: [(containerId: String, pageId: String?)] = validContainerIds.map { ($0, nil) }
+        var visitedKeys = Set<String>()
 
         while !queue.isEmpty {
-            let curId = queue.removeFirst()
-            guard let tab = tabs.first(where: { $0.id == curId }) else { continue }
-            for p in tab.pieces where p.openRole == .subTab && !p.targetTabId.isEmpty {
-                if !reachable.contains(p.targetTabId) {
-                    reachable.insert(p.targetTabId)
-                    queue.append(p.targetTabId)
+            let cur = queue.removeFirst()
+            let key = "\(cur.containerId)|\(cur.pageId ?? "__root__")"
+            if visitedKeys.contains(key) { continue }
+            visitedKeys.insert(key)
+
+            for p in pieces where p.parentId == cur.containerId && p.pageId == cur.pageId {
+                if p.touchMode == .openPage && !p.targetPageId.isEmpty {
+                    reachablePages.insert(p.targetPageId)
+                    queue.append((cur.containerId, p.targetPageId))
                 }
             }
         }
 
-        if tabs.count > reachable.count {
-            tabs.removeAll { !reachable.contains($0.id) }
+        // Prune unreachable inner pages & pieces belonging to deleted sub-pages
+        innerPages.removeAll { !validContainerIds.contains($0.containerId) || !reachablePages.contains($0.id) }
+        pieces.removeAll { p in
+            if let pg = p.pageId, !reachablePages.contains(pg) { return true }
+            return false
         }
-        navStack.removeAll { !reachable.contains($0.tabId) }
 
-        // Dọn mọi mục con bị kẹt parentId không còn tồn tại trong từng tab
-        var validPieceIds = Set<String>()
-        for ti in tabs.indices {
-            let scrollIds = Set(tabs[ti].pieces.filter { $0.pieceType == .frame && $0.frameRole == .scrollParent }.map(\.id))
-            for pi in tabs[ti].pieces.indices {
-                if let pid = tabs[ti].pieces[pi].parentId, !scrollIds.contains(pid) {
-                    tabs[ti].pieces[pi].parentId = nil
+        // Prune navigation stacks
+        for cid in Array(containerNavStacks.keys) {
+            if !validContainerIds.contains(cid) {
+                containerNavStacks.removeValue(forKey: cid)
+            } else {
+                let filtered = (containerNavStacks[cid] ?? []).filter { reachablePages.contains($0.pageId) }
+                if filtered.isEmpty {
+                    containerNavStacks.removeValue(forKey: cid)
+                } else {
+                    containerNavStacks[cid] = filtered
                 }
-                validPieceIds.insert(tabs[ti].pieces[pi].id)
             }
         }
+        navContainerOrder.removeAll { containerNavStacks[$0] == nil }
 
-        // Dọn state tạm thời của các phần tử đã xóa
+        // Prune temporary UI runtime states
+        let validPieceIds = Set(pieces.map(\.id))
         liveExpandedIds = liveExpandedIds.intersection(validPieceIds)
         liveChipIndex = liveChipIndex.filter { validPieceIds.contains($0.key) }
         liveInputText = liveInputText.filter { validPieceIds.contains($0.key) }
@@ -1174,7 +1264,7 @@ final class CanvasStore: ObservableObject {
         }
     }
 
-    // MARK: - Persistence (Gom lưu chống giật + tự dọn sạch rác lưu trữ)
+    // MARK: - Persistence (Debounced + Zero Empty Junk + Auto-Clean Legacy Keys)
 
     private func scheduleSave() {
         saveTask?.cancel()
@@ -1185,35 +1275,53 @@ final class CanvasStore: ObservableObject {
         }
     }
 
+    func flushSaveNow() {
+        save()
+    }
+
     private func save() {
         saveTask?.cancel()
-        pruneOrphanTabs()
-        let isCompletelyEmpty = tabs.allSatisfy { $0.pieces.isEmpty }
-        if isCompletelyEmpty {
+        pruneOrphans()
+        if pieces.isEmpty {
             UserDefaults.standard.removeObject(forKey: storageKey)
             return
         }
-        let ws = StudioWorkspaceV4(rootTabId: "tab_main", tabs: tabs)
+        let ws = StudioWorkspaceV5(pieces: pieces, innerPages: innerPages)
         if let data = try? JSONEncoder().encode(ws) {
             UserDefaults.standard.set(data, forKey: storageKey)
         }
     }
 
     private func load() {
+        // Always scrub old legacy keys after migrating
         if let data = UserDefaults.standard.data(forKey: storageKey),
-           let ws = try? JSONDecoder().decode(StudioWorkspaceV4.self, from: data),
-           !ws.tabs.isEmpty {
-            tabs = ws.tabs
-            activeTabId = ws.tabs.first?.id ?? "tab_main"
-            UserDefaults.standard.removeObject(forKey: legacyV4Key)
-            pruneOrphanTabs()
+           let ws = try? JSONDecoder().decode(StudioWorkspaceV5.self, from: data) {
+            pieces = ws.pieces
+            innerPages = ws.innerPages
+            UserDefaults.standard.removeObject(forKey: legacyV41Key)
+            UserDefaults.standard.removeObject(forKey: legacyV40Key)
+            pruneOrphans()
             return
         }
-        if let legacyData = UserDefaults.standard.data(forKey: legacyV4Key),
+
+        if let data = UserDefaults.standard.data(forKey: legacyV41Key),
+           let oldWs = try? JSONDecoder().decode(MigratedWorkspaceV4.self, from: data),
+           let rootTab = oldWs.tabs.first {
+            pieces = rootTab.pieces
+            innerPages = []
+            UserDefaults.standard.removeObject(forKey: legacyV41Key)
+            UserDefaults.standard.removeObject(forKey: legacyV40Key)
+            pruneOrphans()
+            save()
+            return
+        }
+
+        if let legacyData = UserDefaults.standard.data(forKey: legacyV40Key),
            let legacyPieces = try? JSONDecoder().decode([CanvasPiece].self, from: legacyData) {
-            tabs = [StudioTab(id: "tab_main", name: "Màn Chính", tone: .cyan, parentTabId: nil, pieces: legacyPieces)]
-            activeTabId = "tab_main"
-            UserDefaults.standard.removeObject(forKey: legacyV4Key)
+            pieces = legacyPieces
+            innerPages = []
+            UserDefaults.standard.removeObject(forKey: legacyV40Key)
+            pruneOrphans()
             save()
         }
     }

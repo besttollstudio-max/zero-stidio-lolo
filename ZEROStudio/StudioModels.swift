@@ -227,7 +227,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-// MARK: - 6 Separated Color-Coded Empty Frame Presets (Clean, No Auto Sub-Tab Clutter)
+// MARK: - 6 Clean Color-Coded Empty Frame Presets
 
 enum StudioColorCategoryPreset: String, CaseIterable, Identifiable {
     case topExpand   = "top_expand"
@@ -266,19 +266,17 @@ enum StudioColorCategoryPreset: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Frame Role (Thường · Cố định · Khung mẹ Cuộn)
+// MARK: - Frame Role (Khung thường · Khung mẹ chứa trang & cuộn)
 
 enum StudioFrameRole: String, CaseIterable, Identifiable, Codable {
     case normal       = "normal"
-    case fixed        = "fixed"
     case scrollParent = "scroll_parent"
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .normal:       return "Thường"
-        case .fixed:        return "Cố định"
+        case .normal:       return "Khung thường"
         case .scrollParent: return "Khung mẹ"
         }
     }
@@ -286,53 +284,58 @@ enum StudioFrameRole: String, CaseIterable, Identifiable, Codable {
     var icon: String {
         switch self {
         case .normal:       return "square"
-        case .fixed:        return "pin.fill"
         case .scrollParent: return "scroll.fill"
         }
     }
 
     var hint: String {
         switch self {
-        case .normal:       return "Khung thường tự do kéo thả, chuyển cùng màn hình."
-        case .fixed:        return "Đứng yên cố định trên đầu/nền khi mở Tab con, không trượt theo."
-        case .scrollParent: return "Làm khung mẹ chứa các mục con bên trong & vuốt cuộn dọc sống luôn!"
+        case .normal:       return "Khung thường tự do kéo thả, có thể đặt vào trong Khung mẹ."
+        case .scrollParent: return "Làm vỏ Khung to giữ nguyên đứng yên · chứa danh mục, cuộn dọc & mở trang con ngay bên trong!"
         }
     }
 }
 
-// MARK: - Open Role & 8 Smooth Spring Effects (Hiệu Ứng Mở)
+// MARK: - Touch Interaction ("Chạm"): 4 Clean Modes
 
-enum StudioOpenRole: String, CaseIterable, Identifiable, Codable {
-    case off    = "off"
-    case subTab = "sub_tab"
-    case goBack = "go_back"
+enum StudioTouchMode: String, CaseIterable, Identifiable, Codable {
+    case off      = "off"
+    case expand   = "expand"
+    case openPage = "open_page"
+    case goBack   = "go_back"
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .off:    return "Tắt"
-        case .subTab: return "Tab con"
-        case .goBack: return "Trở về"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .off:    return "circle.slash"
-        case .subTab: return "arrow.right.circle.fill"
-        case .goBack: return "chevron.left.circle.fill"
+        case .off:      return "Tắt"
+        case .expand:   return "Bung khung"
+        case .openPage: return "Mở trang"
+        case .goBack:   return "Quay lại"
         }
     }
 }
 
-enum StudioOpenEffect: String, CaseIterable, Identifiable, Codable {
+enum StudioExpandDirection: String, CaseIterable, Identifiable, Codable {
+    case down = "down"
+    case up   = "up"
+    case zoom = "zoom"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .down: return "Bung xuống"
+        case .up:   return "Bung lên"
+        case .zoom: return "Phóng to"
+        }
+    }
+}
+
+enum StudioPageEffect: String, CaseIterable, Identifiable, Codable {
     case slideRight = "slide_right"
     case slideLeft  = "slide_left"
-    case expandDown = "expand_down"
     case slideUp    = "slide_up"
-    case slideDown  = "slide_down"
-    case zoomSpring = "zoom_spring"
     case fade       = "fade"
     case flipCard   = "flip_card"
 
@@ -340,32 +343,16 @@ enum StudioOpenEffect: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .slideRight: return "Trượt phải"
-        case .slideLeft:  return "Trượt trái"
-        case .expandDown: return "Bung xuống"
+        case .slideRight: return "Lướt phải"
+        case .slideLeft:  return "Lướt trái"
         case .slideUp:    return "Trượt lên"
-        case .slideDown:  return "Trượt xuống"
-        case .zoomSpring: return "Phóng mượt"
         case .fade:       return "Mờ dần"
-        case .flipCard:   return "Lật thẻ"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .slideRight: return "arrow.right"
-        case .slideLeft:  return "arrow.left"
-        case .expandDown: return "arrow.down.to.line"
-        case .slideUp:    return "arrow.up"
-        case .slideDown:  return "arrow.down"
-        case .zoomSpring: return "sparkles"
-        case .fade:       return "circle.lefthalf.filled"
-        case .flipCard:   return "rectangle.portrait.rotate"
+        case .flipCard:   return "Lật 3D"
         }
     }
 }
 
-// MARK: - 6 Pill Tabs in Redesigned Editing Drawer (Bảng Sửa)
+// MARK: - 6 Pill Tabs in Editing Drawer (Bảng Sửa)
 
 enum StudioEditTab: String, CaseIterable, Identifiable {
     case text  = "Text"
@@ -373,7 +360,7 @@ enum StudioEditTab: String, CaseIterable, Identifiable {
     case color = "Màu"
     case shell = "Vỏ trống"
     case frame = "Khung"
-    case open  = "Mở"
+    case touch = "Chạm"
 
     var id: String { rawValue }
 
@@ -384,7 +371,7 @@ enum StudioEditTab: String, CaseIterable, Identifiable {
         case .color: return "paintpalette.fill"
         case .shell: return "rectangle.dashed"
         case .frame: return "square.stack.3d.up.fill"
-        case .open:  return "bolt.fill"
+        case .touch: return "hand.tap.fill"
         }
     }
 }
@@ -628,7 +615,7 @@ enum StudioMotionEffect: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-// MARK: - Canvas Piece & Tab Models
+// MARK: - Canvas Piece & In-Frame Page Models (Zero Orphan Junk!)
 
 enum CanvasPieceType: String, Codable {
     case frame  = "frame"
@@ -668,14 +655,18 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var isDisabled: Bool = false
     var isLocked: Bool = false
 
-    // v4.1 Live-Editing: Frame Role (Parent Scroll Container / Fixed) & Open Effect (Sub-Tab / Go Back)
+    // Container & In-Frame Pages
     var frameRole: StudioFrameRole = .normal
     var parentId: String? = nil
+    var pageId: String? = nil
     var scrollContentHeight: Double = 0
-    var openRole: StudioOpenRole = .off
-    var openEffect: StudioOpenEffect = .slideRight
-    var targetTabId: String = ""
-    var morphKey: String = ""
+
+    // Touch Effect ("Chạm")
+    var touchMode: StudioTouchMode = .off
+    var expandDirection: StudioExpandDirection = .down
+    var expandHeight: Double = 0
+    var pageEffect: StudioPageEffect = .slideRight
+    var targetPageId: String = ""
 
     // Edge-to-Edge Full-Bleed & Clean Borderless Toggle
     var edgeDock: StudioEdgeDock = .none
@@ -686,7 +677,8 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         case titleText, subText, iconSymbol, badgeStyle, tone, fxBadge, isToggledOn, isCleanEmptyFrame
         case fontSize, isBoldText, textAlign, useMonoFont
         case motionEffect, isDisabled, isLocked
-        case frameRole, parentId, scrollContentHeight, openRole, openEffect, targetTabId, morphKey
+        case frameRole, parentId, pageId, scrollContentHeight
+        case touchMode, expandDirection, expandHeight, pageEffect, targetPageId
         case edgeDock, hideBorder
     }
 
@@ -718,11 +710,13 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         isLocked: Bool = false,
         frameRole: StudioFrameRole = .normal,
         parentId: String? = nil,
+        pageId: String? = nil,
         scrollContentHeight: Double = 0,
-        openRole: StudioOpenRole = .off,
-        openEffect: StudioOpenEffect = .slideRight,
-        targetTabId: String = "",
-        morphKey: String = "",
+        touchMode: StudioTouchMode = .off,
+        expandDirection: StudioExpandDirection = .down,
+        expandHeight: Double = 0,
+        pageEffect: StudioPageEffect = .slideRight,
+        targetPageId: String = "",
         edgeDock: StudioEdgeDock = .none,
         hideBorder: Bool = false
     ) {
@@ -753,11 +747,13 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.isLocked = isLocked
         self.frameRole = frameRole
         self.parentId = parentId
+        self.pageId = pageId
         self.scrollContentHeight = scrollContentHeight
-        self.openRole = openRole
-        self.openEffect = openEffect
-        self.targetTabId = targetTabId
-        self.morphKey = morphKey
+        self.touchMode = touchMode
+        self.expandDirection = expandDirection
+        self.expandHeight = expandHeight
+        self.pageEffect = pageEffect
+        self.targetPageId = targetPageId
         self.edgeDock = edgeDock
         self.hideBorder = hideBorder
     }
@@ -789,22 +785,33 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         motionEffect = try c.decodeIfPresent(StudioMotionEffect.self, forKey: .motionEffect) ?? .none
         isDisabled = try c.decodeIfPresent(Bool.self, forKey: .isDisabled) ?? false
         isLocked = try c.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
-        frameRole = try c.decodeIfPresent(StudioFrameRole.self, forKey: .frameRole) ?? .normal
+        let rawRole = (try? c.decodeIfPresent(String.self, forKey: .frameRole)) ?? "normal"
+        frameRole = StudioFrameRole(rawValue: rawRole) ?? .normal
         parentId = try c.decodeIfPresent(String.self, forKey: .parentId)
+        pageId = try c.decodeIfPresent(String.self, forKey: .pageId)
         scrollContentHeight = try c.decodeIfPresent(Double.self, forKey: .scrollContentHeight) ?? 0
-        openRole = try c.decodeIfPresent(StudioOpenRole.self, forKey: .openRole) ?? .off
-        openEffect = try c.decodeIfPresent(StudioOpenEffect.self, forKey: .openEffect) ?? .slideRight
-        targetTabId = try c.decodeIfPresent(String.self, forKey: .targetTabId) ?? ""
-        morphKey = try c.decodeIfPresent(String.self, forKey: .morphKey) ?? ""
+        let rawMode = (try? c.decodeIfPresent(String.self, forKey: .touchMode)) ?? "off"
+        touchMode = StudioTouchMode(rawValue: rawMode) ?? .off
+        let rawDir = (try? c.decodeIfPresent(String.self, forKey: .expandDirection)) ?? "down"
+        expandDirection = StudioExpandDirection(rawValue: rawDir) ?? .down
+        expandHeight = try c.decodeIfPresent(Double.self, forKey: .expandHeight) ?? 0
+        let rawEff = (try? c.decodeIfPresent(String.self, forKey: .pageEffect)) ?? "slide_right"
+        pageEffect = StudioPageEffect(rawValue: rawEff) ?? .slideRight
+        targetPageId = try c.decodeIfPresent(String.self, forKey: .targetPageId) ?? ""
         edgeDock = try c.decodeIfPresent(StudioEdgeDock.self, forKey: .edgeDock) ?? .none
         hideBorder = try c.decodeIfPresent(Bool.self, forKey: .hideBorder) ?? false
+    }
+
+    var effectiveExpandHeight: Double {
+        let minExp = height + 40.0
+        if expandHeight >= minExp { return expandHeight }
+        return max(minExp, max(height + 160.0, 240.0))
     }
 
     var displayTitle: String {
         switch pieceType {
         case .frame:
             if frameRole == .scrollParent { return "Khung mẹ" }
-            if frameRole == .fixed { return "Khung cố định" }
             return frameKind.title
         case .icon:   return "Icon"
         case .text:   return titleText.isEmpty ? "Chữ" : titleText
@@ -831,7 +838,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         if pieceType == .widget { return true }
         guard pieceType == .frame else { return false }
         switch frameKind {
-        case .statusStrip2Tier, .searchBar, .singleInput, .multiTextArea, .chipFilterRow, .switchRow, .accordionRow, .compactTwoTierRow:
+        case .searchBar, .singleInput, .multiTextArea, .chipFilterRow, .switchRow, .accordionRow, .compactTwoTierRow:
             return true
         default:
             return false
@@ -839,15 +846,13 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     }
 }
 
-struct StudioTab: Identifiable, Equatable, Codable {
-    var id: String = "tab_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
+struct StudioInnerPage: Identifiable, Equatable, Codable {
+    var id: String = "pg_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
+    var containerId: String
     var name: String
-    var tone: StudioSemanticTone = .cyan
-    var parentTabId: String? = nil
-    var pieces: [CanvasPiece] = []
 }
 
-struct StudioWorkspaceV4: Codable {
-    var rootTabId: String
-    var tabs: [StudioTab]
+struct StudioWorkspaceV5: Equatable, Codable {
+    var pieces: [CanvasPiece]
+    var innerPages: [StudioInnerPage]
 }
