@@ -142,7 +142,8 @@ struct PureFramePieceView: View {
     private var customBorderActive: Bool { piece.applyColorToBorder || piece.useCustomColor }
 
     private func resolvedFill(_ base: Color) -> Color {
-        piece.effectiveFillColor ?? base
+        if piece.hideBackground { return Color.clear }
+        return piece.effectiveFillColor ?? base
     }
 
     private func resolvedBorder(_ base: Color, expandedBoost: Bool = false) -> Color {
@@ -919,6 +920,7 @@ struct PureBadgePieceView: View {
     var motionEffect: StudioMotionEffect = .none
     var isPreviewMode: Bool = false
     var isDisabled: Bool = false
+    var hideBackground: Bool = false
     var previewStartDate: Date = Date()
 
     private var tint: Color { customColor ?? tone.color }
@@ -927,11 +929,12 @@ struct PureBadgePieceView: View {
 
     var body: some View {
         if let fx = fxBadge {
-            ZeroBadgeView(spec: fx, compact: false, animated: true, targetHeight: height)
+            ZeroBadgeView(spec: fx, compact: false, animated: true, targetHeight: height, hideBackground: hideBackground)
                 .frame(width: width, height: height)
                 .opacity(isDisabled ? 0.38 : 1.0)
         } else {
-            let display = text.isEmpty ? "Nhãn" : text
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let display = trimmed.isEmpty ? (hideBackground ? "" : "Nhãn") : text
             Group {
                 switch style {
                 case .softPill:
@@ -939,68 +942,75 @@ struct PureBadgePieceView: View {
                         .font(.system(size: fontSize, weight: .bold, design: .monospaced))
                         .foregroundColor(tint)
                         .lineLimit(1).minimumScaleFactor(0.7)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, hideBackground ? 2 : 10)
                         .frame(width: width, height: height)
-                        .background(tint.opacity(0.16))
+                        .background(hideBackground ? Color.clear : tint.opacity(0.16))
                         .clipShape(Capsule())
-                        .overlay(Capsule().stroke(tint.opacity(0.45), lineWidth: 0.9))
+                        .overlay(Capsule().stroke(hideBackground ? Color.clear : tint.opacity(0.45), lineWidth: 0.9))
 
                 case .dotPill:
+                    let onlyDot = hideBackground && trimmed.isEmpty
+                    let dotD = onlyDot ? max(9, min(width, height) * 0.48) : max(6, height * 0.26)
                     HStack(spacing: 5) {
                         Circle()
                             .fill(tint)
-                            .frame(width: max(6, height * 0.26), height: max(6, height * 0.26))
-                            .shadow(color: tint.opacity(0.7), radius: 3)
+                            .frame(width: dotD, height: dotD)
+                            .shadow(color: tint.opacity(0.75), radius: onlyDot ? 4 : 3)
                             .modifier(StudioPulseModifier(active: isPreviewMode && motionEffect == .pulse))
-                        Text(display)
-                            .font(.system(size: fontSize, weight: .bold, design: .monospaced))
-                            .foregroundColor(tint)
-                            .lineLimit(1).minimumScaleFactor(0.7)
+                        if !display.isEmpty {
+                            Text(display)
+                                .font(.system(size: fontSize, weight: .bold, design: .monospaced))
+                                .foregroundColor(tint)
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                        }
                     }
-                    .padding(.horizontal, 9)
+                    .padding(.horizontal, hideBackground ? 2 : 9)
                     .frame(width: width, height: height)
-                    .background(tint.opacity(0.14))
+                    .background(hideBackground ? Color.clear : tint.opacity(0.14))
                     .clipShape(Capsule())
-                    .overlay(Capsule().stroke(tint.opacity(0.42), lineWidth: 0.9))
+                    .overlay(Capsule().stroke(hideBackground ? Color.clear : tint.opacity(0.42), lineWidth: 0.9))
 
                 case .solidPill:
                     Text(display)
                         .font(.system(size: fontSize, weight: .bold, design: .monospaced))
-                        .foregroundColor(solidFg)
+                        .foregroundColor(hideBackground ? tint : solidFg)
                         .lineLimit(1).minimumScaleFactor(0.7)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, hideBackground ? 2 : 10)
                         .frame(width: width, height: height)
-                        .background(tint)
+                        .background(hideBackground ? Color.clear : tint)
                         .clipShape(Capsule())
 
                 case .iconPill:
+                    let onlyIcon = hideBackground && trimmed.isEmpty
                     HStack(spacing: 5) {
                         Image(systemName: symbol.isEmpty ? "checkmark.circle.fill" : symbol)
-                            .font(.system(size: max(9.5, height * 0.44), weight: .bold))
+                            .font(.system(size: onlyIcon ? max(14, min(width, height) * 0.62) : max(9.5, height * 0.44), weight: .bold))
                             .foregroundColor(tint)
                             .modifier(StudioSpinModifier(active: isPreviewMode && motionEffect == .spin))
                             .modifier(StudioPulseModifier(active: isPreviewMode && motionEffect == .pulse))
-                        Text(display)
-                            .font(.system(size: fontSize, weight: .semibold, design: .monospaced))
-                            .foregroundColor(tint)
-                            .lineLimit(1).minimumScaleFactor(0.7)
+                        if !display.isEmpty {
+                            Text(display)
+                                .font(.system(size: fontSize, weight: .semibold, design: .monospaced))
+                                .foregroundColor(tint)
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                        }
                     }
-                    .padding(.horizontal, 9)
+                    .padding(.horizontal, hideBackground ? 2 : 9)
                     .frame(width: width, height: height)
-                    .background(tint.opacity(0.15))
+                    .background(hideBackground ? Color.clear : tint.opacity(0.15))
                     .clipShape(Capsule())
-                    .overlay(Capsule().stroke(tint.opacity(0.45), lineWidth: 0.9))
+                    .overlay(Capsule().stroke(hideBackground ? Color.clear : tint.opacity(0.45), lineWidth: 0.9))
 
                 case .outlinePill:
                     Text(display)
                         .font(.system(size: fontSize, weight: .bold, design: .monospaced))
                         .foregroundColor(tint)
                         .lineLimit(1).minimumScaleFactor(0.7)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, hideBackground ? 2 : 10)
                         .frame(width: width, height: height)
-                        .background(ZeroTheme.bgInner.opacity(0.6))
+                        .background(hideBackground ? Color.clear : ZeroTheme.bgInner.opacity(0.6))
                         .clipShape(Capsule())
-                        .overlay(Capsule().stroke(tint.opacity(0.7), lineWidth: 1.0))
+                        .overlay(Capsule().stroke(hideBackground ? Color.clear : tint.opacity(0.7), lineWidth: 1.0))
 
                 case .plainText:
                     Text(display)
@@ -1026,13 +1036,13 @@ struct PureBadgePieceView: View {
                 case .counterDot:
                     Text(display)
                         .font(.system(size: max(9, min(13, height * 0.52)), weight: .heavy, design: .rounded))
-                        .foregroundColor(solidFg)
+                        .foregroundColor(hideBackground ? tint : solidFg)
                         .lineLimit(1).minimumScaleFactor(0.65)
                         .padding(.horizontal, 4)
                         .frame(width: width, height: height)
-                        .background(tint)
+                        .background(hideBackground ? Color.clear : tint)
                         .clipShape(Capsule())
-                        .shadow(color: tint.opacity(0.45), radius: 4)
+                        .shadow(color: hideBackground ? .clear : tint.opacity(0.45), radius: 4)
 
                 case .strikePrice:
                     Text(display)
@@ -1049,17 +1059,19 @@ struct PureBadgePieceView: View {
                                 .font(.system(size: max(8.5, height * 0.34), weight: .bold))
                                 .foregroundColor(ZeroTheme.amber)
                         }
-                        Text(display)
-                            .font(.system(size: max(9.5, height * 0.42), weight: .bold, design: .monospaced))
-                            .foregroundColor(ZeroTheme.textWhite)
-                            .lineLimit(1)
-                            .padding(.leading, 3)
+                        if !display.isEmpty {
+                            Text(display)
+                                .font(.system(size: max(9.5, height * 0.42), weight: .bold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textWhite)
+                                .lineLimit(1)
+                                .padding(.leading, 3)
+                        }
                     }
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, hideBackground ? 2 : 8)
                     .frame(width: width, height: height)
-                    .background(ZeroTheme.badgeAmberBg.opacity(0.65))
+                    .background(hideBackground ? Color.clear : ZeroTheme.badgeAmberBg.opacity(0.65))
                     .clipShape(Capsule())
-                    .overlay(Capsule().stroke(ZeroTheme.amber.opacity(0.45), lineWidth: 0.8))
+                    .overlay(Capsule().stroke(hideBackground ? Color.clear : ZeroTheme.amber.opacity(0.45), lineWidth: 0.8))
 
                 case .countdown:
                     StudioCountdownLabelView(
@@ -1067,10 +1079,10 @@ struct PureBadgePieceView: View {
                         startDate: previewStartDate,
                         isLive: isPreviewMode && !isDisabled,
                         fontSize: max(9.5, min(14, height * 0.45)),
-                        onTint: solidFg
+                        onTint: hideBackground ? tint : solidFg
                     )
                     .frame(width: width, height: height)
-                    .background(tint)
+                    .background(hideBackground ? Color.clear : tint)
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
             }
@@ -1185,6 +1197,7 @@ struct CanvasPieceBodyView: View {
                 motionEffect: piece.motionEffect,
                 isPreviewMode: isPreviewMode,
                 isDisabled: piece.isDisabled,
+                hideBackground: piece.hideBackground,
                 previewStartDate: previewStartDate
             )
         case .text:
@@ -1215,6 +1228,7 @@ struct CanvasPieceBodyView: View {
                 titleText: piece.titleText,
                 isPreviewMode: isPreviewMode,
                 isDisabled: piece.isDisabled,
+                hideBackground: piece.hideBackground,
                 onToggle: onToggleSwitch
             )
         }

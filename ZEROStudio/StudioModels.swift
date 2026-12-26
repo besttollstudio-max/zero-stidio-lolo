@@ -967,6 +967,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     // Edge-to-Edge Full-Bleed & Clean Borderless Toggle
     var edgeDock: StudioEdgeDock = .none
     var hideBorder: Bool = false
+    var hideBackground: Bool = false
 
     // Custom Color Controls (Dải màu Hue + Thanh kéo Sáng-Tối cho Viền/Chữ & Nền khung)
     var useCustomColor: Bool = false
@@ -1004,7 +1005,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         case motionEffect, isDisabled, isLocked
         case frameRole, parentId, pageId, scrollContentHeight
         case touchMode, expandDirection, expandPushMode, expandHeight, pageEffect, targetPageId
-        case edgeDock, hideBorder
+        case edgeDock, hideBorder, hideBackground
         case useCustomColor, customHue, customSaturation, customBrightness, applyColorToBorder
         case useCustomFill, fillHue, fillSaturation, fillBrightness
         case liquidStretch, liquidBounce, liquidDarkness, liquidShowLabels, liquidDetachedRight, liquidTabActions, liquidTabColors, tapFeedback
@@ -1049,6 +1050,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         targetPageId: String = "",
         edgeDock: StudioEdgeDock = .none,
         hideBorder: Bool = false,
+        hideBackground: Bool = false,
         useCustomColor: Bool = false,
         customHue: Double = 193,
         customSaturation: Double = 0.74,
@@ -1109,6 +1111,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.targetPageId = targetPageId
         self.edgeDock = edgeDock
         self.hideBorder = hideBorder
+        self.hideBackground = hideBackground
         self.useCustomColor = useCustomColor
         self.customHue = customHue
         self.customSaturation = customSaturation
@@ -1177,6 +1180,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         targetPageId = try c.decodeIfPresent(String.self, forKey: .targetPageId) ?? ""
         edgeDock = try c.decodeIfPresent(StudioEdgeDock.self, forKey: .edgeDock) ?? .none
         hideBorder = try c.decodeIfPresent(Bool.self, forKey: .hideBorder) ?? false
+        hideBackground = try c.decodeIfPresent(Bool.self, forKey: .hideBackground) ?? false
         useCustomColor = try c.decodeIfPresent(Bool.self, forKey: .useCustomColor) ?? false
         customHue = try c.decodeIfPresent(Double.self, forKey: .customHue) ?? 193
         customSaturation = try c.decodeIfPresent(Double.self, forKey: .customSaturation) ?? 0.74

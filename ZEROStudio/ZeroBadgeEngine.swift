@@ -788,6 +788,7 @@ struct ZeroBadgeView: View {
     var compact: Bool = true
     var animated: Bool = true
     var targetHeight: CGFloat? = nil
+    var hideBackground: Bool = false
 
     @State private var phase: Bool = false
     @State private var spinDeg: Double = 0
@@ -875,6 +876,42 @@ struct ZeroBadgeView: View {
             }
             .foregroundStyle(iconGradient)
             .padding(.horizontal, 2)
+        } else if hideBackground {
+            let fgCol = (spec.shape == .gradient || spec.shape == .ribbon) ? spec.primaryColor : contentFgColor
+            let onlyDotOrIcon = spec.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let radarDotD: CGFloat = onlyDotOrIcon ? max(8.5, 8.5 * heightScale) : max(5.5, 5.5 * heightScale)
+            let soloIconSize: CGFloat = onlyDotOrIcon ? max(15.0, 15.0 * heightScale) : iconSize
+
+            HStack(spacing: 4) {
+                if spec.anim == .radar {
+                    ZStack {
+                        Circle()
+                            .stroke(spec.primaryColor.opacity(phase ? 0.0 : 0.85), lineWidth: onlyDotOrIcon ? 1.4 : 1.1)
+                            .frame(width: radarDotD + 3, height: radarDotD + 3)
+                            .scaleEffect(phase ? 2.1 : 0.85)
+                        Circle()
+                            .fill(spec.primaryColor)
+                            .frame(width: radarDotD, height: radarDotD)
+                            .shadow(color: spec.primaryColor.opacity(0.75), radius: 3.5)
+                    }
+                } else if !spec.icon.isEmpty {
+                    Image(systemName: spec.icon)
+                        .font(.system(size: soloIconSize, weight: .bold))
+                        .foregroundStyle(iconGradient)
+                } else if onlyDotOrIcon {
+                    Circle()
+                        .fill(spec.primaryColor)
+                        .frame(width: radarDotD, height: radarDotD)
+                        .shadow(color: spec.primaryColor.opacity(0.7), radius: 3)
+                }
+                if !onlyDotOrIcon {
+                    Text(spec.text)
+                        .font(.system(size: fontSize, weight: .black, design: .monospaced))
+                        .foregroundColor(fgCol)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            }
         } else {
             HStack(spacing: 2.5) {
                 if spec.anim == .radar {
@@ -982,7 +1019,7 @@ struct ZeroBadgeView: View {
 
     @ViewBuilder
     private var shimmerOverlay: some View {
-        if animated && (spec.anim == .shimmer || spec.anim == .burst || spec.anim == .starFlare) && spec.shape != .iconOnly && spec.shape != .glowText {
+        if !hideBackground && animated && (spec.anim == .shimmer || spec.anim == .burst || spec.anim == .starFlare) && spec.shape != .iconOnly && spec.shape != .glowText {
             GeometryReader { geo in
                 LinearGradient(
                     colors: [.clear, Color.white.opacity(0.36), .clear],
@@ -1000,7 +1037,7 @@ struct ZeroBadgeView: View {
 
     @ViewBuilder
     private var neonBorderOverlay: some View {
-        if animated && (spec.anim == .neonBorder || spec.anim == .rainbow) && spec.shape != .iconOnly && spec.shape != .glowText {
+        if !hideBackground && animated && (spec.anim == .neonBorder || spec.anim == .rainbow) && spec.shape != .iconOnly && spec.shape != .glowText {
             let colors: [Color] = spec.anim == .rainbow
                 ? [.red, .yellow, .green, .cyan, .purple, .red]
                 : [spec.primaryColor, spec.secondaryColor, .white.opacity(0.9), spec.primaryColor]

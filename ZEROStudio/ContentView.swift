@@ -452,7 +452,7 @@ struct ScrollParentContainerView: View {
         ZStack(alignment: .topLeading) {
             // Fixed outer frame shell
             clipShape
-                .fill(parent.effectiveFillColor ?? ZeroTheme.bgInner)
+                .fill(parent.hideBackground ? Color.clear : (parent.effectiveFillColor ?? ZeroTheme.bgInner))
                 .overlay(
                     clipShape.strokeBorder(
                         (isSelected && !isFullscreen)
@@ -1637,15 +1637,21 @@ struct ContentView: View {
                 }
             } else if sel.pieceType == .badge {
                 if let fx = sel.fxBadge {
-                    TextField("Gõ chữ nhãn động...", text: Binding(
-                        get: { fx.text },
-                        set: { v in store.updatePiece(sel.id) { $0.titleText = v; $0.fxBadge?.text = v } }
-                    ))
-                    .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textWhite)
-                    .padding(.horizontal, 10).frame(height: 34)
-                    .background(ZeroTheme.bgInputActive)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    HStack(spacing: 6) {
+                        TextField("Để trống nếu chỉ giữ chấm/icon...", text: Binding(
+                            get: { fx.text },
+                            set: { v in store.updatePiece(sel.id) { $0.titleText = v; $0.fxBadge?.text = v } }
+                        ))
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textWhite)
+                        .padding(.horizontal, 10).frame(height: 34)
+                        .background(ZeroTheme.bgInputActive)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+
+                        toggleChip(sel.hideBackground ? "Chỉ Icon: BẬT" : "Ẩn nền", active: sel.hideBackground, color: ZeroTheme.green) {
+                            store.updatePiece(sel.id) { $0.hideBackground.toggle() }
+                        }
+                    }
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 5) {
@@ -1657,15 +1663,21 @@ struct ContentView: View {
                         }
                     }
                 } else {
-                    TextField("Gõ chữ nhãn...", text: Binding(
-                        get: { sel.titleText },
-                        set: { v in store.updatePiece(sel.id) { $0.titleText = v } }
-                    ))
-                    .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textWhite)
-                    .padding(.horizontal, 10).frame(height: 34)
-                    .background(ZeroTheme.bgInputActive)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    HStack(spacing: 6) {
+                        TextField("Để trống nếu chỉ giữ chấm/icon...", text: Binding(
+                            get: { sel.titleText },
+                            set: { v in store.updatePiece(sel.id) { $0.titleText = v } }
+                        ))
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textWhite)
+                        .padding(.horizontal, 10).frame(height: 34)
+                        .background(ZeroTheme.bgInputActive)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+
+                        toggleChip(sel.hideBackground ? "Chỉ Icon: BẬT" : "Ẩn nền", active: sel.hideBackground, color: ZeroTheme.green) {
+                            store.updatePiece(sel.id) { $0.hideBackground.toggle() }
+                        }
+                    }
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 5) {
@@ -2674,9 +2686,79 @@ struct ContentView: View {
         .buttonStyle(.plain)
     }
 
-    // 4. VỎ TRỐNG
+    // 4. VỎ TRỐNG + ẨN NỀN / CHỈ GIỮ ICON (Apple-Style Toggle!)
     private func shellCompartment(_ sel: CanvasPiece) -> some View {
-        VStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
+            if sel.pieceType == .badge || sel.pieceType == .widget {
+                // Clean Apple-style switch row: Ẩn vỏ khung (Chỉ giữ Icon/Chấm)
+                Button(action: {
+                    StudioHaptics.medium()
+                    withAnimation(.spring(response: 0.24, dampingFraction: 0.78)) {
+                        store.updatePiece(sel.id) {
+                            $0.hideBackground.toggle()
+                        }
+                    }
+                    store.showToast(sel.hideBackground ? "Đã hiện lại nền vỏ" : "✓ Đã ẩn nền · Chỉ giữ Icon/Chấm")
+                }) {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Ẩn nền vỏ (Chỉ giữ Icon)")
+                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textWhite)
+                            Text("Tắt sạch nền, viền & hộp bọc ngoài")
+                                .font(.system(size: 8.8, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textMuted)
+                        }
+                        Spacer(minLength: 6)
+                        ZStack(alignment: sel.hideBackground ? .trailing : .leading) {
+                            Capsule()
+                                .fill(sel.hideBackground ? ZeroTheme.green : ZeroTheme.bgBtnMuted)
+                                .overlay(Capsule().stroke(sel.hideBackground ? Color.clear : ZeroTheme.hairline, lineWidth: 1))
+                            Circle()
+                                .fill(ZeroTheme.textWhite)
+                                .frame(width: 21, height: 21)
+                                .padding(2.5)
+                        }
+                        .frame(width: 44, height: 26)
+                    }
+                    .padding(.horizontal, 11).padding(.vertical, 8)
+                    .background(ZeroTheme.bgOuter)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(sel.hideBackground ? ZeroTheme.green.opacity(0.55) : ZeroTheme.hairline, lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+
+                if sel.pieceType == .widget && sel.widgetKind.group == .statusDots {
+                    let dotKinds: [(StudioWidgetKind, String)] = [
+                        (.dotPulse, "Nhịp thở"),
+                        (.dotRadar, "Radar"),
+                        (.dotDoubleRing, "2 Vòng"),
+                        (.heartbeatDot, "Nhịp tim")
+                    ]
+                    HStack(spacing: 5) {
+                        ForEach(dotKinds, id: \.0) { pair in
+                            let on = (sel.widgetKind == pair.0)
+                            Button(action: {
+                                StudioHaptics.selection()
+                                store.updatePiece(sel.id) { $0.widgetKind = pair.0 }
+                            }) {
+                                Text(pair.1)
+                                    .font(.system(size: 9.2, weight: on ? .bold : .medium, design: .monospaced))
+                                    .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                                    .frame(maxWidth: .infinity).frame(height: 27)
+                                    .background(on ? ZeroTheme.cyan : ZeroTheme.bgInput)
+                                    .clipShape(Capsule())
+                                    .overlay(Capsule().stroke(on ? ZeroTheme.cyan : ZeroTheme.hairline, lineWidth: 0.85))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+
             HStack(spacing: 6) {
                 if sel.pieceType == .frame {
                     toggleChip(sel.isCleanEmptyFrame ? "Vỏ trống: BẬT" : "Vỏ trống: TẮT", active: sel.isCleanEmptyFrame, color: ZeroTheme.green) {
@@ -2684,6 +2766,9 @@ struct ContentView: View {
                     }
                     toggleChip(sel.hideBorder ? "Ẩn viền: BẬT" : "Ẩn viền", active: sel.hideBorder, color: ZeroTheme.cyan) {
                         store.updatePiece(sel.id) { $0.hideBorder.toggle() }
+                    }
+                    toggleChip(sel.hideBackground ? "Ẩn nền: BẬT" : "Ẩn nền", active: sel.hideBackground, color: ZeroTheme.amber) {
+                        store.updatePiece(sel.id) { $0.hideBackground.toggle() }
                     }
                 }
                 toggleChip(sel.isDisabled ? "Đang mờ" : "Rõ nét", active: sel.isDisabled, color: ZeroTheme.red) {

@@ -12,6 +12,7 @@ struct LiveWidgetPieceView: View {
     let titleText: String
     var isPreviewMode: Bool = false
     var isDisabled: Bool = false
+    var hideBackground: Bool = false
     var onToggle: (() -> Void)? = nil
 
     private var accent: Color { customAccent ?? tone.color }
@@ -168,15 +169,18 @@ struct LiveWidgetPieceView: View {
             .animation(.spring(response: 0.25, dampingFraction: 0.72), value: isOn)
 
         case .powerButton:
-            let iconSz = max(12, min(width, height) * 0.44)
+            let iconSz = max(14, min(width, height) * (hideBackground ? 0.64 : 0.44))
             ZStack {
-                Circle()
-                    .fill(isOn ? softBg : ZeroTheme.bgInput)
-                    .overlay(Circle().stroke(isOn ? accent : ZeroTheme.borderOuter, lineWidth: 1.6))
-                    .shadow(color: isOn ? accent.opacity(0.5) : .clear, radius: 7)
+                if !hideBackground {
+                    Circle()
+                        .fill(isOn ? softBg : ZeroTheme.bgInput)
+                        .overlay(Circle().stroke(isOn ? accent : ZeroTheme.borderOuter, lineWidth: 1.6))
+                        .shadow(color: isOn ? accent.opacity(0.5) : .clear, radius: 7)
+                }
                 Image(systemName: "power")
                     .font(.system(size: iconSz, weight: .bold))
                     .foregroundColor(isOn ? accent : ZeroTheme.textMuted)
+                    .shadow(color: (hideBackground && isOn) ? accent.opacity(0.55) : .clear, radius: 5)
             }
             .animation(.spring(response: 0.24, dampingFraction: 0.75), value: isOn)
 
@@ -442,73 +446,84 @@ struct LiveWidgetPieceView: View {
             }
 
         case .dotDoubleRing:
-            let d = max(8, min(width, height) * 0.36)
+            let d = max(8, min(width, height) * (hideBackground ? 0.56 : 0.36))
             let activeColor = isOn ? accent : ZeroTheme.textMuted
             TimelineView(.animation(minimumInterval: 1.0 / 40.0, paused: !isOn)) { ctx in
                 let p = isOn ? (0.5 + 0.5 * sin(ctx.date.timeIntervalSinceReferenceDate * 2.8)) : 0.0
                 ZStack {
-                    Circle()
-                        .fill(activeColor.opacity(isOn ? (0.10 + 0.14 * p) : 0.08))
-                        .frame(width: d * CGFloat(2.2 + 0.35 * p), height: d * CGFloat(2.2 + 0.35 * p))
-                    Circle()
-                        .fill(activeColor.opacity(isOn ? (0.24 + 0.18 * p) : 0.16))
-                        .frame(width: d * 1.55, height: d * 1.55)
+                    if !hideBackground {
+                        Circle()
+                            .fill(activeColor.opacity(isOn ? (0.10 + 0.14 * p) : 0.08))
+                            .frame(width: d * CGFloat(2.2 + 0.35 * p), height: d * CGFloat(2.2 + 0.35 * p))
+                        Circle()
+                            .fill(activeColor.opacity(isOn ? (0.24 + 0.18 * p) : 0.16))
+                            .frame(width: d * 1.55, height: d * 1.55)
+                    }
                     Circle()
                         .fill(activeColor)
                         .frame(width: d, height: d)
+                        .scaleEffect(hideBackground && isOn ? (0.92 + 0.18 * p) : 1.0)
+                        .shadow(color: hideBackground ? activeColor.opacity(isOn ? (0.45 + 0.45 * p) : 0.2) : .clear, radius: 5)
                 }
             }
 
         case .dotOnlineBadge:
             let activeColor = isOn ? accent : ZeroTheme.red
             let bgColor = isOn ? softBg : ZeroTheme.badgeRedBg
-            let txt = isOn ? (labelStr.isEmpty ? "SERVER ONLINE" : labelStr) : "SERVER OFFLINE"
+            let customEmpty = hideBackground && titleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let txt = customEmpty ? "" : (isOn ? (labelStr.isEmpty ? "SERVER ONLINE" : labelStr) : "SERVER OFFLINE")
             TimelineView(.animation(minimumInterval: 1.0 / 35.0, paused: !isOn)) { ctx in
                 let p = isOn ? (0.5 + 0.5 * sin(ctx.date.timeIntervalSinceReferenceDate * 3.4)) : 0.0
                 HStack(spacing: 6) {
                     Circle()
                         .fill(activeColor)
-                        .frame(width: 8, height: 8)
+                        .frame(width: customEmpty ? max(10, min(width, height) * 0.5) : 8, height: customEmpty ? max(10, min(width, height) * 0.5) : 8)
                         .scaleEffect(isOn ? (0.92 + 0.2 * p) : 0.92)
                         .shadow(color: activeColor.opacity(isOn ? (0.35 + 0.6 * p) : 0.25), radius: isOn ? (2 + 4 * p) : 2)
-                    Text(txt)
-                        .font(.system(size: max(9.5, min(13, height * 0.42)), weight: .bold, design: .monospaced))
-                        .foregroundColor(activeColor)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                    if !txt.isEmpty {
+                        Text(txt)
+                            .font(.system(size: max(9.5, min(13, height * 0.42)), weight: .bold, design: .monospaced))
+                            .foregroundColor(activeColor)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
                 }
-                .padding(.horizontal, 10)
+                .padding(.horizontal, hideBackground ? 2 : 10)
                 .frame(width: width, height: height)
-                .background(bgColor.opacity(0.75))
+                .background(hideBackground ? Color.clear : bgColor.opacity(0.75))
                 .clipShape(Capsule())
-                .overlay(Capsule().stroke(activeColor.opacity(0.5), lineWidth: 1))
+                .overlay(Capsule().stroke(hideBackground ? Color.clear : activeColor.opacity(0.5), lineWidth: 1))
             }
 
         case .dotLivePill:
             let activeColor = isOn ? accent : ZeroTheme.textMuted
-            let txt = isOn ? (labelStr.isEmpty ? "LIVE" : labelStr) : "OFF"
+            let customEmpty = hideBackground && titleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let txt = customEmpty ? "" : (isOn ? (labelStr.isEmpty ? "LIVE" : labelStr) : "OFF")
             TimelineView(.animation(minimumInterval: 1.0 / 40.0, paused: !isOn)) { ctx in
                 let prog = isOn ? (ctx.date.timeIntervalSinceReferenceDate * 1.1).truncatingRemainder(dividingBy: 1.0) : 0.0
+                let dotSz: CGFloat = customEmpty ? max(8.5, min(width, height) * 0.42) : 6.5
                 HStack(spacing: 5) {
                     ZStack {
                         if isOn {
                             Circle()
-                                .stroke(activeColor.opacity(1.0 - prog), lineWidth: 1.2)
-                                .frame(width: CGFloat(7 + 9 * prog), height: CGFloat(7 + 9 * prog))
+                                .stroke(activeColor.opacity(1.0 - prog), lineWidth: 1.4)
+                                .frame(width: dotSz + CGFloat(10 * prog), height: dotSz + CGFloat(10 * prog))
                         }
-                        Circle().fill(activeColor).frame(width: 6.5, height: 6.5)
+                        Circle().fill(activeColor).frame(width: dotSz, height: dotSz)
                     }
-                    .frame(width: 14, height: 14)
-                    Text(txt)
-                        .font(.system(size: max(9, min(12.5, height * 0.42)), weight: .heavy, design: .monospaced))
-                        .foregroundColor(activeColor)
-                        .lineLimit(1)
+                    .frame(width: max(14, dotSz + 8), height: max(14, dotSz + 8))
+                    if !txt.isEmpty {
+                        Text(txt)
+                            .font(.system(size: max(9, min(12.5, height * 0.42)), weight: .heavy, design: .monospaced))
+                            .foregroundColor(activeColor)
+                            .lineLimit(1)
+                    }
                 }
-                .padding(.horizontal, 9)
+                .padding(.horizontal, hideBackground ? 2 : 9)
                 .frame(width: width, height: height)
-                .background(activeColor.opacity(0.15))
+                .background(hideBackground ? Color.clear : activeColor.opacity(0.15))
                 .clipShape(Capsule())
-                .overlay(Capsule().stroke(activeColor.opacity(0.55), lineWidth: 1))
+                .overlay(Capsule().stroke(hideBackground ? Color.clear : activeColor.opacity(0.55), lineWidth: 1))
             }
 
         case .signalBars:
@@ -560,11 +575,11 @@ struct LiveWidgetPieceView: View {
                         .foregroundColor(activeColor)
                         .lineLimit(1)
                 }
-                .padding(.horizontal, 9)
+                .padding(.horizontal, hideBackground ? 2 : 9)
                 .frame(width: width, height: height)
-                .background(ZeroTheme.bgInner)
+                .background(hideBackground ? Color.clear : ZeroTheme.bgInner)
                 .clipShape(Capsule())
-                .overlay(Capsule().stroke(activeColor.opacity(0.45), lineWidth: 1))
+                .overlay(Capsule().stroke(hideBackground ? Color.clear : activeColor.opacity(0.45), lineWidth: 1))
             }
         }
     }
