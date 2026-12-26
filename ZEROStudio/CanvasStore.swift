@@ -6,6 +6,12 @@ struct PageNavStep: Equatable {
     let effect: StudioPageEffect
 }
 
+struct SiblingExpandEffect: Equatable {
+    var offsetY: CGFloat = 0
+    var heightDelta: CGFloat = 0
+    var opacity: Double = 1.0
+}
+
 struct SelectionBarChip: Identifiable, Equatable {
     let id: String
     let label: String
@@ -132,9 +138,101 @@ final class CanvasStore: ObservableObject {
 
     func effectiveScrollContentHeight(for parent: CanvasPiece) -> CGFloat {
         let kids = visibleChildren(of: parent.id)
-        let maxBottom = kids.map { $0.y + $0.height / 2.0 }.max() ?? 0
+        let maxBottom = kids.map { k -> Double in
+            let sib = siblingExpandEffect(for: k)
+            let baseH = (k.touchMode == .expand && liveExpandedIds.contains(k.id)) ? k.effectiveExpandHeight : k.height
+            let effH = max(4.0, baseH + Double(sib.heightDelta))
+            let selfExtra: Double = {
+                guard k.touchMode == .expand && liveExpandedIds.contains(k.id) else { return 0 }
+                let d = max(0, k.effectiveExpandHeight - k.height)
+                switch k.expandDirection {
+                case .down: return d / 2.0
+                case .up:   return -d / 2.0
+                case .zoom: return 0
+                }
+            }()
+            return k.y + selfExtra + Double(sib.offsetY) + effH / 2.0
+        }.max() ?? 0
         let autoH = max(parent.height + 64.0, maxBottom + 56.0)
         return CGFloat(max(autoH, parent.scrollContentHeight))
+    }
+
+    /// Tính độ dịch chuyển (Đẩy tụt) hoặc độ co (Ép co) mượt mà khi khung cùng tầng phía trên/dưới đang bung ra.
+    func siblingExpandEffect(for target: CanvasPiece) -> SiblingExpandEffect {
+        guard !liveExpandedIds.isEmpty else { return SiblingExpandEffect() }
+
+        let siblings: [CanvasPiece] = {
+            if let pid = target.parentId {
+                return pieces.filter { $0.parentId == pid && $0.pageId == target.pageId }
+            }
+            return topLevelPieces
+        }()
+
+        let tLeft = target.x - target.width / 2.0
+        let tRight = target.x + target.width / 2.0
+        let tTop = target.y - target.height / 2.0
+        let tBottom = target.y + target.height / 2.0
+
+        var pushFromAbove: Double = 0
+        var pushFromBelow: Double = 0
+        var shrinkFromAbove: Double = 0
+        var shrinkFromBelow: Double = 0
+
+        for e in siblings {
+            if e.id == target.id { continue }
+            guard e.touchMode == .expand,
+                  e.expandPushMode != .none,
+                  liveExpandedIds.contains(e.id) else { continue }
+
+            let eLeft = e.x - e.width / 2.0
+            let eRight = e.x + e.width / 2.0
+            let overlapX = min(eRight, tRight) - max(eLeft, tLeft)
+            if overlapX <= 8.0 { continue }
+
+            let eTop = e.y - e.height / 2.0
+            let eBottom = e.y + e.height / 2.0
+            let delta = max(0.0, e.effectiveExpandHeight - e.height)
+            if delta <= 0.5 { continue }
+
+            let isBelow = (tTop >= eBottom - 18.0) && (target.y > e.y)
+            let isAbove = (tBottom <= eTop + 18.0) && (target.y < e.y)
+
+            switch e.expandDirection {
+            case .down:
+                if isBelow {
+                    if e.expandPushMode == .push { pushFromAbove += delta }
+                    else if e.expandPushMode == .shrink { shrinkFromAbove += delta }
+                }
+            case .up:
+                if isAbove {
+                    if e.expandPushMode == .push { pushFromBelow += delta }
+                    else if e.expandPushMode == .shrink { shrinkFromBelow += delta }
+                }
+            case .zoom:
+                let half = delta / 2.0
+                if isBelow {
+                    if e.expandPushMode == .push { pushFromAbove += half }
+                    else if e.expandPushMode == .shrink { shrinkFromAbove += half }
+                } else if isAbove {
+                    if e.expandPushMode == .push { pushFromBelow += half }
+                    else if e.expandPushMode == .shrink { shrinkFromBelow += half }
+                }
+            }
+        }
+
+        let shrinkTop = min(target.height, shrinkFromAbove)
+        let shrinkBot = min(max(0.0, target.height - shrinkTop), shrinkFromBelow)
+        let newHeight = max(0.0, target.height - shrinkTop - shrinkBot)
+
+        let offsetY = CGFloat(pushFromAbove - pushFromBelow + (shrinkTop - shrinkBot) / 2.0)
+        let heightDelta = CGFloat(newHeight - target.height)
+
+        var opacity = 1.0
+        if (shrinkTop + shrinkBot) > 0.5 && newHeight < 36.0 {
+            opacity = max(0.0, min(1.0, (newHeight - 8.0) / 28.0))
+        }
+
+        return SiblingExpandEffect(offsetY: offsetY, heightDelta: heightDelta, opacity: opacity)
     }
 
     func pieceDisplayName(_ piece: CanvasPiece) -> String {

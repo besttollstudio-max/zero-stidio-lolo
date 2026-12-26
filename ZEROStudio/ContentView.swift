@@ -110,13 +110,15 @@ struct LiveCanvasPieceView: View {
     }
 
     var body: some View {
+        let sib = store.siblingExpandEffect(for: piece)
+        let finalHeight = max(4, renderHeight + sib.heightDelta)
         let effectiveR = piece.edgeDock == .full ? CGFloat(0) : CGFloat(max(6, piece.cornerRadius))
         let selShape = StudioCornerRoundedShape(radius: effectiveR, corners: piece.edgeDock.uiRectCorners)
 
         CanvasPieceBodyView(
             piece: piece,
             overrideWidth: renderWidth,
-            overrideHeight: renderHeight,
+            overrideHeight: finalHeight,
             isPreviewMode: isControlLive,
             previewStartDate: store.liveClockSeed,
             isExpanded: isExpandActive || isAccordionActive,
@@ -164,14 +166,18 @@ struct LiveCanvasPieceView: View {
                 .stroke((isSelected && !isFullscreen) ? ZeroTheme.cyan.opacity(0.88) : Color.clear, lineWidth: 1.35)
                 .allowsHitTesting(false)
         )
+        .clipShape(selShape)
+        .opacity(sib.opacity)
+        .allowsHitTesting(sib.opacity > 0.15)
         .contentShape(Rectangle())
         .position(
             x: CGFloat(piece.x) + dragDelta.width,
-            y: CGFloat(piece.y) + dragDelta.height + expandYOffset
+            y: CGFloat(piece.y) + dragDelta.height + expandYOffset + sib.offsetY
         )
         .zIndex(Double(piece.zIndex) + (isDragging ? 1000 : 0) + ((isExpandActive || isAccordionActive) ? 900 : 0))
         .animation(.spring(response: 0.30, dampingFraction: 0.84), value: isExpandActive)
         .animation(.spring(response: 0.30, dampingFraction: 0.84), value: isAccordionActive)
+        .animation(.spring(response: 0.30, dampingFraction: 0.84), value: sib)
         .animation(.spring(response: 0.22, dampingFraction: 0.76), value: isDragging)
         .modifier(PieceInteractionModifier(
             isFullscreen: isFullscreen,
@@ -292,6 +298,8 @@ struct ScrollParentContainerView: View {
     }
 
     var body: some View {
+        let sib = store.siblingExpandEffect(for: parent)
+        let finalParentH = max(4, CGFloat(parent.height) + sib.heightDelta)
         let curPageId = store.currentPageId(for: parent.id)
         let kids = store.visibleChildren(of: parent.id)
         let contentH = store.effectiveScrollContentHeight(for: parent)
@@ -375,7 +383,7 @@ struct ScrollParentContainerView: View {
                 // Left-edge swipe-back strip inside container when viewing a sub-page
                 if curPageId != nil {
                     Color.clear
-                        .frame(width: 22, height: CGFloat(parent.height))
+                        .frame(width: 22, height: finalParentH)
                         .contentShape(Rectangle())
                         .gesture(
                             DragGesture(minimumDistance: 10, coordinateSpace: .local)
@@ -397,7 +405,7 @@ struct ScrollParentContainerView: View {
                         .zIndex(200)
                 }
             }
-            .frame(width: CGFloat(parent.width), height: CGFloat(parent.height))
+            .frame(width: CGFloat(parent.width), height: finalParentH)
             .clipShape(clipShape)
 
             // Subtle Top Handle Pill (hidden in Xem mode!)
@@ -447,7 +455,9 @@ struct ScrollParentContainerView: View {
                 .zIndex(50)
             }
         }
-        .frame(width: CGFloat(parent.width), height: CGFloat(parent.height))
+        .frame(width: CGFloat(parent.width), height: finalParentH)
+        .opacity(sib.opacity)
+        .allowsHitTesting(sib.opacity > 0.15)
         .scaleEffect(isDragging ? 1.01 : 1.0)
         .shadow(
             color: (isSelected && !isFullscreen) ? ZeroTheme.cyan.opacity(0.24) : .clear,
@@ -455,9 +465,10 @@ struct ScrollParentContainerView: View {
         )
         .position(
             x: CGFloat(parent.x) + dragDelta.width,
-            y: CGFloat(parent.y) + dragDelta.height
+            y: CGFloat(parent.y) + dragDelta.height + sib.offsetY
         )
         .zIndex(Double(parent.zIndex) + (isDragging ? 800 : 0))
+        .animation(.spring(response: 0.30, dampingFraction: 0.84), value: sib)
     }
 }
 
@@ -1603,6 +1614,34 @@ struct ContentView: View {
                                     .background(on ? ZeroTheme.bgBtnPrimary : ZeroTheme.bgOuter)
                                     .clipShape(Capsule())
                                     .overlay(Capsule().stroke(on ? ZeroTheme.cyan.opacity(0.65) : ZeroTheme.hairline, lineWidth: 0.9))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    // 3 sibling push modes: Đẩy tụt · Ép co · Đè lên
+                    HStack(spacing: 5) {
+                        Text("Khung khác")
+                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                            .foregroundColor(ZeroTheme.textMuted)
+                            .frame(width: 66, alignment: .leading)
+                        ForEach(StudioExpandPushMode.allCases) { pm in
+                            let on = sel.expandPushMode == pm
+                            Button(action: {
+                                StudioHaptics.selection()
+                                withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+                                    store.updatePiece(sel.id) { $0.expandPushMode = pm }
+                                }
+                            }) {
+                                Text(pm.title)
+                                    .font(.system(size: 9.5, weight: on ? .bold : .medium, design: .monospaced))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+                                    .foregroundColor(on ? ZeroTheme.green : ZeroTheme.textMuted)
+                                    .frame(maxWidth: .infinity).frame(height: 27)
+                                    .background(on ? ZeroTheme.badgeGreenBg : ZeroTheme.bgOuter)
+                                    .clipShape(Capsule())
+                                    .overlay(Capsule().stroke(on ? ZeroTheme.green.opacity(0.6) : ZeroTheme.hairline, lineWidth: 0.85))
                             }
                             .buttonStyle(.plain)
                         }

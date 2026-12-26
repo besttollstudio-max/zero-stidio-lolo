@@ -332,6 +332,22 @@ enum StudioExpandDirection: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+enum StudioExpandPushMode: String, CaseIterable, Identifiable, Codable {
+    case push   = "push"
+    case shrink = "shrink"
+    case none   = "none"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .push:   return "Đẩy tụt"
+        case .shrink: return "Ép co"
+        case .none:   return "Đè lên"
+        }
+    }
+}
+
 enum StudioPageEffect: String, CaseIterable, Identifiable, Codable {
     case slideRight = "slide_right"
     case slideLeft  = "slide_left"
@@ -664,6 +680,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     // Touch Effect ("Chạm")
     var touchMode: StudioTouchMode = .off
     var expandDirection: StudioExpandDirection = .down
+    var expandPushMode: StudioExpandPushMode = .push
     var expandHeight: Double = 0
     var pageEffect: StudioPageEffect = .slideRight
     var targetPageId: String = ""
@@ -678,7 +695,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         case fontSize, isBoldText, textAlign, useMonoFont
         case motionEffect, isDisabled, isLocked
         case frameRole, parentId, pageId, scrollContentHeight
-        case touchMode, expandDirection, expandHeight, pageEffect, targetPageId
+        case touchMode, expandDirection, expandPushMode, expandHeight, pageEffect, targetPageId
         case edgeDock, hideBorder
     }
 
@@ -714,6 +731,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         scrollContentHeight: Double = 0,
         touchMode: StudioTouchMode = .off,
         expandDirection: StudioExpandDirection = .down,
+        expandPushMode: StudioExpandPushMode = .push,
         expandHeight: Double = 0,
         pageEffect: StudioPageEffect = .slideRight,
         targetPageId: String = "",
@@ -751,6 +769,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.scrollContentHeight = scrollContentHeight
         self.touchMode = touchMode
         self.expandDirection = expandDirection
+        self.expandPushMode = expandPushMode
         self.expandHeight = expandHeight
         self.pageEffect = pageEffect
         self.targetPageId = targetPageId
@@ -794,6 +813,8 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         touchMode = StudioTouchMode(rawValue: rawMode) ?? .off
         let rawDir = (try? c.decodeIfPresent(String.self, forKey: .expandDirection)) ?? "down"
         expandDirection = StudioExpandDirection(rawValue: rawDir) ?? .down
+        let rawPush = (try? c.decodeIfPresent(String.self, forKey: .expandPushMode)) ?? "push"
+        expandPushMode = StudioExpandPushMode(rawValue: rawPush) ?? .push
         expandHeight = try c.decodeIfPresent(Double.self, forKey: .expandHeight) ?? 0
         let rawEff = (try? c.decodeIfPresent(String.self, forKey: .pageEffect)) ?? "slide_right"
         pageEffect = StudioPageEffect(rawValue: rawEff) ?? .slideRight
