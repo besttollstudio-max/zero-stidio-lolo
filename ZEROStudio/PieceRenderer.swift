@@ -1121,6 +1121,7 @@ struct CanvasPieceBodyView: View {
     var isPreviewMode: Bool = false
     var previewStartDate: Date = Date()
     var isExpanded: Bool = false
+    var highlightedSlotId: String? = nil
     var selectedChip: Int = 0
     var liquidPreviewPulse: Bool = false
     var inputText: String = ""
