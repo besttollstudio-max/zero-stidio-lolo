@@ -133,7 +133,7 @@ final class CanvasStore: ObservableObject {
             .sorted { $0.zIndex < $1.zIndex }
     }
 
-    func overlayBoxSize(for kind: StudioTabOverlayKind) -> CGSize {
+    func overlayBoxSize(for kind: StudioTabOverlayKind, customSize: CGSize? = nil) -> CGSize {
         switch kind {
         case .bottomSheet:
             return CGSize(width: boundsW, height: min(460.0, max(280.0, boundsH * 0.56)))
@@ -143,7 +143,18 @@ final class CanvasStore: ObservableObject {
             return CGSize(width: min(296.0, max(220.0, boundsW * 0.76)), height: boundsH)
         case .popoverMenu:
             return CGSize(width: min(264.0, max(196.0, boundsW - 44.0)), height: min(256.0, max(172.0, boundsH * 0.32)))
+        case .morphMenu:
+            let w = customSize.map { Double($0.width) } ?? 238.0
+            let h = customSize.map { Double($0.height) } ?? 224.0
+            return CGSize(
+                width: min(boundsW - 28.0, max(156.0, w)),
+                height: min(boundsH - 140.0, max(120.0, h))
+            )
         }
+    }
+
+    func overlayBoxSize(for overlay: StudioTabOverlay) -> CGSize {
+        overlayBoxSize(for: overlay.kind, customSize: overlay.customSize)
     }
 
     var isEditingTabScope: Bool {
@@ -637,8 +648,39 @@ final class CanvasStore: ObservableObject {
         case .dialog:      return .dialog
         case .sideDrawer:  return .sideDrawer
         case .popoverMenu: return .popoverMenu
+        case .morphMenu:   return .morphMenu
         default:           return nil
         }
+    }
+
+    func tabAnchorPoint(bar: CanvasPiece, tabIndex: Int) -> (point: CGPoint, size: CGSize) {
+        let count = max(1, bar.liquidTabItems.count)
+        let idx = max(0, min(count - 1, tabIndex))
+        let barLeft = bar.x - bar.width / 2.0
+        let slotW = bar.width / Double(count)
+        let cx = max(24.0, min(boundsW - 24.0, barLeft + (Double(idx) + 0.5) * slotW))
+        let cy = max(56.0, min(boundsH - 36.0, bar.y))
+        return (CGPoint(x: cx, y: cy), CGSize(width: max(42, slotW - 8), height: max(38, bar.height - 8)))
+    }
+
+    func pieceAnchorPoint(for target: CanvasPiece) -> (point: CGPoint, size: CGSize) {
+        let rawX: Double
+        let rawY: Double
+        if let pid = target.parentId, let parent = piece(by: pid) {
+            let pLeft = parent.x - parent.width / 2.0
+            let pTop = parent.y - parent.height / 2.0
+            rawX = pLeft + target.x
+            rawY = pTop + target.y
+        } else {
+            rawX = target.x
+            rawY = target.y
+        }
+        let cx = max(24.0, min(boundsW - 24.0, rawX))
+        let cy = max(56.0, min(boundsH - 44.0, rawY))
+        return (
+            CGPoint(x: cx, y: cy),
+            CGSize(width: max(36, target.width), height: max(36, target.height))
+        )
     }
 
     func enterLiquidTabContentEditor(barId: String, tabIndex: Int) {
@@ -658,6 +700,7 @@ final class CanvasStore: ObservableObject {
         StudioHaptics.medium()
         selectedId = nil
         liveChipIndex[barId] = tabIndex
+        let anc = tabAnchorPoint(bar: bar, tabIndex: tabIndex)
 
         withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
             if act.type == .switchPage {
@@ -674,7 +717,12 @@ final class CanvasStore: ObservableObject {
                     pageId: act.targetId,
                     effect: act.effect,
                     title: item.title,
-                    isEditing: true
+                    isEditing: true,
+                    hideShell: act.hideOverlayShell,
+                    anchorPoint: anc.point,
+                    sourceSize: anc.size,
+                    customSize: kind == .morphMenu ? CGSize(width: bar.morphMenuWidth, height: bar.morphMenuHeight) : nil,
+                    ownerPieceId: barId
                 )
             }
         }
@@ -715,9 +763,10 @@ final class CanvasStore: ObservableObject {
                 activeTabPageId = act.targetId
             }
 
-        case .bottomSheet, .dialog, .sideDrawer, .popoverMenu:
+        case .bottomSheet, .dialog, .sideDrawer, .popoverMenu, .morphMenu:
             guard !act.targetId.isEmpty, let kind = overlayKind(for: act.type) else { return }
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+            let anc = tabAnchorPoint(bar: bar, tabIndex: tabIndex)
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.80)) {
                 if activeOverlay?.pageId == act.targetId {
                     activeOverlay = nil
                 } else {
@@ -728,7 +777,12 @@ final class CanvasStore: ObservableObject {
                         pageId: act.targetId,
                         effect: act.effect,
                         title: item.title,
-                        isEditing: false
+                        isEditing: false,
+                        hideShell: act.hideOverlayShell,
+                        anchorPoint: anc.point,
+                        sourceSize: anc.size,
+                        customSize: kind == .morphMenu ? CGSize(width: bar.morphMenuWidth, height: bar.morphMenuHeight) : nil,
+                        ownerPieceId: barId
                     )
                 }
             }
@@ -892,6 +946,13 @@ final class CanvasStore: ObservableObject {
             }
             save()
 
+        case .morphMenu:
+            liveExpandedIds.remove(id)
+            pieces[idx].touchMode = .morphMenu
+            _ = ensureMorphMenuPage(for: id)
+            save()
+            showToast("✓ Đã bật Menu biến hình từ nút này")
+
         case .goBack:
             pieces[idx].touchMode = .goBack
             pieces[idx].targetPageId = ""
@@ -1018,6 +1079,160 @@ final class CanvasStore: ObservableObject {
         }
     }
 
+
+    // MARK: - Morph Menu ("Menu biến hình từ nút") For Any Piece
+
+    @discardableResult
+    func ensureMorphMenuPage(for pieceId: String) -> String? {
+        guard let idx = pieces.firstIndex(where: { $0.id == pieceId }) else { return nil }
+        let existing = pieces[idx].targetPageId
+        if !existing.isEmpty, innerPages.contains(where: { $0.id == existing && $0.containerId == pieceId }) {
+            return existing
+        }
+        let newId = "morph_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
+        let name = pieceDisplayName(pieces[idx])
+        innerPages.append(StudioInnerPage(id: newId, containerId: pieceId, name: name))
+        pieces[idx].targetPageId = newId
+        save()
+        return newId
+    }
+
+    func openMorphMenu(for target: CanvasPiece, isEditing: Bool) {
+        guard let pageId = ensureMorphMenuPage(for: target.id),
+              let fresh = piece(by: target.id) else { return }
+        let anc = pieceAnchorPoint(for: fresh)
+        StudioHaptics.medium()
+        dismissKeyboard()
+        if isEditing { selectedId = nil }
+
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+            if !isEditing && activeOverlay?.pageId == pageId {
+                activeOverlay = nil
+            } else {
+                activeOverlay = StudioTabOverlay(
+                    barId: fresh.id,
+                    tabIndex: 0,
+                    kind: .morphMenu,
+                    pageId: pageId,
+                    effect: fresh.pageEffect,
+                    title: pieceDisplayName(fresh),
+                    isEditing: isEditing,
+                    hideShell: false,
+                    anchorPoint: anc.point,
+                    sourceSize: anc.size,
+                    customSize: CGSize(width: fresh.morphMenuWidth, height: fresh.morphMenuHeight),
+                    ownerPieceId: fresh.id
+                )
+            }
+        }
+    }
+
+    // MARK: - Smart-Split Text Slot Editors ("Tách thông minh từng chữ, chấm ● & dấu •")
+
+    func updateFrameTextSlot(pieceId: String, slotId: String, _ mutate: (inout StudioFrameTextSlot) -> Void) {
+        guard let idx = pieces.firstIndex(where: { $0.id == pieceId }) else { return }
+        recordCoalescedUndoCheckpoint()
+
+        var slots = pieces[idx].resolvedSmartSlots
+        guard let sIdx = slots.firstIndex(where: { $0.id == slotId }) else { return }
+        mutate(&slots[sIdx])
+
+        var stored = pieces[idx].textSlots
+        if pieces[idx].isCleanEmptyFrame {
+            stored.removeAll { $0.id.hasPrefix("clean_") }
+            stored.append(contentsOf: slots)
+            pieces[idx].textSlots = stored
+            if let first = slots.first {
+                pieces[idx].titleText = first.value
+            }
+        } else {
+            if let existingIdx = stored.firstIndex(where: { $0.id == slotId }) {
+                stored[existingIdx] = slots[sIdx]
+            } else {
+                stored.append(slots[sIdx])
+            }
+            pieces[idx].textSlots = stored
+
+            if slotId == "title" {
+                pieces[idx].titleText = slots[sIdx].value
+            } else if slotId == "dot" {
+                pieces[idx].showStatusDot = !slots[sIdx].isHidden
+            } else if pieces[idx].frameKind == .statusStrip2Tier && (slotId == "ver" || slotId == "ping") {
+                let v = slots.first(where: { $0.id == "ver" })?.value ?? ""
+                let p = slots.first(where: { $0.id == "ping" })?.value ?? ""
+                pieces[idx].subText = [v, p].filter { !$0.isEmpty }.joined(separator: " · ")
+            } else if slotId == "sub" {
+                pieces[idx].subText = slots[sIdx].value
+            } else if slotId.hasPrefix("sub_") {
+                pieces[idx].subText = slots.filter { $0.id.hasPrefix("sub_") && !$0.value.isEmpty }.map(\.value).joined(separator: " · ")
+            } else if slotId.hasPrefix("chip_") {
+                pieces[idx].titleText = slots.filter { $0.id.hasPrefix("chip_") && !$0.value.isEmpty }.map(\.value).joined(separator: "|")
+            }
+        }
+        scheduleSave()
+    }
+
+    @discardableResult
+    func addCleanEmptyTextLine(pieceId: String) -> String? {
+        guard let idx = pieces.firstIndex(where: { $0.id == pieceId }),
+              pieces[idx].isCleanEmptyFrame else { return nil }
+        recordUndoCheckpoint()
+        StudioHaptics.selection()
+        var current = pieces[idx].resolvedSmartSlots
+        let newId = "clean_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 100...999))"
+        current.append(StudioFrameTextSlot(id: newId, kind: .text, label: "", value: "Dòng mới", customTone: nil, defaultTone: .onColor, fontSize: 12.5, isBold: false))
+        var stored = pieces[idx].textSlots
+        stored.removeAll { $0.id.hasPrefix("clean_") }
+        stored.append(contentsOf: current)
+        pieces[idx].textSlots = stored
+        save()
+        return newId
+    }
+
+    func toggleFrameStatusDot(pieceId: String) {
+        guard let idx = pieces.firstIndex(where: { $0.id == pieceId }) else { return }
+        recordUndoCheckpoint()
+        StudioHaptics.selection()
+        pieces[idx].showStatusDot.toggle()
+        let show = pieces[idx].showStatusDot
+        if let dIdx = pieces[idx].textSlots.firstIndex(where: { $0.id == "dot" }) {
+            pieces[idx].textSlots[dIdx].isHidden = !show
+        }
+        save()
+    }
+
+    func toggleFrameBulletSep(pieceId: String) {
+        guard let idx = pieces.firstIndex(where: { $0.id == pieceId }) else { return }
+        recordUndoCheckpoint()
+        StudioHaptics.selection()
+        pieces[idx].showBulletSep.toggle()
+        save()
+    }
+
+    func resetFrameToCleanEmpty(pieceId: String) {
+        guard let idx = pieces.firstIndex(where: { $0.id == pieceId }) else { return }
+        recordUndoCheckpoint()
+        StudioHaptics.medium()
+        pieces[idx].isCleanEmptyFrame = true
+        pieces[idx].textSlots.removeAll { $0.id.hasPrefix("clean_") }
+        pieces[idx].titleText = ""
+        pieces[idx].subText = ""
+        save()
+        showToast("Đã đưa khung về vỏ trống sạch")
+    }
+
+    func showAllHiddenTextSlots(pieceId: String) {
+        guard let idx = pieces.firstIndex(where: { $0.id == pieceId }) else { return }
+        recordUndoCheckpoint()
+        StudioHaptics.light()
+        pieces[idx].showStatusDot = true
+        for i in pieces[idx].textSlots.indices {
+            pieces[idx].textSlots[i].isHidden = false
+        }
+        save()
+        showToast("Đã hiện lại tất cả mục chữ")
+    }
+
     // MARK: - Live Controls & Expand Testing
 
     func toggleLiveControl(_ id: String) {
@@ -1050,6 +1265,9 @@ final class CanvasStore: ObservableObject {
             return
         case .openPage:
             openInnerPage(for: piece)
+            return
+        case .morphMenu:
+            openMorphMenu(for: piece, isEditing: false)
             return
         case .goBack:
             goBackInContainer(piece.parentId)
@@ -1341,10 +1559,11 @@ final class CanvasStore: ObservableObject {
 
     private func spawnOrigin(width: Double, height: Double, allowNesting: Bool = true) -> (parentId: String?, pageId: String?, x: Double, y: Double) {
         if let ov = activeOverlay {
-            let box = overlayBoxSize(for: ov.kind)
+            let box = overlayBoxSize(for: ov)
             let existing = activeOverlayPieces
-            let lastBottom = existing.map { $0.y + $0.height / 2.0 }.max() ?? 42.0
-            let ny = min(Double(box.height) - height / 2.0 - 16.0, max(height / 2.0 + 44.0, lastBottom + 12.0 + height / 2.0))
+            let topPad: Double = (ov.kind == .morphMenu) ? 10.0 : 42.0
+            let lastBottom = existing.map { $0.y + $0.height / 2.0 }.max() ?? topPad
+            let ny = min(Double(box.height) - height / 2.0 - 10.0, max(height / 2.0 + topPad, lastBottom + 10.0 + height / 2.0))
             return (nil, ov.pageId, Double(box.width) / 2.0, ny)
         }
         if allowNesting, let parent = activeTargetScrollParent {
@@ -1464,7 +1683,7 @@ final class CanvasStore: ObservableObject {
         let sz = kind.defaultSize
         let isLiquidBar = (kind == .liquidTabBar)
         let allowNest = (kind != .sectionContainer && kind != .statusStrip2Tier && !isLiquidBar)
-        let overlayW: Double? = (!isLiquidBar && activeOverlay != nil) ? Double(overlayBoxSize(for: activeOverlay!.kind).width) : nil
+        let overlayW: Double? = (!isLiquidBar && activeOverlay != nil) ? Double(overlayBoxSize(for: activeOverlay!).width) : nil
         let containerW = overlayW ?? (allowNest ? activeTargetScrollParent?.width : nil) ?? boundsW
         let w = min(Double(sz.width), containerW - 18.0)
         let h = min(Double(sz.height), boundsH - 28.0)
@@ -1645,11 +1864,12 @@ final class CanvasStore: ObservableObject {
         }
 
         if let ov = activeOverlay, pieces[idx].parentId == nil, pieces[idx].pageId == ov.pageId {
-            let box = overlayBoxSize(for: ov.kind)
+            let box = overlayBoxSize(for: ov)
             let hw = pieces[idx].width / 2.0
             let hh = pieces[idx].height / 2.0
+            let minTop: Double = (ov.kind == .morphMenu) ? 8.0 : 36.0
             var nx = max(hw + 4, min(Double(box.width) - hw - 4, (x * 2.0).rounded() / 2.0))
-            let ny = max(hh + 36, min(Double(box.height) - hh - 8, (y * 2.0).rounded() / 2.0))
+            let ny = max(hh + minTop, min(Double(box.height) - hh - 8, (y * 2.0).rounded() / 2.0))
             if abs(nx - Double(box.width) / 2.0) <= 5.0 { nx = Double(box.width) / 2.0 }
             pieces[idx].x = nx
             pieces[idx].y = ny
@@ -1815,6 +2035,7 @@ final class CanvasStore: ObservableObject {
             pieces.remove(at: idx)
         }
         if selectedId == id { selectedId = nil }
+        if activeOverlay?.ownerPieceId == id { activeOverlay = nil }
         pruneOrphans()
         save()
     }
@@ -1914,7 +2135,20 @@ final class CanvasStore: ObservableObject {
             }
         }
 
-        let validContainerIds = validScrollParentIds.union(validLiquidBarIds)
+        // 4. Preserve Morph Menu pages owned by ANY live piece (standalone, nested, or on reachable page)
+        var validMorphOwnerIds = Set<String>()
+        var reachableOverlayPages = reachableTabPages
+        for p in pieces where p.touchMode == .morphMenu && !p.targetPageId.isEmpty {
+            let parentOk = (p.parentId == nil) || validScrollParentIds.contains(p.parentId!)
+            let pageOk = (p.pageId == nil) || reachablePages.contains(p.pageId!)
+            if parentOk && pageOk {
+                validMorphOwnerIds.insert(p.id)
+                reachablePages.insert(p.targetPageId)
+                reachableOverlayPages.insert(p.targetPageId)
+            }
+        }
+
+        let validContainerIds = validScrollParentIds.union(validLiquidBarIds).union(validMorphOwnerIds)
 
         // Prune unreachable inner pages & pieces belonging to deleted sub-pages
         innerPages.removeAll { !validContainerIds.contains($0.containerId) || !reachablePages.contains($0.id) }
@@ -1928,7 +2162,7 @@ final class CanvasStore: ObservableObject {
             activeTabPageBarId = nil
             activeTabPageTitle = ""
         }
-        if let ov = activeOverlay, !reachableTabPages.contains(ov.pageId) {
+        if let ov = activeOverlay, !reachableOverlayPages.contains(ov.pageId) {
             activeOverlay = nil
         }
 

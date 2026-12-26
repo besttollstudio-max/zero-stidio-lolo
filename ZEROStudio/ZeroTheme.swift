@@ -537,3 +537,84 @@ struct StudioCircularRevealModifier: ViewModifier {
             .opacity(opacity)
     }
 }
+
+// MARK: - Staggered Cascade Entrance / Exit Modifier ("Lướt nối đuôi bậc thang")
+
+struct StudioStaggerItemModifier: ViewModifier {
+    let effect: StudioPageEffect
+    let orderIndex: Int
+    let isVisible: Bool
+    var totalCount: Int = 1
+
+    private var initialOffset: CGSize {
+        switch effect {
+        case .staggerLeft:  return CGSize(width: -165, height: 0)
+        case .staggerRight: return CGSize(width: 165, height: 0)
+        case .staggerUp:    return CGSize(width: 0, height: 72)
+        default:            return .zero
+        }
+    }
+
+    private var delaySec: Double {
+        guard effect.isStagger else { return 0 }
+        let idx = isVisible ? min(orderIndex, 14) : max(0, min(totalCount - 1 - orderIndex, 14))
+        return Double(idx) * (isVisible ? 0.055 : 0.036)
+    }
+
+    func body(content: Content) -> some View {
+        if effect.isStagger {
+            let off = isVisible ? CGSize.zero : initialOffset
+            content
+                .offset(x: off.width, y: off.height)
+                .scaleEffect(isVisible ? 1.0 : 0.94)
+                .opacity(isVisible ? 1.0 : 0.0)
+                .animation(
+                    .spring(response: isVisible ? 0.38 : 0.25, dampingFraction: isVisible ? 0.78 : 0.88)
+                        .delay(delaySec),
+                    value: isVisible
+                )
+        } else {
+            content
+        }
+    }
+}
+
+struct StudioStaggerAppearWrapper<Content: View>: View {
+    let effect: StudioPageEffect
+    let orderIndex: Int
+    let totalCount: Int
+    let triggerKey: String
+    @ViewBuilder let content: () -> Content
+
+    @State private var shown: Bool = false
+
+    var body: some View {
+        content()
+            .modifier(StudioStaggerItemModifier(
+                effect: effect,
+                orderIndex: orderIndex,
+                isVisible: effect.isStagger ? shown : true,
+                totalCount: totalCount
+            ))
+            .onAppear {
+                guard effect.isStagger else {
+                    shown = true
+                    return
+                }
+                shown = false
+                DispatchQueue.main.async {
+                    shown = true
+                }
+            }
+            .onChange(of: triggerKey) { _ in
+                guard effect.isStagger else {
+                    shown = true
+                    return
+                }
+                shown = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
+                    shown = true
+                }
+            }
+    }
+}

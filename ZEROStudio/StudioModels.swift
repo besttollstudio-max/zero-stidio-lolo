@@ -311,6 +311,7 @@ enum StudioTouchMode: String, CaseIterable, Identifiable, Codable {
     case off         = "off"
     case expand      = "expand"
     case openPage    = "open_page"
+    case morphMenu   = "morph_menu"
     case goBack      = "go_back"
     case liquidGlass = "liquid_glass"
 
@@ -321,6 +322,7 @@ enum StudioTouchMode: String, CaseIterable, Identifiable, Codable {
         case .off:         return "Tắt"
         case .expand:      return "Bung"
         case .openPage:    return "Mở trang"
+        case .morphMenu:   return "Biến hình"
         case .goBack:      return "Quay lại"
         case .liquidGlass: return "Kính lỏng"
         }
@@ -413,6 +415,9 @@ enum StudioTapFeedback: String, CaseIterable, Identifiable, Codable {
 enum StudioPageEffect: String, CaseIterable, Identifiable, Codable {
     case blurZoom       = "blur_zoom"
     case fade           = "fade"
+    case staggerLeft    = "stagger_left"
+    case staggerRight   = "stagger_right"
+    case staggerUp      = "stagger_up"
     case slideRight     = "slide_right"
     case slideLeft      = "slide_left"
     case slideUp        = "slide_up"
@@ -424,10 +429,17 @@ enum StudioPageEffect: String, CaseIterable, Identifiable, Codable {
 
     var id: String { rawValue }
 
+    var isStagger: Bool {
+        self == .staggerLeft || self == .staggerRight || self == .staggerUp
+    }
+
     var title: String {
         switch self {
         case .blurZoom:       return "Phóng mờ"
         case .fade:           return "Mờ dần"
+        case .staggerLeft:    return "Nối đuôi trái"
+        case .staggerRight:   return "Nối đuôi phải"
+        case .staggerUp:      return "Nối đuôi lên"
         case .slideRight:     return "Lướt phải"
         case .slideLeft:      return "Lướt trái"
         case .slideUp:        return "Trượt lên"
@@ -443,6 +455,7 @@ enum StudioPageEffect: String, CaseIterable, Identifiable, Codable {
 enum LiquidTabActionType: String, CaseIterable, Identifiable, Codable {
     case off           = "off"
     case switchPage    = "switch_page"
+    case morphMenu     = "morph_menu"
     case bottomSheet   = "bottom_sheet"
     case dialog        = "dialog"
     case sideDrawer    = "side_drawer"
@@ -461,6 +474,7 @@ enum LiquidTabActionType: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .off:           return "Tắt"
         case .switchPage:    return "Đổi trang"
+        case .morphMenu:     return "Biến hình"
         case .bottomSheet:   return "Bảng trượt"
         case .dialog:        return "Hộp thoại"
         case .sideDrawer:    return "Ngăn kéo"
@@ -479,6 +493,7 @@ enum LiquidTabActionType: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .off:           return "xmark"
         case .switchPage:    return "rectangle.on.rectangle"
+        case .morphMenu:     return "ellipsis.circle.fill"
         case .bottomSheet:   return "rectangle.bottomhalf.inset.filled"
         case .dialog:        return "macwindow"
         case .sideDrawer:    return "sidebar.left"
@@ -494,7 +509,11 @@ enum LiquidTabActionType: String, CaseIterable, Identifiable, Codable {
     }
 
     var ownsPage: Bool {
-        self == .switchPage || self == .bottomSheet || self == .dialog || self == .sideDrawer || self == .popoverMenu
+        self == .switchPage || self == .morphMenu || self == .bottomSheet || self == .dialog || self == .sideDrawer || self == .popoverMenu
+    }
+
+    var supportsTransparentShell: Bool {
+        self == .sideDrawer || self == .popoverMenu || self == .bottomSheet || self == .dialog
     }
 
     var targetsPiece: Bool {
@@ -512,9 +531,10 @@ struct LiquidTabActionConfig: Equatable, Codable {
     var feedback: StudioTapFeedback = .none
     var targetId: String = ""
     var message: String = ""
+    var hideOverlayShell: Bool = false
 
     enum CodingKeys: String, CodingKey {
-        case type, effect, feedback, targetId, message
+        case type, effect, feedback, targetId, message, hideOverlayShell
     }
 
     init(
@@ -522,13 +542,15 @@ struct LiquidTabActionConfig: Equatable, Codable {
         effect: StudioPageEffect = .blurZoom,
         feedback: StudioTapFeedback = .none,
         targetId: String = "",
-        message: String = ""
+        message: String = "",
+        hideOverlayShell: Bool = false
     ) {
         self.type = type
         self.effect = effect
         self.feedback = feedback
         self.targetId = targetId
         self.message = message
+        self.hideOverlayShell = hideOverlayShell
     }
 
     init(from decoder: Decoder) throws {
@@ -538,6 +560,7 @@ struct LiquidTabActionConfig: Equatable, Codable {
         feedback = try c.decodeIfPresent(StudioTapFeedback.self, forKey: .feedback) ?? .none
         targetId = try c.decodeIfPresent(String.self, forKey: .targetId) ?? ""
         message = try c.decodeIfPresent(String.self, forKey: .message) ?? ""
+        hideOverlayShell = try c.decodeIfPresent(Bool.self, forKey: .hideOverlayShell) ?? false
     }
 }
 
@@ -553,6 +576,7 @@ enum StudioTabOverlayKind: String, Equatable {
     case dialog
     case sideDrawer
     case popoverMenu
+    case morphMenu
 }
 
 struct StudioTabOverlay: Equatable {
@@ -563,6 +587,54 @@ struct StudioTabOverlay: Equatable {
     var effect: StudioPageEffect
     var title: String
     var isEditing: Bool
+    var hideShell: Bool = false
+    var anchorPoint: CGPoint? = nil
+    var sourceSize: CGSize = CGSize(width: 44, height: 44)
+    var customSize: CGSize? = nil
+    var ownerPieceId: String? = nil
+}
+
+// MARK: - Smart-Split Frame Text Slot ("Tách thông minh từng chữ, chấm ● & dấu •")
+
+enum StudioTextSlotKind: String, Codable, Equatable {
+    case dot      = "dot"
+    case text     = "text"
+    case statPair = "stat_pair"
+}
+
+struct StudioFrameTextSlot: Identifiable, Equatable, Codable {
+    var id: String
+    var kind: StudioTextSlotKind = .text
+    var label: String = ""
+    var value: String = ""
+    /// nil = tự ăn theo màu chính (kể cả màu kéo Hue) của khung; có giá trị = màu riêng cho đúng ô chữ này!
+    var customTone: StudioSemanticTone? = nil
+    var defaultTone: StudioSemanticTone = .neutral
+    var fontSize: Double = 11.5
+    var isBold: Bool = true
+    var isHidden: Bool = false
+    var pulseDot: Bool = true
+
+    var displayTone: StudioSemanticTone {
+        customTone ?? defaultTone
+    }
+
+    var pillTitle: String {
+        switch kind {
+        case .dot:
+            return label.isEmpty ? "Chấm" : label
+        case .statPair:
+            let k = label.trimmingCharacters(in: .whitespacesAndNewlines)
+            let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if k.isEmpty && v.isEmpty { return "Cột" }
+            return k.isEmpty ? v : "\(k): \(v)"
+        case .text:
+            let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if v == "LIVE_CLOCK" { return "Giờ sống" }
+            if v.isEmpty { return "Chữ trống" }
+            return v.count > 16 ? String(v.prefix(15)) + "…" : v
+        }
+    }
 }
 
 struct StudioTopBannerPayload: Equatable, Identifiable {
@@ -918,6 +990,13 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var liquidTabColors: [LiquidTabColorConfig] = []
     var tapFeedback: StudioTapFeedback = .none
 
+    // v4.4 Smart-Split Text Slots & Morph Menu Dimensions
+    var textSlots: [StudioFrameTextSlot] = []
+    var showStatusDot: Bool = true
+    var showBulletSep: Bool = true
+    var morphMenuWidth: Double = 238
+    var morphMenuHeight: Double = 224
+
     enum CodingKeys: String, CodingKey {
         case id, pieceType, frameKind, widgetKind, x, y, width, height, zIndex, cornerRadius
         case titleText, subText, iconSymbol, badgeStyle, tone, fxBadge, isToggledOn, isCleanEmptyFrame
@@ -929,6 +1008,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         case useCustomColor, customHue, customSaturation, customBrightness, applyColorToBorder
         case useCustomFill, fillHue, fillSaturation, fillBrightness
         case liquidStretch, liquidBounce, liquidDarkness, liquidShowLabels, liquidDetachedRight, liquidTabActions, liquidTabColors, tapFeedback
+        case textSlots, showStatusDot, showBulletSep, morphMenuWidth, morphMenuHeight
     }
 
     init(
@@ -985,7 +1065,12 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         liquidDetachedRight: Bool = false,
         liquidTabActions: [LiquidTabActionConfig] = [],
         liquidTabColors: [LiquidTabColorConfig] = [],
-        tapFeedback: StudioTapFeedback = .none
+        tapFeedback: StudioTapFeedback = .none,
+        textSlots: [StudioFrameTextSlot] = [],
+        showStatusDot: Bool = true,
+        showBulletSep: Bool = true,
+        morphMenuWidth: Double = 238,
+        morphMenuHeight: Double = 224
     ) {
         self.id = id
         self.pieceType = pieceType
@@ -1041,6 +1126,11 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.liquidTabActions = liquidTabActions
         self.liquidTabColors = liquidTabColors
         self.tapFeedback = tapFeedback
+        self.textSlots = textSlots
+        self.showStatusDot = showStatusDot
+        self.showBulletSep = showBulletSep
+        self.morphMenuWidth = morphMenuWidth
+        self.morphMenuHeight = morphMenuHeight
     }
 
     init(from decoder: Decoder) throws {
@@ -1104,6 +1194,143 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         liquidTabActions = try c.decodeIfPresent([LiquidTabActionConfig].self, forKey: .liquidTabActions) ?? []
         liquidTabColors = try c.decodeIfPresent([LiquidTabColorConfig].self, forKey: .liquidTabColors) ?? []
         tapFeedback = try c.decodeIfPresent(StudioTapFeedback.self, forKey: .tapFeedback) ?? .none
+        textSlots = try c.decodeIfPresent([StudioFrameTextSlot].self, forKey: .textSlots) ?? []
+        showStatusDot = try c.decodeIfPresent(Bool.self, forKey: .showStatusDot) ?? true
+        showBulletSep = try c.decodeIfPresent(Bool.self, forKey: .showBulletSep) ?? true
+        morphMenuWidth = try c.decodeIfPresent(Double.self, forKey: .morphMenuWidth) ?? 238
+        morphMenuHeight = try c.decodeIfPresent(Double.self, forKey: .morphMenuHeight) ?? 224
+    }
+
+
+    // MARK: - Smart-Split Text Slots Resolver (Tách riêng chấm ●, từng chữ & cụm dấu •)
+
+    var frameHasStatusDot: Bool {
+        guard pieceType == .frame && !isCleanEmptyFrame else { return false }
+        switch frameKind {
+        case .statusStrip2Tier, .compactTwoTierRow, .coloredBanner:
+            return true
+        default:
+            return false
+        }
+    }
+
+    var frameUsesBulletSeparators: Bool {
+        guard pieceType == .frame && !isCleanEmptyFrame else { return false }
+        if frameKind == .statusStrip2Tier { return true }
+        return subText.contains("·") || subText.contains("•")
+    }
+
+    private var frameSupportsSubSlot: Bool {
+        switch frameKind {
+        case .emptyStateCard, .searchBar, .multiTextArea, .actionButton, .dividerLine, .liquidTabBar:
+            return false
+        default:
+            return true
+        }
+    }
+
+    func smartSlot(by id: String) -> StudioFrameTextSlot? {
+        resolvedSmartSlots.first(where: { $0.id == id })
+    }
+
+    var resolvedSmartSlots: [StudioFrameTextSlot] {
+        guard pieceType == .frame && frameKind != .liquidTabBar && frameKind != .dividerLine else { return [] }
+
+        // 1. Clean Empty Frame mode: NEVER burst hardcoded templates! Only user-typed clean lines!
+        if isCleanEmptyFrame {
+            let cleanLines = textSlots.filter { $0.id.hasPrefix("clean_") }
+            if !cleanLines.isEmpty {
+                return cleanLines
+            }
+            return [
+                StudioFrameTextSlot(
+                    id: "clean_0",
+                    kind: .text,
+                    label: "",
+                    value: titleText,
+                    customTone: nil,
+                    defaultTone: .onColor,
+                    fontSize: 13.0,
+                    isBold: true,
+                    isHidden: false
+                )
+            ]
+        }
+
+        // 2. Semantic smart-split slots for structured frames (each slot has stable ID for live server binding)
+        var defaults: [StudioFrameTextSlot] = []
+        let baseTitle = titleText.isEmpty ? frameKind.defaultTitleText : titleText
+        let baseSub = subText
+
+        switch frameKind {
+        case .statusStrip2Tier:
+            let rawSub = baseSub.isEmpty ? "v1.0 · 343ms" : baseSub
+            let parts = rawSub
+                .replacingOccurrences(of: "•", with: "·")
+                .split(separator: "·")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            let verVal = parts.indices.contains(0) ? parts[0] : "v1.0"
+            let pingVal = parts.indices.contains(1) ? parts[1] : "343ms"
+
+            defaults = [
+                StudioFrameTextSlot(id: "dot", kind: .dot, label: "Chấm", value: "", customTone: nil, defaultTone: tone, fontSize: 8.0, isBold: true, isHidden: !showStatusDot, pulseDot: motionEffect == .pulse),
+                StudioFrameTextSlot(id: "title", kind: .text, label: "", value: baseTitle, customTone: nil, defaultTone: tone, fontSize: 11.5, isBold: true),
+                StudioFrameTextSlot(id: "ver", kind: .text, label: "", value: verVal, customTone: nil, defaultTone: .cyan, fontSize: 10.5, isBold: false),
+                StudioFrameTextSlot(id: "ping", kind: .text, label: "", value: pingVal, customTone: nil, defaultTone: .cyan, fontSize: 10.5, isBold: false),
+                StudioFrameTextSlot(id: "clock", kind: .text, label: "", value: "LIVE_CLOCK", customTone: nil, defaultTone: .neutral, fontSize: 10.5, isBold: false),
+                StudioFrameTextSlot(id: "stat_0", kind: .statPair, label: "ONL", value: "0", customTone: nil, defaultTone: .green, fontSize: 10.2, isBold: true),
+                StudioFrameTextSlot(id: "stat_1", kind: .statPair, label: "TK", value: "1", customTone: nil, defaultTone: .onColor, fontSize: 10.2, isBold: true),
+                StudioFrameTextSlot(id: "stat_2", kind: .statPair, label: "ĐƠN", value: "0", customTone: nil, defaultTone: .neutral, fontSize: 10.2, isBold: true),
+                StudioFrameTextSlot(id: "stat_3", kind: .statPair, label: "DV", value: "48/48", customTone: nil, defaultTone: .gold, fontSize: 10.2, isBold: true),
+                StudioFrameTextSlot(id: "stat_4", kind: .statPair, label: "THƯ", value: "0", customTone: nil, defaultTone: .muted, fontSize: 10.2, isBold: true)
+            ]
+
+        case .compactTwoTierRow, .coloredBanner:
+            defaults.append(StudioFrameTextSlot(id: "dot", kind: .dot, label: "Chấm", value: "", customTone: nil, defaultTone: tone, fontSize: 8.0, isBold: true, isHidden: !showStatusDot, pulseDot: motionEffect == .pulse))
+            defaults.append(StudioFrameTextSlot(id: "title", kind: .text, label: "", value: baseTitle, customTone: nil, defaultTone: frameKind == .coloredBanner ? tone : .onColor, fontSize: 12.2, isBold: true))
+            let subParts = baseSub.replacingOccurrences(of: "•", with: "·").split(separator: "·").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            if subParts.count > 1 {
+                for (i, sp) in subParts.enumerated() {
+                    defaults.append(StudioFrameTextSlot(id: "sub_\(i)", kind: .text, label: "", value: sp, customTone: nil, defaultTone: frameKind == .compactTwoTierRow ? .gold : .neutral, fontSize: 10.5, isBold: false))
+                }
+            } else {
+                defaults.append(StudioFrameTextSlot(id: "sub", kind: .text, label: "", value: baseSub, customTone: nil, defaultTone: frameKind == .compactTwoTierRow ? .gold : .neutral, fontSize: 10.5, isBold: false))
+            }
+
+        case .chipFilterRow:
+            let rawChips = baseTitle.split(separator: "|").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            let list = rawChips.isEmpty ? ["Tất cả", "Đang chạy", "Xong"] : rawChips
+            for (i, c) in list.enumerated() {
+                defaults.append(StudioFrameTextSlot(id: "chip_\(i)", kind: .text, label: "", value: c, customTone: nil, defaultTone: tone, fontSize: 10.8, isBold: true))
+            }
+
+        default:
+            defaults.append(StudioFrameTextSlot(id: "title", kind: .text, label: "", value: baseTitle, customTone: nil, defaultTone: frameKind == .actionButton ? tone : .onColor, fontSize: 12.5, isBold: true))
+            if frameSupportsSubSlot {
+                let effectiveSub = (frameKind == .statMetricCard && baseSub.isEmpty) ? "96 / 100" : baseSub
+                let subParts = effectiveSub.replacingOccurrences(of: "•", with: "·").split(separator: "·").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                if subParts.count > 1 {
+                    for (i, sp) in subParts.enumerated() {
+                        defaults.append(StudioFrameTextSlot(id: "sub_\(i)", kind: .text, label: "", value: sp, customTone: nil, defaultTone: frameKind == .statMetricCard ? tone : .muted, fontSize: 10.8, isBold: frameKind == .statMetricCard))
+                    }
+                } else {
+                    defaults.append(StudioFrameTextSlot(id: "sub", kind: .text, label: "", value: effectiveSub, customTone: nil, defaultTone: frameKind == .statMetricCard ? tone : .muted, fontSize: frameKind == .statMetricCard ? 13.5 : 10.8, isBold: frameKind == .statMetricCard))
+                }
+            }
+        }
+
+        let map = Dictionary(uniqueKeysWithValues: textSlots.map { ($0.id, $0) })
+        return defaults.map { def in
+            if var ov = map[def.id] {
+                ov.defaultTone = def.defaultTone
+                if def.id == "dot" {
+                    ov.isHidden = !showStatusDot || ov.isHidden
+                }
+                return ov
+            }
+            return def
+        }
     }
 
     func liquidAction(at index: Int) -> LiquidTabActionConfig {

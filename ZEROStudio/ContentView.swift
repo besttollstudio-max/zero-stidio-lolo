@@ -28,6 +28,8 @@ private func makeInnerPageTransition(effect: StudioPageEffect, isBack: Bool) -> 
         )
     case .fade:
         return .opacity
+    case .staggerLeft, .staggerRight, .staggerUp:
+        return .identity
     case .slideRight:
         return .asymmetric(
             insertion: .opacity.combined(with: .move(edge: isBack ? .leading : .trailing)),
@@ -94,6 +96,7 @@ struct LiveCanvasPieceView: View {
     let isSelected: Bool
     let isMovementLocked: Bool
     let isFullscreen: Bool
+    var highlightedSlotId: String? = nil
     @ObservedObject var store: CanvasStore
     let onSelect: () -> Void
     let onDragGuides: (Bool, Bool) -> Void
@@ -183,6 +186,7 @@ struct LiveCanvasPieceView: View {
                 isPreviewMode: isControlLive,
                 previewStartDate: store.liveClockSeed,
                 isExpanded: isExpandActive || isAccordionActive,
+                highlightedSlotId: (isSelected && !isFullscreen) ? highlightedSlotId : nil,
                 selectedChip: store.liveChipIndex[piece.id] ?? 0,
                 liquidPreviewPulse: store.liveLiquidPulseIds.contains(piece.id),
                 inputText: store.liveInputText[piece.id] ?? "",
@@ -418,6 +422,7 @@ struct ScrollParentContainerView: View {
     let isSelected: Bool
     let isCanvasLocked: Bool
     let isFullscreen: Bool
+    var highlightedSlotId: String? = nil
     @ObservedObject var store: CanvasStore
 
     @State private var dragDelta: CGSize = .zero
@@ -504,25 +509,35 @@ struct ScrollParentContainerView: View {
                             .allowsHitTesting(false)
                         }
 
+                        let ySorted = kids.sorted { $0.y < $1.y }
+                        let orderMap = Dictionary(uniqueKeysWithValues: ySorted.enumerated().map { ($0.element.id, $0.offset) })
                         ForEach(kids) { child in
-                            LiveCanvasPieceView(
-                                piece: child,
-                                maxContainerWidth: parent.width - 8,
-                                isSelected: store.selectedId == child.id,
-                                isMovementLocked: isFullscreen || isCanvasLocked || child.isLocked,
-                                isFullscreen: isFullscreen,
-                                store: store,
-                                onSelect: {
-                                    if store.selectedId != child.id {
-                                        StudioHaptics.soft()
-                                        store.selectedId = child.id
+                            StudioStaggerAppearWrapper(
+                                effect: lastTrans.effect,
+                                orderIndex: orderMap[child.id] ?? 0,
+                                totalCount: kids.count,
+                                triggerKey: curPageId ?? "__root__"
+                            ) {
+                                LiveCanvasPieceView(
+                                    piece: child,
+                                    maxContainerWidth: parent.width - 8,
+                                    isSelected: store.selectedId == child.id,
+                                    isMovementLocked: isFullscreen || isCanvasLocked || child.isLocked,
+                                    isFullscreen: isFullscreen,
+                                    highlightedSlotId: highlightedSlotId,
+                                    store: store,
+                                    onSelect: {
+                                        if store.selectedId != child.id {
+                                            StudioHaptics.soft()
+                                            store.selectedId = child.id
+                                        }
+                                    },
+                                    onDragGuides: { _, _ in },
+                                    onCommitPosition: { nx, ny in
+                                        store.commitPosition(id: child.id, x: nx, y: ny)
                                     }
-                                },
-                                onDragGuides: { _, _ in },
-                                onCommitPosition: { nx, ny in
-                                    store.commitPosition(id: child.id, x: nx, y: ny)
-                                }
-                            )
+                                )
+                            }
                         }
                     }
                     .frame(width: CGFloat(parent.width), height: contentH, alignment: .topLeading)
@@ -656,6 +671,13 @@ struct ContentView: View {
     @State private var liquidColorScope: Int = 0
     @State private var liquidEditTabIndex: Int = 0
     @State private var showLiquidGlassSettings: Bool = false
+    @State private var activeTextSlotId: String = "title"
+    @State private var showSlotTonePicker: Bool = false
+
+    private var activeHighlightedSlotId: String? {
+        guard showEditCompartment && isEditTabDrilledIn && activeEditTab == .text else { return nil }
+        return activeTextSlotId
+    }
     @State private var isCanvasLocked: Bool = false
     @State private var showClearAlert: Bool = false
 
@@ -727,40 +749,52 @@ struct ContentView: View {
                                 .allowsHitTesting(false)
                             }
 
+                            let ySortedMain = pagePieces.sorted { $0.y < $1.y }
+                            let mainOrderMap = Dictionary(uniqueKeysWithValues: ySortedMain.enumerated().map { ($0.element.id, $0.offset) })
+                            let pageKey = store.activeTabPageId ?? "__home_page__"
                             ForEach(pagePieces) { item in
-                                if item.pieceType == .frame && item.frameRole == .scrollParent {
-                                    ScrollParentContainerView(
-                                        parent: item,
-                                        isSelected: store.selectedId == item.id,
-                                        isCanvasLocked: isCanvasLocked,
-                                        isFullscreen: store.isFullscreenPreview,
-                                        store: store
-                                    )
-                                } else {
-                                    LiveCanvasPieceView(
-                                        piece: item,
-                                        maxContainerWidth: Double(fullGeo.size.width) - 16.0,
-                                        isSelected: store.selectedId == item.id,
-                                        isMovementLocked: isCanvasLocked || item.isLocked,
-                                        isFullscreen: store.isFullscreenPreview,
-                                        store: store,
-                                        onSelect: {
-                                            if store.selectedId != item.id {
-                                                StudioHaptics.soft()
-                                                store.selectedId = item.id
+                                StudioStaggerAppearWrapper(
+                                    effect: store.activeTabPageEffect,
+                                    orderIndex: mainOrderMap[item.id] ?? 0,
+                                    totalCount: pagePieces.count,
+                                    triggerKey: pageKey
+                                ) {
+                                    if item.pieceType == .frame && item.frameRole == .scrollParent {
+                                        ScrollParentContainerView(
+                                            parent: item,
+                                            isSelected: store.selectedId == item.id,
+                                            isCanvasLocked: isCanvasLocked,
+                                            isFullscreen: store.isFullscreenPreview,
+                                            highlightedSlotId: activeHighlightedSlotId,
+                                            store: store
+                                        )
+                                    } else {
+                                        LiveCanvasPieceView(
+                                            piece: item,
+                                            maxContainerWidth: Double(fullGeo.size.width) - 16.0,
+                                            isSelected: store.selectedId == item.id,
+                                            isMovementLocked: isCanvasLocked || item.isLocked,
+                                            isFullscreen: store.isFullscreenPreview,
+                                            highlightedSlotId: activeHighlightedSlotId,
+                                            store: store,
+                                            onSelect: {
+                                                if store.selectedId != item.id {
+                                                    StudioHaptics.soft()
+                                                    store.selectedId = item.id
+                                                }
+                                            },
+                                            onDragGuides: { gx, gy in
+                                                if showCenterGuideX != gx || showCenterGuideY != gy {
+                                                    showCenterGuideX = gx
+                                                    showCenterGuideY = gy
+                                                    if gx || gy { StudioHaptics.selection() }
+                                                }
+                                            },
+                                            onCommitPosition: { nx, ny in
+                                                store.commitPosition(id: item.id, x: nx, y: ny)
                                             }
-                                        },
-                                        onDragGuides: { gx, gy in
-                                            if showCenterGuideX != gx || showCenterGuideY != gy {
-                                                showCenterGuideX = gx
-                                                showCenterGuideY = gy
-                                                if gx || gy { StudioHaptics.selection() }
-                                            }
-                                        },
-                                        onCommitPosition: { nx, ny in
-                                            store.commitPosition(id: item.id, x: nx, y: ny)
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -798,8 +832,16 @@ struct ContentView: View {
 
                         // LAYER 3: Bottom Sheet & Dialog Overlay (Live preview + Direct canvas editing!)
                         if let ov = store.activeOverlay {
-                            tabOverlayStage(ov, in: fullGeo.size)
-                                .zIndex(1400)
+                            StudioTabOverlayStageView(
+                                ov: ov,
+                                canvasSize: fullGeo.size,
+                                isCanvasLocked: isCanvasLocked,
+                                highlightedSlotId: activeHighlightedSlotId,
+                                showEditCompartment: $showEditCompartment,
+                                store: store
+                            )
+                            .id("\(ov.pageId)_\(ov.kind.rawValue)_\(ov.isEditing)")
+                            .zIndex(1400)
                         }
                     }
 
@@ -914,6 +956,15 @@ struct ContentView: View {
                 store.flushSaveNow()
             }
         }
+        .onChange(of: store.selectedId) { _ in
+            showSlotTonePicker = false
+            if let sel = store.selectedPiece {
+                let slots = sel.resolvedSmartSlots
+                if let preferred = slots.first(where: { $0.id == "title" }) ?? slots.first {
+                    activeTextSlotId = preferred.id
+                }
+            }
+        }
         .sheet(isPresented: $showAddSheet) {
             AddPickerSheet(store: store)
         }
@@ -929,140 +980,6 @@ struct ContentView: View {
             }
             Button("Hủy", role: .cancel) {}
         }
-    }
-
-    // MARK: - Interactive Bottom Sheet & Dialog Overlay Stage (Live & Direct Editing)
-
-    @ViewBuilder
-    private func tabOverlayStage(_ ov: StudioTabOverlay, in canvasSize: CGSize) -> some View {
-        let box = store.overlayBoxSize(for: ov.kind)
-        let items = store.activeOverlayPieces
-        let cardTransition = makeInnerPageTransition(effect: ov.effect, isBack: false)
-        let isEditingMode = ov.isEditing && !store.isFullscreenPreview
-        let stageAlign: Alignment = {
-            switch ov.kind {
-            case .bottomSheet: return .bottom
-            case .dialog:      return .center
-            case .sideDrawer:  return .leading
-            case .popoverMenu: return .bottom
-            }
-        }()
-        let cardShape: StudioCornerRoundedShape = {
-            switch ov.kind {
-            case .bottomSheet:
-                return StudioCornerRoundedShape(radius: 24, corners: [.topLeft, .topRight])
-            case .sideDrawer:
-                return StudioCornerRoundedShape(radius: 22, corners: [.topRight, .bottomRight])
-            case .dialog, .popoverMenu:
-                return StudioCornerRoundedShape(radius: 20, corners: .allCorners)
-            }
-        }()
-        let emptyIcon: String = {
-            switch ov.kind {
-            case .bottomSheet: return "rectangle.bottomhalf.inset.filled"
-            case .dialog:      return "macwindow"
-            case .sideDrawer:  return "sidebar.left"
-            case .popoverMenu: return "rectangle.grid.1x2.fill"
-            }
-        }()
-
-        ZStack(alignment: stageAlign) {
-            Color.black.opacity(ov.kind == .popoverMenu ? 0.28 : (ov.kind == .dialog ? 0.56 : 0.46))
-                .ignoresSafeArea()
-                .onTapGesture {
-                    store.dismissKeyboard()
-                    if isEditingMode {
-                        if store.selectedId != nil {
-                            store.selectedId = nil
-                            showEditCompartment = false
-                        } else {
-                            store.exitTabScope()
-                        }
-                    } else {
-                        store.exitTabScope()
-                    }
-                }
-
-            ZStack(alignment: .topLeading) {
-                cardShape
-                    .fill(ZeroTheme.bgInner.opacity(0.97))
-                    .overlay(
-                        cardShape.strokeBorder(
-                            isEditingMode ? ZeroTheme.green.opacity(0.55) : ZeroTheme.borderOuter.opacity(0.85),
-                            lineWidth: isEditingMode ? 1.3 : 1.0
-                        )
-                    )
-                    .shadow(color: Color.black.opacity(0.55), radius: 22, y: ov.kind == .bottomSheet ? -6 : 10)
-
-                VStack(spacing: 4) {
-                    if ov.kind == .bottomSheet {
-                        Capsule()
-                            .fill(ZeroTheme.borderInner.opacity(0.85))
-                            .frame(width: 36, height: 4)
-                            .padding(.top, 9)
-                    }
-                    HStack {
-                        Text(ov.title)
-                            .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                            .foregroundColor(ZeroTheme.textPrimary)
-                        Spacer()
-                        Button(action: { store.exitTabScope() }) {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundColor(ZeroTheme.textMuted)
-                                .frame(width: 24, height: 24)
-                                .background(ZeroTheme.bgInput)
-                                .clipShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.top, ov.kind == .sideDrawer ? 54 : (ov.kind == .bottomSheet ? 2 : 12))
-                    Spacer()
-                }
-                .frame(width: box.width, height: box.height)
-                .allowsHitTesting(!isEditingMode || store.selectedId == nil)
-
-                if items.isEmpty && !store.isFullscreenPreview {
-                    VStack(spacing: 5) {
-                        Image(systemName: emptyIcon)
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(ZeroTheme.cyan.opacity(0.65))
-                        Text("Bấm + hoặc T để thêm vào \(ov.title)")
-                            .font(.system(size: 10, design: .monospaced))
-                            .foregroundColor(ZeroTheme.textMuted)
-                    }
-                    .position(x: box.width / 2.0, y: box.height * 0.54)
-                    .allowsHitTesting(false)
-                }
-
-                ForEach(items) { child in
-                    LiveCanvasPieceView(
-                        piece: child,
-                        maxContainerWidth: Double(box.width) - 16.0,
-                        isSelected: isEditingMode && store.selectedId == child.id,
-                        isMovementLocked: !isEditingMode || isCanvasLocked || child.isLocked,
-                        isFullscreen: !isEditingMode,
-                        store: store,
-                        onSelect: {
-                            if isEditingMode && store.selectedId != child.id {
-                                StudioHaptics.soft()
-                                store.selectedId = child.id
-                            }
-                        },
-                        onDragGuides: { _, _ in },
-                        onCommitPosition: { nx, ny in
-                            store.commitPosition(id: child.id, x: nx, y: ny)
-                        }
-                    )
-                }
-            }
-            .frame(width: box.width, height: box.height)
-            .clipShape(cardShape)
-            .padding(.bottom, ov.kind == .popoverMenu ? 94 : 0)
-            .transition(cardTransition)
-        }
-        .frame(width: canvasSize.width, height: canvasSize.height)
     }
 
     // MARK: - Floating Top Bar
@@ -1850,36 +1767,362 @@ struct ContentView: View {
                     }
                 }
             } else {
-                HStack(spacing: 7) {
-                    TextField("Chữ chính...", text: Binding(
-                        get: { sel.titleText },
-                        set: { v in
-                            store.updatePiece(sel.id) {
-                                $0.titleText = v
-                                if !v.isEmpty { $0.isCleanEmptyFrame = false }
-                            }
-                        }
-                    ))
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textWhite)
-                    .padding(.horizontal, 9).frame(height: 34)
-                    .background(ZeroTheme.bgInputActive)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                smartSplitFrameTextEditor(sel)
+            }
+        }
+    }
 
-                    TextField("Chữ phụ...", text: Binding(
-                        get: { sel.subText },
-                        set: { v in
-                            store.updatePiece(sel.id) {
-                                $0.subText = v
-                                if !v.isEmpty { $0.isCleanEmptyFrame = false }
+
+    // 1B. SMART-SPLIT 3-ROW COMPACT FRAME TEXT EDITOR ("Tách thông minh chấm ● · từng chữ · cụm dấu •")
+    @ViewBuilder
+    private func smartSplitFrameTextEditor(_ sel: CanvasPiece) -> some View {
+        let slots = sel.resolvedSmartSlots
+        if slots.isEmpty {
+            Text("Khung này không có ô chữ riêng.")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundColor(ZeroTheme.textMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            let activeSlot = slots.first(where: { $0.id == activeTextSlotId })
+                ?? slots.first(where: { $0.id == "title" })
+                ?? slots[0]
+            let hasHiddenAny = slots.contains { $0.isHidden } || !sel.showStatusDot
+
+            VStack(alignment: .leading, spacing: 8) {
+                // ROW 1: Horizontal smart-split pill strip
+                HStack(spacing: 6) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 5) {
+                            ForEach(slots) { sl in
+                                let on = (sl.id == activeSlot.id)
+                                Button(action: {
+                                    StudioHaptics.selection()
+                                    showSlotTonePicker = false
+                                    activeTextSlotId = sl.id
+                                }) {
+                                    HStack(spacing: 4) {
+                                        if sl.kind == .dot {
+                                            Circle()
+                                                .fill(on ? ZeroTheme.bgOuter : sl.displayTone.color)
+                                                .frame(width: 6.5, height: 6.5)
+                                        }
+                                        Text(sl.pillTitle)
+                                            .font(.system(size: 9.2, weight: on ? .bold : .medium, design: .monospaced))
+                                            .lineLimit(1)
+                                            .strikethrough(sl.isHidden, color: ZeroTheme.red)
+                                    }
+                                    .foregroundColor(on ? ZeroTheme.bgOuter : (sl.kind == .dot ? sl.displayTone.color : ZeroTheme.textPrimary))
+                                    .padding(.horizontal, 9.5).frame(height: 27)
+                                    .background(
+                                        on
+                                            ? ZeroTheme.cyan
+                                            : (sl.kind == .dot ? ZeroTheme.badgeGreenBg : ZeroTheme.bgOuter)
+                                    )
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule().stroke(
+                                            on ? ZeroTheme.cyan : (sl.kind == .dot ? sl.displayTone.color.opacity(0.55) : ZeroTheme.hairline),
+                                            lineWidth: 0.9
+                                        )
+                                    )
+                                    .opacity(sl.isHidden && !on ? 0.50 : 1.0)
+                                }
+                                .buttonStyle(.plain)
+                            }
+
+                            if sel.isCleanEmptyFrame {
+                                Button(action: {
+                                    if let newId = store.addCleanEmptyTextLine(pieceId: sel.id) {
+                                        activeTextSlotId = newId
+                                    }
+                                }) {
+                                    HStack(spacing: 3) {
+                                        Image(systemName: "plus").font(.system(size: 8.5, weight: .bold))
+                                        Text("Dòng").font(.system(size: 9.0, weight: .bold, design: .monospaced))
+                                    }
+                                    .foregroundColor(ZeroTheme.cyan)
+                                    .padding(.horizontal, 9).frame(height: 27)
+                                    .background(ZeroTheme.bgBtnPrimary)
+                                    .clipShape(Capsule())
+                                    .overlay(Capsule().stroke(ZeroTheme.cyan.opacity(0.5), lineWidth: 0.85))
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
-                    ))
-                    .font(.system(size: 11.5, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textPrimary)
-                    .padding(.horizontal, 9).frame(width: 112, height: 34)
-                    .background(ZeroTheme.bgInputActive)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }
+
+                    Text("\(slots.count) mục")
+                        .font(.system(size: 8.6, weight: .semibold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textMuted)
+                        .padding(.horizontal, 7).frame(height: 24)
+                        .background(ZeroTheme.bgOuter)
+                        .clipShape(Capsule())
+                }
+
+                // ROW 2: Direct input tailored strictly to the active slot
+                if activeSlot.kind == .dot {
+                    HStack(spacing: 6) {
+                        toggleChip(activeSlot.pulseDot ? "Nhấp nháy: BẬT" : "Đứng yên", active: activeSlot.pulseDot, color: ZeroTheme.green) {
+                            store.updateFrameTextSlot(pieceId: sel.id, slotId: activeSlot.id) { $0.pulseDot.toggle() }
+                        }
+                        toggleChip(sel.showStatusDot && !activeSlot.isHidden ? "Chấm: HIỆN" : "Chấm: ẨN", active: sel.showStatusDot && !activeSlot.isHidden, color: ZeroTheme.cyan) {
+                            store.toggleFrameStatusDot(pieceId: sel.id)
+                        }
+                        Spacer()
+                    }
+                } else if activeSlot.kind == .statPair {
+                    HStack(spacing: 7) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Nhãn cột")
+                                .font(.system(size: 8.5, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textMuted)
+                            TextField("ONL", text: Binding(
+                                get: { activeSlot.label },
+                                set: { v in store.updateFrameTextSlot(pieceId: sel.id, slotId: activeSlot.id) { $0.label = v } }
+                            ))
+                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                            .foregroundColor(ZeroTheme.textPrimary)
+                            .padding(.horizontal, 9).frame(height: 33)
+                            .background(ZeroTheme.bgInputActive)
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        }
+                        .frame(width: 102)
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Số / Chữ hiển thị")
+                                .font(.system(size: 8.5, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textMuted)
+                            HStack(spacing: 4) {
+                                TextField("0", text: Binding(
+                                    get: { activeSlot.value },
+                                    set: { v in store.updateFrameTextSlot(pieceId: sel.id, slotId: activeSlot.id) { $0.value = v } }
+                                ))
+                                .font(.system(size: 12.2, weight: .bold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textWhite)
+                                .tint(ZeroTheme.cyan)
+                                if !activeSlot.value.isEmpty {
+                                    Button(action: {
+                                        store.updateFrameTextSlot(pieceId: sel.id, slotId: activeSlot.id) { $0.value = "" }
+                                    }) {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .font(.system(size: 12))
+                                            .foregroundColor(ZeroTheme.textMuted)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.horizontal, 9).frame(height: 33)
+                            .background(ZeroTheme.bgInputActive)
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(ZeroTheme.cyan.opacity(0.6), lineWidth: 1))
+                        }
+                    }
+                } else {
+                    HStack(spacing: 6) {
+                        HStack(spacing: 4) {
+                            TextField(
+                                sel.isCleanEmptyFrame ? "Gõ chữ (không bung mẫu cũ)..." : "Nội dung chữ...",
+                                text: Binding(
+                                    get: { activeSlot.value == "LIVE_CLOCK" ? "" : activeSlot.value },
+                                    set: { v in store.updateFrameTextSlot(pieceId: sel.id, slotId: activeSlot.id) { $0.value = v } }
+                                )
+                            )
+                            .font(.system(size: 12.2, weight: .semibold, design: .monospaced))
+                            .foregroundColor(ZeroTheme.textWhite)
+                            .tint(ZeroTheme.cyan)
+                            if !activeSlot.value.isEmpty && activeSlot.value != "LIVE_CLOCK" {
+                                Button(action: {
+                                    store.updateFrameTextSlot(pieceId: sel.id, slotId: activeSlot.id) { $0.value = "" }
+                                }) {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.system(size: 12))
+                                        .foregroundColor(ZeroTheme.textMuted)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 10).frame(height: 34)
+                        .background(ZeroTheme.bgInputActive)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(ZeroTheme.cyan.opacity(0.6), lineWidth: 1))
+
+                        if activeSlot.id == "clock" {
+                            let isLiveClk = (activeSlot.value == "LIVE_CLOCK")
+                            toggleChip(isLiveClk ? "Giờ sống" : "Dùng giờ", active: isLiveClk, color: ZeroTheme.green) {
+                                store.updateFrameTextSlot(pieceId: sel.id, slotId: activeSlot.id) {
+                                    $0.value = isLiveClk ? "12:00:00" : "LIVE_CLOCK"
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ROW 3: Micro controls for ONLY this slot
+                HStack(spacing: 5.5) {
+                    Button(action: {
+                        StudioHaptics.selection()
+                        withAnimation(.easeOut(duration: 0.16)) { showSlotTonePicker.toggle() }
+                    }) {
+                        HStack(spacing: 4.5) {
+                            Circle().fill(activeSlot.displayTone.color).frame(width: 7.5, height: 7.5)
+                            Text(activeSlot.customTone?.title ?? "Theo khung")
+                                .font(.system(size: 9.0, weight: .bold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textPrimary)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 9).frame(height: 27)
+                        .background(ZeroTheme.bgInput)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(activeSlot.displayTone.color.opacity(0.6), lineWidth: 0.9))
+                    }
+                    .buttonStyle(.plain)
+
+                    if activeSlot.kind != .dot {
+                        HStack(spacing: 3) {
+                            Button(action: {
+                                StudioHaptics.selection()
+                                store.updateFrameTextSlot(pieceId: sel.id, slotId: activeSlot.id) {
+                                    $0.fontSize = max(8.0, $0.fontSize - 1.0)
+                                }
+                            }) {
+                                Image(systemName: "minus")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundColor(ZeroTheme.textWhite)
+                                    .frame(width: 21, height: 21)
+                                    .background(ZeroTheme.bgInput)
+                                    .clipShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+
+                            Text("\(Int(activeSlot.fontSize.rounded()))")
+                                .font(.system(size: 9.6, weight: .bold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundColor(ZeroTheme.cyan)
+                                .frame(minWidth: 20)
+
+                            Button(action: {
+                                StudioHaptics.selection()
+                                store.updateFrameTextSlot(pieceId: sel.id, slotId: activeSlot.id) {
+                                    $0.fontSize = min(28.0, $0.fontSize + 1.0)
+                                }
+                            }) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundColor(ZeroTheme.textWhite)
+                                    .frame(width: 21, height: 21)
+                                    .background(ZeroTheme.bgInput)
+                                    .clipShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 3).frame(height: 27)
+                        .background(ZeroTheme.bgOuter)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(ZeroTheme.hairline, lineWidth: 0.85))
+
+                        toggleChip("Đậm", active: activeSlot.isBold, color: ZeroTheme.green) {
+                            store.updateFrameTextSlot(pieceId: sel.id, slotId: activeSlot.id) { $0.isBold.toggle() }
+                        }
+                    }
+
+                    Spacer(minLength: 2)
+
+                    Button(action: {
+                        StudioHaptics.selection()
+                        if activeSlot.kind == .dot {
+                            store.toggleFrameStatusDot(pieceId: sel.id)
+                        } else {
+                            store.updateFrameTextSlot(pieceId: sel.id, slotId: activeSlot.id) { $0.isHidden.toggle() }
+                        }
+                    }) {
+                        let currentlyHidden = activeSlot.kind == .dot ? !sel.showStatusDot : activeSlot.isHidden
+                        Text(currentlyHidden ? "Hiện lại" : (activeSlot.kind == .statPair ? "Ẩn cột" : "Ẩn mục"))
+                            .font(.system(size: 9.1, weight: .bold, design: .monospaced))
+                            .foregroundColor(currentlyHidden ? ZeroTheme.bgOuter : ZeroTheme.red)
+                            .padding(.horizontal, 9.5).frame(height: 27)
+                            .background(currentlyHidden ? ZeroTheme.green : ZeroTheme.badgeRedBg)
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(currentlyHidden ? ZeroTheme.green : ZeroTheme.red.opacity(0.5), lineWidth: 0.85))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                // Inline compact color swatch strip when Color pill is tapped
+                if showSlotTonePicker {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 5) {
+                            Button(action: {
+                                StudioHaptics.selection()
+                                store.updateFrameTextSlot(pieceId: sel.id, slotId: activeSlot.id) { $0.customTone = nil }
+                                withAnimation(.easeOut(duration: 0.14)) { showSlotTonePicker = false }
+                            }) {
+                                Text("Mặc định")
+                                    .font(.system(size: 9.0, weight: activeSlot.customTone == nil ? .bold : .medium, design: .monospaced))
+                                    .foregroundColor(activeSlot.customTone == nil ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                                    .padding(.horizontal, 8.5).frame(height: 25)
+                                    .background(activeSlot.customTone == nil ? ZeroTheme.cyan : ZeroTheme.bgOuter)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+
+                            ForEach(StudioSemanticTone.allCases) { t in
+                                let on = (activeSlot.customTone == t)
+                                Button(action: {
+                                    StudioHaptics.selection()
+                                    store.updateFrameTextSlot(pieceId: sel.id, slotId: activeSlot.id) { $0.customTone = t }
+                                    withAnimation(.easeOut(duration: 0.14)) { showSlotTonePicker = false }
+                                }) {
+                                    HStack(spacing: 4) {
+                                        Circle().fill(t.color).frame(width: 7.5, height: 7.5)
+                                        Text(t.title)
+                                            .font(.system(size: 9.0, weight: on ? .bold : .medium, design: .monospaced))
+                                            .foregroundColor(on ? t.onSolidText : ZeroTheme.textPrimary)
+                                    }
+                                    .padding(.horizontal, 8.5).frame(height: 25)
+                                    .background(on ? t.color : ZeroTheme.bgOuter)
+                                    .clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .transition(.opacity)
+                }
+
+                // Compact Smart-Split Footer
+                if !sel.isCleanEmptyFrame {
+                    Rectangle().fill(ZeroTheme.hairline).frame(height: 1)
+                    HStack(spacing: 5) {
+                        if sel.frameHasStatusDot {
+                            toggleChip(sel.showStatusDot ? "Chấm: Bật" : "Chấm: Tắt", active: sel.showStatusDot, color: ZeroTheme.green) {
+                                store.toggleFrameStatusDot(pieceId: sel.id)
+                            }
+                        }
+                        if sel.frameUsesBulletSeparators {
+                            toggleChip(sel.showBulletSep ? "Dấu •: Bật" : "Dấu •: Tắt", active: sel.showBulletSep, color: ZeroTheme.cyan) {
+                                store.toggleFrameBulletSep(pieceId: sel.id)
+                            }
+                        }
+                        if hasHiddenAny {
+                            toggleChip("Hiện hết", active: false, color: ZeroTheme.amber) {
+                                store.showAllHiddenTextSlots(pieceId: sel.id)
+                            }
+                        }
+                        Spacer(minLength: 2)
+                        Button(action: {
+                            store.resetFrameToCleanEmpty(pieceId: sel.id)
+                            activeTextSlotId = "clean_0"
+                        }) {
+                            Text("Về trống")
+                                .font(.system(size: 8.8, weight: .semibold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textMuted)
+                                .padding(.horizontal, 9).frame(height: 25)
+                                .background(ZeroTheme.bgOuter)
+                                .clipShape(Capsule())
+                                .overlay(Capsule().stroke(ZeroTheme.hairline, lineWidth: 0.8))
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
         }
@@ -2611,6 +2854,7 @@ struct ContentView: View {
                                 switch mode {
                                 case .off:           return ZeroTheme.bgBtnMuted
                                 case .switchPage:    return ZeroTheme.green
+                                case .morphMenu:     return ZeroTheme.cyan
                                 case .bottomSheet:   return ZeroTheme.cyan
                                 case .dialog:        return ZeroTheme.purple
                                 case .sideDrawer:    return ZeroTheme.cyan
@@ -2634,7 +2878,7 @@ struct ContentView: View {
                                         cfg.effect = .slideUp
                                     } else if mode == .sideDrawer {
                                         cfg.effect = .slideLeft
-                                    } else if mode == .dialog || mode == .popoverMenu {
+                                    } else if mode == .dialog || mode == .popoverMenu || mode == .morphMenu {
                                         cfg.effect = .blurZoom
                                     }
                                 }
@@ -2656,9 +2900,17 @@ struct ContentView: View {
             // Row 4: Context controls (10 Transitions + Vào sửa, OR text input, OR target picker, OR counter test)
             if act.type.ownsPage {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Hiệu ứng")
-                        .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
-                        .foregroundColor(ZeroTheme.textMuted)
+                    HStack {
+                        Text(act.type == .morphMenu ? "Hiệu ứng mục bên trong" : "Hiệu ứng")
+                            .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
+                            .foregroundColor(ZeroTheme.textMuted)
+                        Spacer()
+                        if act.type.supportsTransparentShell {
+                            toggleChip("Không vỏ hộp", active: act.hideOverlayShell, color: ZeroTheme.green) {
+                                store.updateLiquidTabAction(barId: sel.id, tabIndex: safeIdx) { $0.hideOverlayShell.toggle() }
+                            }
+                        }
+                    }
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 5) {
@@ -2679,6 +2931,15 @@ struct ContentView: View {
                                 .buttonStyle(.plain)
                             }
                         }
+                    }
+                }
+
+                if act.type == .morphMenu {
+                    sizeSliderRow("Rộng menu", value: sel.morphMenuWidth, range: 160...340, step: 4, tint: ZeroTheme.cyan) { v in
+                        store.updatePiece(sel.id) { $0.morphMenuWidth = v }
+                    }
+                    sizeSliderRow("Cao menu", value: sel.morphMenuHeight, range: 120...420, step: 4, tint: ZeroTheme.green) { v in
+                        store.updatePiece(sel.id) { $0.morphMenuHeight = v }
                     }
                 }
 
@@ -2960,35 +3221,37 @@ struct ContentView: View {
             }
 
             // Hành động chạm cho khung thường
-            HStack(spacing: 5) {
-                ForEach(StudioTouchMode.allCases) { mode in
-                    let on = sel.touchMode == mode
-                    let activeBg: Color = {
-                        switch mode {
-                        case .off:         return ZeroTheme.bgBtnMuted
-                        case .expand:      return ZeroTheme.green
-                        case .openPage:    return ZeroTheme.cyan
-                        case .goBack:      return ZeroTheme.amber
-                        case .liquidGlass: return ZeroTheme.green
-                        }
-                    }()
-                    let activeFg: Color = (mode == .off) ? ZeroTheme.textWhite : ZeroTheme.bgOuter
-                    let activeStroke: Color = (mode == .off) ? ZeroTheme.borderInner : activeBg
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 5) {
+                    ForEach(StudioTouchMode.allCases) { mode in
+                        let on = sel.touchMode == mode
+                        let activeBg: Color = {
+                            switch mode {
+                            case .off:         return ZeroTheme.bgBtnMuted
+                            case .expand:      return ZeroTheme.green
+                            case .openPage:    return ZeroTheme.cyan
+                            case .morphMenu:   return ZeroTheme.purple
+                            case .goBack:      return ZeroTheme.amber
+                            case .liquidGlass: return ZeroTheme.green
+                            }
+                        }()
+                        let activeFg: Color = (mode == .off || mode == .morphMenu) ? ZeroTheme.textWhite : ZeroTheme.bgOuter
+                        let activeStroke: Color = (mode == .off) ? ZeroTheme.borderInner : activeBg
 
-                    Button(action: {
-                        store.setTouchMode(id: sel.id, mode: mode)
-                    }) {
-                        Text(mode.title)
-                            .font(.system(size: 9.1, weight: on ? .bold : .semibold, design: .monospaced))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.72)
-                            .foregroundColor(on ? activeFg : ZeroTheme.textPrimary)
-                            .frame(maxWidth: .infinity).frame(height: 30)
-                            .background(on ? activeBg : ZeroTheme.bgInput)
-                            .clipShape(Capsule())
-                            .overlay(Capsule().stroke(on ? activeStroke : ZeroTheme.hairline, lineWidth: 0.9))
+                        Button(action: {
+                            store.setTouchMode(id: sel.id, mode: mode)
+                        }) {
+                            Text(mode.title)
+                                .font(.system(size: 9.3, weight: on ? .bold : .semibold, design: .monospaced))
+                                .lineLimit(1)
+                                .foregroundColor(on ? activeFg : ZeroTheme.textPrimary)
+                                .padding(.horizontal, 11).frame(height: 30)
+                                .background(on ? activeBg : ZeroTheme.bgInput)
+                                .clipShape(Capsule())
+                                .overlay(Capsule().stroke(on ? activeStroke : ZeroTheme.hairline, lineWidth: 0.9))
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
 
@@ -3153,6 +3416,54 @@ struct ContentView: View {
                             .clipShape(Capsule())
                         }
                         .buttonStyle(ZeroScaleButtonStyle(scale: 0.94))
+                    }
+                }
+
+            case .morphMenu:
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("Chạm nút này sẽ nở phồng giọt kính thành Menu từ đúng điểm chạm & hút ngược vào nút khi đóng.")
+                        .font(.system(size: 9.3, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textMuted)
+
+                    sizeSliderRow("Rộng menu", value: sel.morphMenuWidth, range: 160...340, step: 4, tint: ZeroTheme.cyan) { v in
+                        store.updatePiece(sel.id) { $0.morphMenuWidth = v }
+                    }
+                    sizeSliderRow("Cao menu", value: sel.morphMenuHeight, range: 120...420, step: 4, tint: ZeroTheme.green) { v in
+                        store.updatePiece(sel.id) { $0.morphMenuHeight = v }
+                    }
+
+                    HStack(spacing: 6) {
+                        Button(action: {
+                            showEditCompartment = false
+                            isEditTabDrilledIn = false
+                            isPanelOpen = false
+                            store.openMorphMenu(for: sel, isEditing: true)
+                        }) {
+                            HStack(spacing: 5) {
+                                Text("Vào sửa Menu")
+                                Image(systemName: "arrow.right").font(.system(size: 9.5, weight: .bold))
+                            }
+                            .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                            .foregroundColor(ZeroTheme.bgOuter)
+                            .frame(maxWidth: .infinity).frame(height: 32)
+                            .background(ZeroTheme.cyan)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                        .buttonStyle(ZeroScaleButtonStyle(scale: 0.96))
+
+                        Button(action: {
+                            isPanelOpen = false
+                            store.openMorphMenu(for: sel, isEditing: false)
+                        }) {
+                            Text("Thử nở")
+                                .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.green)
+                                .padding(.horizontal, 14).frame(height: 32)
+                                .background(ZeroTheme.badgeGreenBg)
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(ZeroTheme.green.opacity(0.55), lineWidth: 0.9))
+                        }
+                        .buttonStyle(ZeroScaleButtonStyle(scale: 0.95))
                     }
                 }
 
@@ -3587,5 +3898,400 @@ private struct CustomLiquidGlassShellOverlay: View {
         .frame(width: width, height: height)
         .offset(x: edgeRubberX * 0.35)
         .animation(isDragging ? .interactiveSpring(response: 0.16, dampingFraction: 0.80) : springAnim, value: edgeRubberX)
+    }
+}
+
+
+// MARK: - Interactive Overlay Stage (Morph Menu Từ Đúng Nút · Lướt Nối Đuôi Bậc Thang · Không Vỏ Hộp!)
+
+private struct StudioTabOverlayStageView: View {
+    let ov: StudioTabOverlay
+    let canvasSize: CGSize
+    let isCanvasLocked: Bool
+    let highlightedSlotId: String?
+    @Binding var showEditCompartment: Bool
+    @ObservedObject var store: CanvasStore
+
+    @State private var isPresented: Bool = false
+    @State private var isDismissing: Bool = false
+
+    private var isEditingMode: Bool {
+        ov.isEditing && !store.isFullscreenPreview
+    }
+
+    private var hideShellVisual: Bool {
+        ov.hideShell && !isEditingMode && ov.kind != .morphMenu
+    }
+
+    private var boxSize: CGSize {
+        store.overlayBoxSize(for: ov)
+    }
+
+    private var morphTargetCenter: CGPoint {
+        let bw = boxSize.width
+        let bh = boxSize.height
+        let anc = ov.anchorPoint ?? CGPoint(x: canvasSize.width / 2.0, y: canvasSize.height * 0.48)
+
+        let desiredX: CGFloat
+        if anc.x > canvasSize.width * 0.62 {
+            desiredX = anc.x + ov.sourceSize.width / 2.0 - bw / 2.0
+        } else if anc.x < canvasSize.width * 0.38 {
+            desiredX = anc.x - ov.sourceSize.width / 2.0 + bw / 2.0
+        } else {
+            desiredX = anc.x
+        }
+        let cx = max(bw / 2.0 + 12.0, min(canvasSize.width - bw / 2.0 - 12.0, desiredX))
+
+        let desiredY: CGFloat
+        if anc.y < canvasSize.height * 0.46 {
+            desiredY = anc.y + ov.sourceSize.height / 2.0 + bh / 2.0 + 10.0
+        } else {
+            desiredY = anc.y - ov.sourceSize.height / 2.0 - bh / 2.0 - 10.0
+        }
+        let cy = max(bh / 2.0 + 62.0, min(canvasSize.height - bh / 2.0 - 34.0, desiredY))
+        return CGPoint(x: cx, y: cy)
+    }
+
+    private func triggerAnimatedDismiss() {
+        guard !isDismissing else { return }
+        if !isEditingMode && (ov.kind == .morphMenu || ov.effect.isStagger) {
+            isDismissing = true
+            StudioHaptics.light()
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                isPresented = false
+            }
+            let waitNs: UInt64 = ov.kind == .morphMenu ? 240_000_000 : 220_000_000
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: waitNs)
+                if store.activeOverlay?.pageId == ov.pageId {
+                    store.exitTabScope()
+                }
+            }
+        } else {
+            store.exitTabScope()
+        }
+    }
+
+    var body: some View {
+        let items = store.activeOverlayPieces
+        let ySorted = items.sorted { $0.y < $1.y }
+        let orderMap = Dictionary(uniqueKeysWithValues: ySorted.enumerated().map { ($0.element.id, $0.offset) })
+        let cardTransition = makeInnerPageTransition(effect: ov.effect, isBack: false)
+
+        if ov.kind == .morphMenu {
+            morphMenuBody(items: items, orderMap: orderMap)
+                .onAppear {
+                    if isEditingMode {
+                        isPresented = true
+                    } else {
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
+                            isPresented = true
+                        }
+                    }
+                }
+        } else {
+            standardOverlayBody(items: items, orderMap: orderMap, cardTransition: cardTransition)
+                .onAppear {
+                    if isEditingMode || !ov.effect.isStagger {
+                        isPresented = true
+                    } else {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.025) {
+                            isPresented = true
+                        }
+                    }
+                }
+        }
+    }
+
+    // MARK: - iOS 26 Morph Menu From Exact Button Anchor!
+
+    private func morphMenuBody(items: [CanvasPiece], orderMap: [String: Int]) -> some View {
+        let bw = boxSize.width
+        let bh = boxSize.height
+        let anc = ov.anchorPoint ?? CGPoint(x: canvasSize.width / 2.0, y: canvasSize.height * 0.48)
+        let target = morphTargetCenter
+        let startSX = max(0.14, min(0.55, ov.sourceSize.width / max(1, bw)))
+        let startSY = max(0.14, min(0.55, ov.sourceSize.height / max(1, bh)))
+        let curCenter = isPresented ? target : anc
+        let curSX: CGFloat = isPresented ? 1.0 : startSX
+        let curSY: CGFloat = isPresented ? 1.0 : startSY
+        let cardR: CGFloat = isPresented ? 24.0 : 34.0
+        let morphShape = RoundedRectangle(cornerRadius: cardR, style: .continuous)
+
+        return ZStack(alignment: .topLeading) {
+            Color.black.opacity(isPresented ? (isEditingMode ? 0.34 : 0.24) : 0.0)
+                .ignoresSafeArea()
+                .onTapGesture {
+                    store.dismissKeyboard()
+                    if isEditingMode && store.selectedId != nil {
+                        store.selectedId = nil
+                        showEditCompartment = false
+                    } else {
+                        triggerAnimatedDismiss()
+                    }
+                }
+                .animation(.easeOut(duration: 0.22), value: isPresented)
+
+            ZStack(alignment: .topLeading) {
+                morphShape
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 28/255, green: 32/255, blue: 42/255).opacity(0.95),
+                                Color(red: 18/255, green: 21/255, blue: 29/255).opacity(0.97)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .overlay(
+                        morphShape.strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    isEditingMode ? ZeroTheme.green.opacity(0.75) : Color.white.opacity(0.32),
+                                    Color.white.opacity(0.08),
+                                    Color.white.opacity(0.16)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: isEditingMode ? 1.3 : 1.0
+                        )
+                    )
+                    .shadow(color: Color.black.opacity(isPresented ? 0.52 : 0.15), radius: isPresented ? 24 : 6, y: isPresented ? 10 : 2)
+
+                ZStack(alignment: .topLeading) {
+                    if items.isEmpty && !store.isFullscreenPreview {
+                        VStack(spacing: 5) {
+                            Image(systemName: "ellipsis.circle.fill")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundColor(ZeroTheme.cyan.opacity(0.72))
+                            Text("Menu biến hình · Bấm + hoặc T thêm mục")
+                                .font(.system(size: 9.4, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textMuted)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 12)
+                        }
+                        .position(x: bw / 2.0, y: bh * 0.52)
+                        .allowsHitTesting(false)
+                    }
+
+                    ForEach(items) { child in
+                        LiveCanvasPieceView(
+                            piece: child,
+                            maxContainerWidth: Double(bw) - 14.0,
+                            isSelected: isEditingMode && store.selectedId == child.id,
+                            isMovementLocked: !isEditingMode || isCanvasLocked || child.isLocked,
+                            isFullscreen: !isEditingMode,
+                            highlightedSlotId: highlightedSlotId,
+                            store: store,
+                            onSelect: {
+                                if isEditingMode && store.selectedId != child.id {
+                                    StudioHaptics.soft()
+                                    store.selectedId = child.id
+                                }
+                            },
+                            onDragGuides: { _, _ in },
+                            onCommitPosition: { nx, ny in
+                                store.commitPosition(id: child.id, x: nx, y: ny)
+                            }
+                        )
+                        .modifier(StudioStaggerItemModifier(
+                            effect: ov.effect,
+                            orderIndex: orderMap[child.id] ?? 0,
+                            isVisible: isPresented,
+                            totalCount: items.count
+                        ))
+                    }
+                }
+                .opacity(isPresented ? 1.0 : 0.0)
+                .animation(.easeOut(duration: isPresented ? 0.22 : 0.12).delay(isPresented ? 0.08 : 0.0), value: isPresented)
+            }
+            .frame(width: bw, height: bh)
+            .clipShape(morphShape)
+            .overlay(alignment: .top) {
+                if isEditingMode {
+                    HStack(spacing: 5) {
+                        Text("Menu: \(ov.title)")
+                            .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                            .foregroundColor(ZeroTheme.bgOuter)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 9).padding(.vertical, 3.5)
+                    .background(ZeroTheme.green)
+                    .clipShape(Capsule())
+                    .offset(y: -14)
+                    .allowsHitTesting(false)
+                }
+            }
+            .scaleEffect(x: curSX, y: curSY, anchor: .center)
+            .opacity(isPresented ? 1.0 : 0.12)
+            .position(x: curCenter.x, y: curCenter.y)
+            .animation(.spring(response: 0.36, dampingFraction: 0.78), value: isPresented)
+        }
+        .frame(width: canvasSize.width, height: canvasSize.height)
+    }
+
+    // MARK: - Standard Overlays (BottomSheet · Dialog · SideDrawer · PopoverMenu + Transparent Shell & Stagger!)
+
+    private func standardOverlayBody(items: [CanvasPiece], orderMap: [String: Int], cardTransition: AnyTransition) -> some View {
+        let box = boxSize
+        let stageAlign: Alignment = {
+            switch ov.kind {
+            case .bottomSheet: return .bottom
+            case .dialog:      return .center
+            case .sideDrawer:  return .leading
+            case .popoverMenu: return .bottom
+            case .morphMenu:   return .center
+            }
+        }()
+        let cardShape: StudioCornerRoundedShape = {
+            switch ov.kind {
+            case .bottomSheet:
+                return StudioCornerRoundedShape(radius: 24, corners: [.topLeft, .topRight])
+            case .sideDrawer:
+                return StudioCornerRoundedShape(radius: 22, corners: [.topRight, .bottomRight])
+            case .dialog, .popoverMenu, .morphMenu:
+                return StudioCornerRoundedShape(radius: 20, corners: .allCorners)
+            }
+        }()
+        let emptyIcon: String = {
+            switch ov.kind {
+            case .bottomSheet: return "rectangle.bottomhalf.inset.filled"
+            case .dialog:      return "macwindow"
+            case .sideDrawer:  return "sidebar.left"
+            case .popoverMenu: return "rectangle.grid.1x2.fill"
+            case .morphMenu:   return "ellipsis.circle.fill"
+            }
+        }()
+
+        return ZStack(alignment: stageAlign) {
+            Color.black.opacity(hideShellVisual ? (isPresented ? 0.18 : 0.0) : (ov.kind == .popoverMenu ? 0.28 : (ov.kind == .dialog ? 0.56 : 0.46)))
+                .ignoresSafeArea()
+                .onTapGesture {
+                    store.dismissKeyboard()
+                    if isEditingMode {
+                        if store.selectedId != nil {
+                            store.selectedId = nil
+                            showEditCompartment = false
+                        } else {
+                            triggerAnimatedDismiss()
+                        }
+                    } else {
+                        triggerAnimatedDismiss()
+                    }
+                }
+                .animation(.easeOut(duration: 0.20), value: isPresented)
+
+            ZStack(alignment: .topLeading) {
+                if !hideShellVisual {
+                    cardShape
+                        .fill(ZeroTheme.bgInner.opacity(0.97))
+                        .overlay(
+                            cardShape.strokeBorder(
+                                isEditingMode ? ZeroTheme.green.opacity(0.55) : ZeroTheme.borderOuter.opacity(0.85),
+                                lineWidth: isEditingMode ? 1.3 : 1.0
+                            )
+                        )
+                        .shadow(color: Color.black.opacity(0.55), radius: 22, y: ov.kind == .bottomSheet ? -6 : 10)
+
+                    VStack(spacing: 4) {
+                        if ov.kind == .bottomSheet {
+                            Capsule()
+                                .fill(ZeroTheme.borderInner.opacity(0.85))
+                                .frame(width: 36, height: 4)
+                                .padding(.top, 9)
+                        }
+                        HStack {
+                            Text(ov.title)
+                                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textPrimary)
+                            if ov.hideShell && isEditingMode {
+                                Text("Trong suốt")
+                                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.green)
+                                    .padding(.horizontal, 6).padding(.vertical, 2)
+                                    .background(ZeroTheme.badgeGreenBg)
+                                    .clipShape(Capsule())
+                            }
+                            Spacer()
+                            Button(action: { triggerAnimatedDismiss() }) {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(ZeroTheme.textMuted)
+                                    .frame(width: 24, height: 24)
+                                    .background(ZeroTheme.bgInput)
+                                    .clipShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.top, ov.kind == .sideDrawer ? 54 : (ov.kind == .bottomSheet ? 2 : 12))
+                        Spacer()
+                    }
+                    .frame(width: box.width, height: box.height)
+                    .allowsHitTesting(!isEditingMode || store.selectedId == nil)
+                }
+
+                if items.isEmpty && !store.isFullscreenPreview {
+                    VStack(spacing: 5) {
+                        Image(systemName: emptyIcon)
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundColor(ZeroTheme.cyan.opacity(0.65))
+                        Text("Bấm + hoặc T để thêm vào \(ov.title)")
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundColor(ZeroTheme.textMuted)
+                    }
+                    .position(x: box.width / 2.0, y: box.height * 0.54)
+                    .allowsHitTesting(false)
+                }
+
+                ForEach(items) { child in
+                    LiveCanvasPieceView(
+                        piece: child,
+                        maxContainerWidth: Double(box.width) - 16.0,
+                        isSelected: isEditingMode && store.selectedId == child.id,
+                        isMovementLocked: !isEditingMode || isCanvasLocked || child.isLocked,
+                        isFullscreen: !isEditingMode,
+                        highlightedSlotId: highlightedSlotId,
+                        store: store,
+                        onSelect: {
+                            if isEditingMode && store.selectedId != child.id {
+                                StudioHaptics.soft()
+                                store.selectedId = child.id
+                            }
+                        },
+                        onDragGuides: { _, _ in },
+                        onCommitPosition: { nx, ny in
+                            store.commitPosition(id: child.id, x: nx, y: ny)
+                        }
+                    )
+                    .modifier(StudioStaggerItemModifier(
+                        effect: ov.effect,
+                        orderIndex: orderMap[child.id] ?? 0,
+                        isVisible: isPresented,
+                        totalCount: items.count
+                    ))
+                }
+            }
+            .frame(width: box.width, height: box.height)
+            .modifier(OverlayOptionalClipModifier(shouldClip: !hideShellVisual, shape: cardShape))
+            .padding(.bottom, ov.kind == .popoverMenu ? 94 : 0)
+            .transition(cardTransition)
+        }
+        .frame(width: canvasSize.width, height: canvasSize.height)
+    }
+}
+
+private struct OverlayOptionalClipModifier: ViewModifier {
+    let shouldClip: Bool
+    let shape: StudioCornerRoundedShape
+
+    func body(content: Content) -> some View {
+        if shouldClip {
+            content.clipShape(shape)
+        } else {
+            content
+        }
     }
 }

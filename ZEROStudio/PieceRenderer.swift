@@ -119,6 +119,7 @@ struct PureFramePieceView: View {
     var overrideHeight: CGFloat? = nil
     var isPreviewMode: Bool = false
     var isExpanded: Bool = false
+    var highlightedSlotId: String? = nil
     var selectedChip: Int = 0
     var liquidPreviewPulse: Bool = false
     var inputText: String = ""
@@ -153,51 +154,182 @@ struct PureFramePieceView: View {
     private var title: String { piece.titleText.isEmpty ? piece.frameKind.defaultTitleText : piece.titleText }
     private var sub: String { piece.subText }
 
+    private var resolvedSlots: [StudioFrameTextSlot] {
+        piece.resolvedSmartSlots
+    }
+
+    private func slot(by id: String) -> StudioFrameTextSlot? {
+        resolvedSlots.first(where: { $0.id == id })
+    }
+
+    private func resolvedSlotColor(_ sl: StudioFrameTextSlot?, fallback: Color) -> Color {
+        if let custom = sl?.customTone {
+            return custom.color
+        }
+        return fallback
+    }
+
+    private var hasCleanTypedLines: Bool {
+        guard piece.isCleanEmptyFrame else { return false }
+        return resolvedSlots.contains { !$0.isHidden && !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    @ViewBuilder
+    private func cleanEmptyLinesView(alignment: Alignment = .leading) -> some View {
+        let lines = resolvedSlots.filter { !$0.isHidden && !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if !lines.isEmpty {
+            VStack(alignment: alignment == .center ? .center : .leading, spacing: 3) {
+                ForEach(lines) { sl in
+                    let isHi = (highlightedSlotId == sl.id)
+                    Text(sl.value)
+                        .font(.system(size: CGFloat(max(8, min(32, sl.fontSize))), weight: sl.isBold ? .bold : .regular, design: .monospaced))
+                        .foregroundColor(sl.customTone?.color ?? ZeroTheme.textWhite)
+                        .lineLimit(2)
+                        .padding(.horizontal, isHi ? 5.5 : 0)
+                        .padding(.vertical, isHi ? 2 : 0)
+                        .background(isHi ? ZeroTheme.badgeCyanBg.opacity(0.92) : Color.clear)
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .stroke(isHi ? ZeroTheme.cyan : Color.clear, lineWidth: 1.15)
+                        )
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func smartTextView(_ id: String, fallback: String, fallbackColor: Color, fallbackSize: CGFloat, fallbackBold: Bool, lines: Int = 1) -> some View {
+        let sl = slot(by: id)
+        if !(sl?.isHidden ?? false) {
+            let txt = sl?.value ?? fallback
+            let col = resolvedSlotColor(sl, fallback: fallbackColor)
+            let sz = CGFloat(max(8, min(30, sl?.fontSize ?? Double(fallbackSize))))
+            let bld = sl?.isBold ?? fallbackBold
+            let isHi = (highlightedSlotId == id)
+
+            if !txt.isEmpty {
+                Group {
+                    if txt == "LIVE_CLOCK" {
+                        LiveClockLabel(live: isPreviewMode)
+                            .font(.system(size: sz, weight: bld ? .bold : .regular, design: .monospaced))
+                            .foregroundColor(col)
+                    } else {
+                        Text(txt)
+                            .font(.system(size: sz, weight: bld ? .bold : .regular, design: .monospaced))
+                            .foregroundColor(col)
+                    }
+                }
+                .lineLimit(lines)
+                .minimumScaleFactor(0.75)
+                .padding(.horizontal, isHi ? 5.5 : 0)
+                .padding(.vertical, isHi ? 2 : 0)
+                .background(isHi ? ZeroTheme.badgeCyanBg.opacity(0.92) : Color.clear)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .stroke(isHi ? ZeroTheme.cyan : Color.clear, lineWidth: 1.15)
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func smartDotView(size: CGFloat, livePulseDefault: Bool) -> some View {
+        let sl = slot(by: "dot")
+        let visible = piece.showStatusDot && !(sl?.isHidden ?? false)
+        if visible {
+            let dotCol = resolvedSlotColor(sl, fallback: accent)
+            let pulse = sl?.pulseDot ?? livePulseDefault
+            let isHi = (highlightedSlotId == "dot")
+            LivePulseDot(color: dotCol, size: size, active: isPreviewMode && pulse)
+                .padding(isHi ? 4 : 0)
+                .background(isHi ? ZeroTheme.badgeGreenBg.opacity(0.92) : Color.clear)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .stroke(isHi ? ZeroTheme.green : Color.clear, lineWidth: 1.15)
+                )
+        }
+    }
+
+    @ViewBuilder
+    private func smartSubRowView(fallbackColor: Color, fallbackSize: CGFloat, lines: Int = 1) -> some View {
+        let multiSubs = resolvedSlots.filter { $0.id.hasPrefix("sub_") && !$0.isHidden && !$0.value.isEmpty }
+        if !multiSubs.isEmpty {
+            HStack(spacing: 4) {
+                ForEach(Array(multiSubs.enumerated()), id: \.element.id) { idx, sl in
+                    if idx > 0 && piece.showBulletSep {
+                        Text("·")
+                            .font(.system(size: fallbackSize, design: .monospaced))
+                            .foregroundColor(ZeroTheme.textMuted)
+                    }
+                    smartTextView(sl.id, fallback: sl.value, fallbackColor: fallbackColor, fallbackSize: fallbackSize, fallbackBold: sl.isBold, lines: 1)
+                }
+            }
+        } else {
+            smartTextView("sub", fallback: sub, fallbackColor: fallbackColor, fallbackSize: fallbackSize, fallbackBold: false, lines: lines)
+        }
+    }
+
     var body: some View {
         let emptyShell = piece.isCleanEmptyFrame
 
         Group {
             switch piece.frameKind {
 
-            // 1. THANH TRẠNG THÁI 2 TẦNG (Sạch gọn, bung mượt qua mục Chạm -> Bung khung)
+            // 1. THANH TRẠNG THÁI 2 TẦNG (Tách thông minh 10 mục độc lập)
             case .statusStrip2Tier:
                 VStack(spacing: 0) {
-                    if !emptyShell {
+                    if emptyShell {
+                        if hasCleanTypedLines {
+                            cleanEmptyLinesView()
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 10)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    } else {
+                        let rightIds = ["ver", "ping", "clock"]
+                        let visibleRight = rightIds.compactMap { id -> StudioFrameTextSlot? in
+                            guard let sl = slot(by: id), !sl.isHidden, !sl.value.isEmpty else { return nil }
+                            return sl
+                        }
+
                         HStack(spacing: 6) {
-                            LivePulseDot(color: accent, size: 7.5, active: isPreviewMode && piece.motionEffect == .pulse)
-                            Text(title)
-                                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                                .foregroundColor(accent)
-                                .lineLimit(1)
+                            smartDotView(size: 7.5, livePulseDefault: piece.motionEffect == .pulse)
+                            smartTextView("title", fallback: title, fallbackColor: accent, fallbackSize: 11.5, fallbackBold: true)
                             Spacer(minLength: 4)
-                            HStack(spacing: 4) {
-                                Text(sub.isEmpty ? "v1.0 · 343ms" : sub)
-                                    .foregroundColor(ZeroTheme.cyan)
-                                Text("·").foregroundColor(ZeroTheme.textMuted)
-                                LiveClockLabel(live: isPreviewMode)
+                            if !visibleRight.isEmpty {
+                                HStack(spacing: 4) {
+                                    ForEach(Array(visibleRight.enumerated()), id: \.element.id) { idx, sl in
+                                        if idx > 0 && piece.showBulletSep {
+                                            Text("·")
+                                                .font(.system(size: 10.5, design: .monospaced))
+                                                .foregroundColor(ZeroTheme.textMuted)
+                                        }
+                                        smartTextView(sl.id, fallback: sl.value, fallbackColor: sl.defaultTone.color, fallbackSize: 10.5, fallbackBold: sl.isBold)
+                                    }
+                                }
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
                             }
-                            .font(.system(size: 10.5, design: .monospaced))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
 
-                        Rectangle().fill(ZeroTheme.hairline).frame(height: 1).padding(.horizontal, 10)
+                        let statSlots = resolvedSlots.filter { $0.kind == .statPair && !$0.isHidden }
+                        if !statSlots.isEmpty {
+                            Rectangle().fill(ZeroTheme.hairline).frame(height: 1).padding(.horizontal, 10)
 
-                        HStack(spacing: 0) {
-                            miniStat("ONL", "0", ZeroTheme.green)
-                            statSep
-                            miniStat("TK", "1", ZeroTheme.textWhite)
-                            statSep
-                            miniStat("ĐƠN", "0", ZeroTheme.textPrimary)
-                            statSep
-                            miniStat("DV", "48/48", ZeroTheme.gold)
-                            statSep
-                            miniStat("THƯ", "0", ZeroTheme.textMuted)
+                            HStack(spacing: 0) {
+                                ForEach(Array(statSlots.enumerated()), id: \.element.id) { idx, sl in
+                                    if idx > 0 { statSep }
+                                    miniStatSlot(sl)
+                                }
+                            }
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 7)
                         }
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 7)
 
                         Capsule()
                             .fill(isExpanded ? ZeroTheme.cyan.opacity(0.75) : ZeroTheme.borderInner.opacity(0.6))
@@ -209,24 +341,28 @@ struct PureFramePieceView: View {
                 .frame(width: w, height: h, alignment: .top)
                 .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInner), border: isExpanded ? accent.opacity(customBorderActive ? 1.0 : 0.65) : resolvedBorder(ZeroTheme.borderInner.opacity(0.65))))
 
-            // 2. THẺ CHỨA + TIÊU ĐỀ CON (QUẢN LÝ SERVER | ↻ Đồng bộ)
+            // 2. THẺ CHỨA + TIÊU ĐỀ CON
             case .sectionContainer:
                 VStack(spacing: 0) {
-                    if !emptyShell {
+                    if emptyShell {
+                        if hasCleanTypedLines {
+                            cleanEmptyLinesView()
+                                .padding(.horizontal, 13)
+                                .padding(.top, 11)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    } else {
                         HStack(spacing: 8) {
-                            Text(title)
-                                .font(.system(size: 11.8, weight: .bold, design: .monospaced))
-                                .foregroundColor(ZeroTheme.textMuted)
-                                .lineLimit(1)
+                            smartTextView("title", fallback: title, fallbackColor: ZeroTheme.textMuted, fallbackSize: 11.8, fallbackBold: true)
                             Spacer(minLength: 4)
-                            if !sub.isEmpty {
+                            let hasSub = resolvedSlots.contains { ($0.id == "sub" || $0.id.hasPrefix("sub_")) && !$0.isHidden && !$0.value.isEmpty }
+                            if hasSub {
                                 HStack(spacing: 4) {
                                     Image(systemName: "arrow.clockwise")
                                         .font(.system(size: 10, weight: .semibold))
-                                    Text(sub)
-                                        .font(.system(size: 10.8, weight: .medium, design: .monospaced))
+                                        .foregroundColor(ZeroTheme.textMuted)
+                                    smartSubRowView(fallbackColor: ZeroTheme.textMuted, fallbackSize: 10.8)
                                 }
-                                .foregroundColor(ZeroTheme.textMuted)
                             }
                         }
                         .padding(.horizontal, 13)
@@ -240,7 +376,7 @@ struct PureFramePieceView: View {
                 .frame(width: w, height: h)
                 .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInner), border: resolvedBorder(ZeroTheme.borderInner.opacity(0.65))))
 
-            // 3. ĐƯỜNG GẠCH NGĂN (Tự chuyển vạch đứng nếu Cao > Rộng!)
+            // 3. ĐƯỜNG GẠCH NGĂN
             case .dividerLine:
                 Group {
                     if h > w {
@@ -255,7 +391,7 @@ struct PureFramePieceView: View {
                 }
                 .frame(width: w, height: h)
 
-            // 3B. THANH TÁC VỤ KÍNH LỎNG (LIQUID GLASS TAB BAR — 2-5 NÚT, TRƯỢT LÒ XO, KHÔNG DẤU TRÒN TAY)
+            // 3B. THANH TÁC VỤ KÍNH LỎNG
             case .liquidTabBar:
                 LiquidGlassTabBarView(
                     piece: piece,
@@ -274,60 +410,45 @@ struct PureFramePieceView: View {
                     onCommit: onCommitLiquidTab
                 )
 
-            // 4. DÒNG VẠCH MÀU BÊN TRÁI (Menu 9 mục & 8 nền tảng dịch vụ)
+            // 4. DÒNG VẠCH MÀU BÊN TRÁI
             case .accentBarRow:
                 HStack(spacing: 10) {
                     RoundedRectangle(cornerRadius: 2, style: .continuous)
                         .fill(accent.opacity(0.88))
                         .frame(width: 2.5, height: max(16, min(24, h * 0.48)))
 
-                    if !emptyShell {
-                        Text(title)
-                            .font(.system(size: 13, weight: .medium, design: .monospaced))
-                            .foregroundColor(ZeroTheme.textPrimary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-
-                        Spacer(minLength: 4)
-
-                        if !sub.isEmpty {
-                            Text(sub)
-                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                .foregroundColor(ZeroTheme.textMuted)
-                                .lineLimit(1)
+                    if emptyShell {
+                        if hasCleanTypedLines {
+                            cleanEmptyLinesView()
                         }
-
+                        Spacer(minLength: 0)
+                    } else {
+                        smartTextView("title", fallback: title, fallbackColor: ZeroTheme.textPrimary, fallbackSize: 13, fallbackBold: false)
+                        Spacer(minLength: 4)
+                        smartSubRowView(fallbackColor: ZeroTheme.textMuted, fallbackSize: 11)
                         Image(systemName: "chevron.right")
                             .font(.system(size: 10.5, weight: .semibold))
                             .foregroundColor(ZeroTheme.textMuted.opacity(0.85))
-                    } else {
-                        Spacer(minLength: 0)
                     }
                 }
                 .padding(.horizontal, 11)
                 .frame(width: w, height: h)
                 .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInput), border: resolvedBorder(ZeroTheme.hairline)))
 
-            // 5. DÒNG 2 TẦNG GỌN (48 mục con dịch vụ: chấm xanh + tên + giá vàng + nút BẬT/TẮT sống)
+            // 5. DÒNG 2 TẦNG GỌN
             case .compactTwoTierRow:
                 HStack(spacing: 9) {
-                    Circle()
-                        .fill(piece.isToggledOn ? accent : ZeroTheme.textMuted)
-                        .frame(width: 7.5, height: 7.5)
+                    if emptyShell {
+                        if hasCleanTypedLines {
+                            cleanEmptyLinesView()
+                        }
+                        Spacer(minLength: 0)
+                    } else {
+                        smartDotView(size: 7.5, livePulseDefault: false)
 
-                    if !emptyShell {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(title)
-                                .font(.system(size: 12.2, weight: .semibold, design: .monospaced))
-                                .foregroundColor(piece.isToggledOn ? ZeroTheme.textWhite : ZeroTheme.textMuted)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                            if !sub.isEmpty {
-                                Text(sub)
-                                    .font(.system(size: 10.5, design: .monospaced))
-                                    .foregroundColor(ZeroTheme.gold)
-                                    .lineLimit(1)
-                            }
+                            smartTextView("title", fallback: title, fallbackColor: piece.isToggledOn ? ZeroTheme.textWhite : ZeroTheme.textMuted, fallbackSize: 12.2, fallbackBold: true)
+                            smartSubRowView(fallbackColor: ZeroTheme.gold, fallbackSize: 10.5)
                         }
 
                         Spacer(minLength: 4)
@@ -345,40 +466,34 @@ struct PureFramePieceView: View {
                         } else {
                             pillLabel
                         }
-                    } else {
-                        Spacer(minLength: 0)
                     }
                 }
                 .padding(.horizontal, 11)
                 .frame(width: w, height: h)
                 .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInput), border: resolvedBorder(ZeroTheme.hairline)))
 
-            // 6. DÒNG XỔ MỞ RỘNG (ACCORDION — Thẻ tài khoản vip / Thẻ thư BOT-01)
+            // 6. DÒNG XỔ MỞ RỘNG (ACCORDION)
             case .accordionRow:
                 let open = isPreviewMode && isExpanded && piece.touchMode != .expand
                 let boxH = open ? max(h + 92, 146) : h
                 VStack(spacing: 0) {
                     let headerContent = HStack(spacing: 8) {
-                        Circle()
-                            .fill(accent)
-                            .frame(width: 8, height: 8)
-                        if !emptyShell {
-                            Text(title)
-                                .font(.system(size: 12.5, weight: .bold, design: .monospaced))
-                                .foregroundColor(ZeroTheme.textWhite)
-                                .lineLimit(1)
-                            Spacer(minLength: 4)
-                            if !sub.isEmpty {
-                                Text(sub)
-                                    .font(.system(size: 11.8, weight: .bold, design: .monospaced))
-                                    .foregroundColor(ZeroTheme.gold)
+                        if emptyShell {
+                            if hasCleanTypedLines {
+                                cleanEmptyLinesView()
                             }
-                        } else {
                             Spacer(minLength: 0)
+                        } else {
+                            Circle()
+                                .fill(accent)
+                                .frame(width: 8, height: 8)
+                            smartTextView("title", fallback: title, fallbackColor: ZeroTheme.textWhite, fallbackSize: 12.5, fallbackBold: true)
+                            Spacer(minLength: 4)
+                            smartSubRowView(fallbackColor: ZeroTheme.gold, fallbackSize: 11.8)
+                            Image(systemName: open ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundColor(ZeroTheme.textMuted)
                         }
-                        Image(systemName: open ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundColor(ZeroTheme.textMuted)
                     }
                     .padding(.horizontal, 11)
                     .frame(height: h)
@@ -429,22 +544,18 @@ struct PureFramePieceView: View {
                 .frame(width: w, height: boxH, alignment: .top)
                 .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInput), border: open ? accent.opacity(customBorderActive ? 1.0 : 0.55) : resolvedBorder(ZeroTheme.hairline)))
 
-            // 7. THẺ BANNER VIỀN MÀU (SERVER ONLINE / Quy tắc cứng xanh lá)
+            // 7. THẺ BANNER VIỀN MÀU
             case .coloredBanner:
                 HStack(spacing: 9) {
-                    LivePulseDot(color: accent, size: 8.5, active: isPreviewMode && piece.motionEffect == .pulse)
-                    if !emptyShell {
+                    if emptyShell {
+                        if hasCleanTypedLines {
+                            cleanEmptyLinesView()
+                        }
+                    } else {
+                        smartDotView(size: 8.5, livePulseDefault: piece.motionEffect == .pulse)
                         VStack(alignment: .leading, spacing: 2.5) {
-                            Text(title)
-                                .font(.system(size: 12.5, weight: .bold, design: .monospaced))
-                                .foregroundColor(accent)
-                                .lineLimit(1)
-                            if !sub.isEmpty {
-                                Text(sub)
-                                    .font(.system(size: 10.2, design: .monospaced))
-                                    .foregroundColor(ZeroTheme.textMuted)
-                                    .lineLimit(2)
-                            }
+                            smartTextView("title", fallback: title, fallbackColor: accent, fallbackSize: 12.5, fallbackBold: true)
+                            smartSubRowView(fallbackColor: ZeroTheme.textMuted, fallbackSize: 10.2, lines: 2)
                         }
                     }
                     Spacer(minLength: 0)
@@ -453,20 +564,18 @@ struct PureFramePieceView: View {
                 .frame(width: w, height: h)
                 .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(softBg.opacity(0.55)), border: customBorderActive ? accent.opacity(0.9) : accent.opacity(0.42)))
 
-            // 8. THẺ CHỈ SỐ & TIẾN ĐỘ (Điểm an toàn / 4 ô thống kê / Thẻ Bot)
+            // 8. THẺ CHỈ SỐ & TIẾN ĐỘ
             case .statMetricCard:
                 VStack(alignment: .leading, spacing: 8) {
-                    if !emptyShell {
+                    if emptyShell {
+                        if hasCleanTypedLines {
+                            cleanEmptyLinesView()
+                        }
+                    } else {
                         HStack {
-                            Text(title)
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                .foregroundColor(ZeroTheme.textMuted)
-                                .lineLimit(1)
+                            smartTextView("title", fallback: title, fallbackColor: ZeroTheme.textMuted, fallbackSize: 10, fallbackBold: true)
                             Spacer(minLength: 4)
-                            Text(sub.isEmpty ? "96 / 100" : sub)
-                                .font(.system(size: 13.5, weight: .bold, design: .monospaced))
-                                .monospacedDigit()
-                                .foregroundColor(accent)
+                            smartSubRowView(fallbackColor: accent, fallbackSize: 13.5)
                         }
                         AnimatedProgressBar(color: accent, animate: isPreviewMode && piece.motionEffect == .progressRun)
                     }
@@ -476,17 +585,18 @@ struct PureFramePieceView: View {
                 .frame(width: w, height: h)
                 .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInput), border: customBorderActive ? accent.opacity(0.9) : accent.opacity(0.35)))
 
-            // 9. KHUNG MÀN TRỐNG (Icon giữa + chữ mờ)
+            // 9. KHUNG MÀN TRỐNG
             case .emptyStateCard:
                 VStack(spacing: 6) {
-                    if !emptyShell {
+                    if emptyShell {
+                        if hasCleanTypedLines {
+                            cleanEmptyLinesView(alignment: .center)
+                        }
+                    } else {
                         Image(systemName: piece.iconSymbol.isEmpty ? "tray.fill" : piece.iconSymbol)
                             .font(.system(size: 19))
                             .foregroundColor(piece.tone == .muted ? ZeroTheme.textMuted : accent)
-                        Text(title)
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundColor(ZeroTheme.textMuted)
-                            .lineLimit(2)
+                        smartTextView("title", fallback: title, fallbackColor: ZeroTheme.textMuted, fallbackSize: 11, fallbackBold: false, lines: 2)
                             .multilineTextAlignment(.center)
                     }
                 }
@@ -494,22 +604,25 @@ struct PureFramePieceView: View {
                 .frame(width: w, height: h)
                 .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInput.opacity(0.65)), border: resolvedBorder(ZeroTheme.hairline)))
 
-            // 10. THANH TÌM KIẾM (Kính lúp + gõ sống)
+            // 10. THANH TÌM KIẾM
             case .searchBar:
                 HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundColor(ZeroTheme.textMuted)
-                    if isPreviewMode && !piece.isDisabled, let onCh = onChangeInput {
-                        TextField(emptyShell ? "" : title, text: Binding(get: { inputText }, set: onCh))
+                    if !emptyShell {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundColor(ZeroTheme.textMuted)
+                    }
+                    if emptyShell {
+                        if hasCleanTypedLines {
+                            cleanEmptyLinesView()
+                        }
+                    } else if isPreviewMode && !piece.isDisabled, let onCh = onChangeInput {
+                        TextField(slot(by: "title")?.value ?? title, text: Binding(get: { inputText }, set: onCh))
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundColor(ZeroTheme.textWhite)
                             .tint(ZeroTheme.cyan)
-                    } else if !emptyShell {
-                        Text(title)
-                            .font(.system(size: 12, design: .monospaced))
-                            .foregroundColor(ZeroTheme.textMuted)
-                            .lineLimit(1)
+                    } else {
+                        smartTextView("title", fallback: title, fallbackColor: ZeroTheme.textMuted, fallbackSize: 12, fallbackBold: false)
                     }
                     Spacer(minLength: 0)
                 }
@@ -517,39 +630,45 @@ struct PureFramePieceView: View {
                 .frame(width: w, height: h)
                 .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInput), border: resolvedBorder(ZeroTheme.hairline)))
 
-            // 11. Ô NHẬP 1 DÒNG (Có nút Dán / đơn vị bên phải)
+            // 11. Ô NHẬP 1 DÒNG
             case .singleInput:
                 HStack(spacing: 8) {
-                    if isPreviewMode && !piece.isDisabled, let onCh = onChangeInput {
-                        TextField(emptyShell ? "" : title, text: Binding(get: { inputText }, set: onCh))
+                    if emptyShell {
+                        if hasCleanTypedLines {
+                            cleanEmptyLinesView()
+                        }
+                    } else if isPreviewMode && !piece.isDisabled, let onCh = onChangeInput {
+                        TextField(slot(by: "title")?.value ?? title, text: Binding(get: { inputText }, set: onCh))
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundColor(ZeroTheme.textWhite)
                             .tint(ZeroTheme.cyan)
-                    } else if !emptyShell {
-                        Text(title)
-                            .font(.system(size: 12, design: .monospaced))
-                            .foregroundColor(ZeroTheme.textMuted)
-                            .lineLimit(1)
+                    } else {
+                        smartTextView("title", fallback: title, fallbackColor: ZeroTheme.textMuted, fallbackSize: 12, fallbackBold: false)
                     }
                     Spacer(minLength: 4)
-                    if !emptyShell && !sub.isEmpty {
-                        Text(sub)
-                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                            .foregroundColor(ZeroTheme.cyan)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(ZeroTheme.badgeCyanBg)
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    if !emptyShell {
+                        let subSl = slot(by: "sub")
+                        if !(subSl?.isHidden ?? false) && !(subSl?.value ?? sub).isEmpty {
+                            smartTextView("sub", fallback: sub, fallbackColor: ZeroTheme.cyan, fallbackSize: 10.5, fallbackBold: true)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(ZeroTheme.badgeCyanBg)
+                                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        }
                     }
                 }
                 .padding(.horizontal, 10)
                 .frame(width: w, height: h)
                 .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInputActive), border: resolvedBorder(ZeroTheme.hairline)))
 
-            // 12. Ô NHẬP NHIỀU DÒNG (Kèm bộ đếm 0/200 sống!)
+            // 12. Ô NHẬP NHIỀU DÒNG
             case .multiTextArea:
                 VStack(alignment: .leading, spacing: 4) {
-                    if !emptyShell {
+                    if emptyShell {
+                        if hasCleanTypedLines {
+                            cleanEmptyLinesView()
+                        }
+                    } else {
                         HStack {
                             Text("NỘI DUNG")
                                 .font(.system(size: 9.5, weight: .bold, design: .monospaced))
@@ -560,18 +679,15 @@ struct PureFramePieceView: View {
                                 .monospacedDigit()
                                 .foregroundColor(ZeroTheme.textMuted)
                         }
-                    }
-                    if isPreviewMode && !piece.isDisabled, let onCh = onChangeInput {
-                        TextField(emptyShell ? "" : title, text: Binding(get: { inputText }, set: { onCh(String($0.prefix(200))) }), axis: .vertical)
-                            .lineLimit(2...4)
-                            .font(.system(size: 11.5, design: .monospaced))
-                            .foregroundColor(ZeroTheme.textWhite)
-                            .tint(ZeroTheme.cyan)
-                    } else if !emptyShell {
-                        Text(title)
-                            .font(.system(size: 11.5, design: .monospaced))
-                            .foregroundColor(ZeroTheme.textMuted)
-                            .lineLimit(3)
+                        if isPreviewMode && !piece.isDisabled, let onCh = onChangeInput {
+                            TextField(slot(by: "title")?.value ?? title, text: Binding(get: { inputText }, set: { onCh(String($0.prefix(200))) }), axis: .vertical)
+                                .lineLimit(2...4)
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textWhite)
+                                .tint(ZeroTheme.cyan)
+                        } else {
+                            smartTextView("title", fallback: title, fallbackColor: ZeroTheme.textMuted, fallbackSize: 11.5, fallbackBold: false, lines: 3)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
@@ -579,73 +695,79 @@ struct PureFramePieceView: View {
                 .frame(width: w, height: h, alignment: .topLeading)
                 .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInputActive), border: resolvedBorder(ZeroTheme.hairline)))
 
-            // 13. DẢI NÚT CHIP CHỌN / LỌC (Tất cả | Online | Đã khóa — sửa chữ ngăn cách bằng |)
+            // 13. DẢI NÚT CHIP CHỌN / LỌC
             case .chipFilterRow:
-                let parts: [String] = {
-                    let raw = title.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-                    return raw.isEmpty ? ["Mục 1", "Mục 2", "Mục 3"] : Array(raw.prefix(6))
-                }()
-                let activeIdx = min(parts.count - 1, max(0, isPreviewMode ? selectedChip : 0))
+                let chipSlots = resolvedSlots.filter { $0.id.hasPrefix("chip_") && !$0.isHidden }
+                let activeIdx = min(max(0, chipSlots.count - 1), max(0, isPreviewMode ? selectedChip : 0))
 
-                HStack(spacing: 6) {
-                    ForEach(Array(parts.enumerated()), id: \.offset) { idx, label in
-                        let on = (idx == activeIdx)
-                        let chip = Text(emptyShell ? "" : label)
-                            .font(.system(size: 10.5, weight: on ? .bold : .medium, design: .monospaced))
-                            .foregroundColor(on ? accent : ZeroTheme.textMuted)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: h)
-                            .background(on ? softBg : ZeroTheme.bgInput)
-                            .clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: r, style: .continuous)
-                                    .stroke(on ? accent.opacity(0.6) : ZeroTheme.hairline, lineWidth: 1)
-                            )
+                if emptyShell {
+                    HStack {
+                        if hasCleanTypedLines { cleanEmptyLinesView() }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(width: w, height: h)
+                    .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(ZeroTheme.bgInput), border: resolvedBorder(ZeroTheme.hairline)))
+                } else {
+                    HStack(spacing: 6) {
+                        ForEach(Array(chipSlots.enumerated()), id: \.element.id) { idx, sl in
+                            let on = (idx == activeIdx)
+                            let isHi = (highlightedSlotId == sl.id)
+                            let chipColor = resolvedSlotColor(sl, fallback: accent)
+                            let chip = Text(sl.value)
+                                .font(.system(size: CGFloat(max(8, min(20, sl.fontSize))), weight: sl.isBold ? .bold : .medium, design: .monospaced))
+                                .foregroundColor(on ? chipColor : ZeroTheme.textMuted)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: h)
+                                .background(isHi ? ZeroTheme.badgeCyanBg : (on ? softBg : ZeroTheme.bgInput))
+                                .clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: r, style: .continuous)
+                                        .stroke(isHi ? ZeroTheme.cyan : (on ? accent.opacity(0.6) : ZeroTheme.hairline), lineWidth: isHi ? 1.3 : 1)
+                                )
 
-                        if isPreviewMode && !piece.isDisabled, let onPick = onSelectChip {
-                            Button(action: { onPick(idx) }) { chip }.buttonStyle(.plain)
-                        } else {
-                            chip
+                            if isPreviewMode && !piece.isDisabled, let onPick = onSelectChip {
+                                Button(action: { onPick(idx) }) { chip }.buttonStyle(.plain)
+                            } else {
+                                chip
+                            }
                         }
                     }
+                    .frame(width: w, height: h)
                 }
-                .frame(width: w, height: h)
 
-            // 14. KHUNG NÚT BẤM (Mở ONLINE / Bảo Trì Ngay / Lưu Cấu Hình)
+            // 14. KHUNG NÚT BẤM
             case .actionButton:
                 HStack(spacing: 6) {
-                    if !emptyShell {
+                    if emptyShell {
+                        if hasCleanTypedLines {
+                            cleanEmptyLinesView(alignment: .center)
+                        }
+                    } else {
                         if !piece.iconSymbol.isEmpty {
                             Image(systemName: piece.iconSymbol)
                                 .font(.system(size: 12, weight: .bold))
+                                .foregroundColor(accent)
                         }
-                        Text(title)
-                            .font(.system(size: 12, weight: .bold, design: .monospaced))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
+                        smartTextView("title", fallback: title, fallbackColor: accent, fallbackSize: 12, fallbackBold: true)
                     }
                 }
-                .foregroundColor(accent)
                 .frame(width: w, height: h)
                 .modifier(StudioFrameShellModifier(radius: r, edgeDock: piece.edgeDock, hideBorder: piece.hideBorder, fill: resolvedFill(softBg), border: customBorderActive ? accent.opacity(0.95) : accent.opacity(0.5)))
 
-            // 15. DÒNG CÔNG TẮC GẠT (Switch sống kiểu iOS)
+            // 15. DÒNG CÔNG TẮC GẠT
             case .switchRow:
                 HStack(spacing: 10) {
-                    if !emptyShell {
+                    if emptyShell {
+                        if hasCleanTypedLines {
+                            cleanEmptyLinesView()
+                        }
+                    } else {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(title)
-                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                                .foregroundColor(ZeroTheme.textPrimary)
-                                .lineLimit(1)
-                            if !sub.isEmpty {
-                                Text(sub)
-                                    .font(.system(size: 9.8, design: .monospaced))
-                                    .foregroundColor(ZeroTheme.textMuted)
-                                    .lineLimit(1)
-                            }
+                            smartTextView("title", fallback: title, fallbackColor: ZeroTheme.textPrimary, fallbackSize: 12, fallbackBold: true)
+                            smartSubRowView(fallbackColor: ZeroTheme.textMuted, fallbackSize: 9.8)
                         }
                     }
                     Spacer(minLength: 6)
@@ -676,17 +798,34 @@ struct PureFramePieceView: View {
         .opacity(piece.isDisabled ? 0.38 : 1.0)
     }
 
-    private func miniStat(_ label: String, _ value: String, _ valColor: Color) -> some View {
-        HStack(spacing: 3.5) {
-            Text(label).foregroundColor(ZeroTheme.textMuted)
-            Text(value).fontWeight(.bold).monospacedDigit().foregroundColor(valColor)
+    private func miniStatSlot(_ sl: StudioFrameTextSlot) -> some View {
+        let isHi = (highlightedSlotId == sl.id)
+        let sz = CGFloat(max(8, min(18, sl.fontSize)))
+        return HStack(spacing: 3.5) {
+            if !sl.label.isEmpty {
+                Text(sl.label)
+                    .foregroundColor(isHi ? ZeroTheme.cyan : ZeroTheme.textMuted)
+            }
+            if !sl.value.isEmpty {
+                Text(sl.value)
+                    .fontWeight(sl.isBold ? .bold : .regular)
+                    .monospacedDigit()
+                    .foregroundColor(sl.displayTone.color)
+            }
         }
-        .font(.system(size: 10.2, design: .monospaced))
+        .font(.system(size: sz, design: .monospaced))
         .lineLimit(1)
         .minimumScaleFactor(0.72)
+        .padding(.horizontal, isHi ? 4.5 : 2)
+        .padding(.vertical, isHi ? 2.5 : 1)
+        .background(isHi ? ZeroTheme.badgeCyanBg.opacity(0.92) : Color.clear)
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .stroke(isHi ? ZeroTheme.cyan : Color.clear, lineWidth: 1.15)
+        )
         .frame(maxWidth: .infinity)
     }
-
 
     private var statSep: some View {
         Rectangle().fill(ZeroTheme.hairline).frame(width: 1, height: 12)
@@ -1005,6 +1144,7 @@ struct CanvasPieceBodyView: View {
                 overrideHeight: overrideHeight,
                 isPreviewMode: isPreviewMode,
                 isExpanded: isExpanded,
+                highlightedSlotId: highlightedSlotId,
                 selectedChip: selectedChip,
                 liquidPreviewPulse: liquidPreviewPulse,
                 inputText: inputText,
