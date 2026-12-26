@@ -443,6 +443,13 @@ struct LiquidTabActionConfig: Equatable, Codable {
     var message: String = ""
 }
 
+struct LiquidTabColorConfig: Equatable, Codable {
+    var enabled: Bool = false
+    var hue: Double = 193
+    var saturation: Double = 0.74
+    var brightness: Double = 0.80
+}
+
 enum StudioTabOverlayKind: String, Equatable {
     case bottomSheet
     case dialog
@@ -806,6 +813,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var liquidShowLabels: Bool = true
     var liquidDetachedRight: Bool = false
     var liquidTabActions: [LiquidTabActionConfig] = []
+    var liquidTabColors: [LiquidTabColorConfig] = []
 
     enum CodingKeys: String, CodingKey {
         case id, pieceType, frameKind, widgetKind, x, y, width, height, zIndex, cornerRadius
@@ -817,7 +825,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         case edgeDock, hideBorder
         case useCustomColor, customHue, customSaturation, customBrightness, applyColorToBorder
         case useCustomFill, fillHue, fillSaturation, fillBrightness
-        case liquidStretch, liquidBounce, liquidDarkness, liquidShowLabels, liquidDetachedRight, liquidTabActions
+        case liquidStretch, liquidBounce, liquidDarkness, liquidShowLabels, liquidDetachedRight, liquidTabActions, liquidTabColors
     }
 
     init(
@@ -872,7 +880,8 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         liquidDarkness: Double = 0.88,
         liquidShowLabels: Bool = true,
         liquidDetachedRight: Bool = false,
-        liquidTabActions: [LiquidTabActionConfig] = []
+        liquidTabActions: [LiquidTabActionConfig] = [],
+        liquidTabColors: [LiquidTabColorConfig] = []
     ) {
         self.id = id
         self.pieceType = pieceType
@@ -926,6 +935,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.liquidShowLabels = liquidShowLabels
         self.liquidDetachedRight = liquidDetachedRight
         self.liquidTabActions = liquidTabActions
+        self.liquidTabColors = liquidTabColors
     }
 
     init(from decoder: Decoder) throws {
@@ -987,11 +997,35 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         liquidShowLabels = try c.decodeIfPresent(Bool.self, forKey: .liquidShowLabels) ?? true
         liquidDetachedRight = try c.decodeIfPresent(Bool.self, forKey: .liquidDetachedRight) ?? false
         liquidTabActions = try c.decodeIfPresent([LiquidTabActionConfig].self, forKey: .liquidTabActions) ?? []
+        liquidTabColors = try c.decodeIfPresent([LiquidTabColorConfig].self, forKey: .liquidTabColors) ?? []
     }
 
     func liquidAction(at index: Int) -> LiquidTabActionConfig {
         guard index >= 0 && index < liquidTabActions.count else { return LiquidTabActionConfig() }
         return liquidTabActions[index]
+    }
+
+    func liquidTabColorConfig(at index: Int) -> LiquidTabColorConfig {
+        guard index >= 0 && index < liquidTabColors.count else { return LiquidTabColorConfig() }
+        return liquidTabColors[index]
+    }
+
+    func liquidTabCustomColor(at index: Int) -> Color? {
+        let cfg = liquidTabColorConfig(at: index)
+        guard cfg.enabled else { return nil }
+        return StudioColorMath.color(hue: cfg.hue, saturation: cfg.saturation, brightness: cfg.brightness)
+    }
+
+    func liquidTabAccentColor(at index: Int) -> Color {
+        liquidTabCustomColor(at: index) ?? effectiveAccentColor
+    }
+
+    func liquidTabHex(at index: Int) -> String {
+        let cfg = liquidTabColorConfig(at: index)
+        if cfg.enabled {
+            return StudioColorMath.hexString(hue: cfg.hue, saturation: cfg.saturation, brightness: cfg.brightness)
+        }
+        return effectiveAccentHex
     }
 
     var liquidTabItems: [LiquidTabItemSpec] {

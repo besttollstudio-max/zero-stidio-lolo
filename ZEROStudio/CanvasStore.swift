@@ -573,6 +573,21 @@ final class CanvasStore: ObservableObject {
         save()
     }
 
+    func updateLiquidTabColor(barId: String, tabIndex: Int, _ mutate: (inout LiquidTabColorConfig) -> Void) {
+        guard let idx = pieces.firstIndex(where: { $0.id == barId }) else { return }
+        let count = pieces[idx].liquidTabItems.count
+        guard tabIndex >= 0 && tabIndex < count else { return }
+        recordCoalescedUndoCheckpoint()
+
+        while pieces[idx].liquidTabColors.count < count {
+            pieces[idx].liquidTabColors.append(LiquidTabColorConfig())
+        }
+        var cfg = pieces[idx].liquidTabColors[tabIndex]
+        mutate(&cfg)
+        pieces[idx].liquidTabColors[tabIndex] = cfg
+        scheduleSave()
+    }
+
     func targetablePiecesForTabAction(excluding barId: String) -> [CanvasPiece] {
         pieces
             .filter { $0.id != barId && $0.parentId == nil && $0.pageId == activeTabPageId }

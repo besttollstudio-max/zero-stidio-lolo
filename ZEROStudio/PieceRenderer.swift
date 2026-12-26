@@ -1297,7 +1297,7 @@ struct LiquidGlassTabBarView: View {
         let circleSide: CGFloat = hasDetached ? min(height, max(44, height)) : 0
         let mainW = max(120, width - circleSide - gap)
         let activeIdx = max(0, min(items.count - 1, hoverIndex ?? selectedIndex))
-        let accent = piece.effectiveAccentColor
+        let accent = piece.liquidTabAccentColor(at: activeIdx)
         let barR = min(cornerRadius, height / 2.0)
 
         HStack(spacing: gap) {
@@ -1313,6 +1313,8 @@ struct LiquidGlassTabBarView: View {
             if let det = detachedItem {
                 let detIndex = items.count - 1
                 let isDetActive = (activeIdx == detIndex)
+                let detAccent = piece.liquidTabAccentColor(at: detIndex)
+                let detCustom = piece.liquidTabCustomColor(at: detIndex)
                 let cShape = Circle()
 
                 ZStack {
@@ -1331,7 +1333,7 @@ struct LiquidGlassTabBarView: View {
                     .clipShape(cShape)
                     .overlay(
                         cShape.strokeBorder(
-                            isDetActive ? accent.opacity(0.68) : shellBorderColor,
+                            isDetActive ? detAccent.opacity(0.68) : shellBorderColor,
                             lineWidth: isDetActive ? 1.15 : 0.95
                         )
                     )
@@ -1342,7 +1344,7 @@ struct LiquidGlassTabBarView: View {
                             width: circleSide - 8,
                             height: circleSide - 8,
                             cornerRadius: circleSide / 2.0,
-                            accent: accent,
+                            accent: detAccent,
                             darkness: piece.liquidDarkness,
                             isTouching: detachedPulse,
                             stretch: piece.liquidStretch
@@ -1351,7 +1353,7 @@ struct LiquidGlassTabBarView: View {
 
                     Image(systemName: det.icon)
                         .font(.system(size: max(15, circleSide * 0.34), weight: isDetActive ? .bold : .semibold))
-                        .foregroundColor(isDetActive ? accent : ZeroTheme.textPrimary.opacity(0.84))
+                        .foregroundColor(isDetActive ? detAccent : (detCustom?.opacity(0.78) ?? ZeroTheme.textPrimary.opacity(0.84)))
                         .scaleEffect(detachedPulse ? 1.20 : (isDetActive ? 1.07 : 1.0))
                 }
                 .frame(width: circleSide, height: circleSide)
@@ -1408,6 +1410,7 @@ struct LiquidGlassTabBarView: View {
         )
         let barRubberScaleX: CGFloat = 1.0 + min(0.055, abs(edgeRubberX) * 0.0042)
         let barRubberScaleY: CGFloat = max(0.95, 1.0 - min(0.035, abs(edgeRubberX) * 0.0022))
+        let dropletAnim: Animation = isDraggingBar ? .interactiveSpring(response: 0.14, dampingFraction: 0.76) : springAnim
 
         return ZStack {
             // 1. CLIPPED OUTER BAR BACKGROUND (stays neatly shaped while glass droplet can overflow!)
@@ -1427,7 +1430,7 @@ struct LiquidGlassTabBarView: View {
             .overlay(shape.strokeBorder(shellBorderColor, lineWidth: 1.0))
             .shadow(color: Color.black.opacity(0.38), radius: 12, y: 4)
 
-            // 2. BASE LAYER: Normal unmagnified icons & labels
+            // 2. BASE LAYER: Normal unmagnified icons & labels (cleanly cut out under droplet -> ZERO double text!)
             tabItemsRow(
                 mainItems: mainItems,
                 barH: barH,
@@ -1436,6 +1439,25 @@ struct LiquidGlassTabBarView: View {
                 isLensLayer: false
             )
             .frame(width: barW, height: barH)
+            .mask(
+                ZStack {
+                    Rectangle().fill(Color.white)
+                    if isMainSelected || isGlassSwollen {
+                        RoundedRectangle(cornerRadius: min(pillR, pillH / 2.0), style: .continuous)
+                            .fill(Color.black)
+                            .frame(width: pillW, height: pillH)
+                            .scaleEffect(x: metrics.scaleX, y: metrics.scaleY)
+                            .position(x: dropletX, y: barH / 2.0)
+                            .animation(dropletAnim, value: dropletX)
+                            .animation(springAnim, value: isGlassSwollen)
+                            .animation(dropletAnim, value: dragVelocityX)
+                            .blendMode(.destinationOut)
+                    }
+                }
+                .compositingGroup()
+                .frame(width: barW, height: barH)
+            )
+            .allowsHitTesting(false)
 
             // 3. UNCLIPPED 3D LIQUID GLASS DROPLET (swells smoothly ABOVE & BELOW bar edges!)
             if isMainSelected || isGlassSwollen {
@@ -1450,8 +1472,9 @@ struct LiquidGlassTabBarView: View {
                     velocityX: dragVelocityX
                 )
                 .position(x: dropletX, y: barH / 2.0)
-                .animation(isDraggingBar ? .interactiveSpring(response: 0.14, dampingFraction: 0.76) : springAnim, value: dropletX)
+                .animation(dropletAnim, value: dropletX)
                 .animation(springAnim, value: isGlassSwollen)
+                .animation(dropletAnim, value: dragVelocityX)
                 .allowsHitTesting(false)
             }
 
@@ -1470,8 +1493,9 @@ struct LiquidGlassTabBarView: View {
                         .frame(width: pillW, height: pillH)
                         .scaleEffect(x: metrics.scaleX, y: metrics.scaleY)
                         .position(x: dropletX, y: barH / 2.0)
-                        .animation(isDraggingBar ? .interactiveSpring(response: 0.14, dampingFraction: 0.76) : springAnim, value: dropletX)
+                        .animation(dropletAnim, value: dropletX)
                         .animation(springAnim, value: isGlassSwollen)
+                        .animation(dropletAnim, value: dragVelocityX)
                 )
                 .allowsHitTesting(false)
 
@@ -1486,8 +1510,9 @@ struct LiquidGlassTabBarView: View {
                     velocityX: dragVelocityX
                 )
                 .position(x: dropletX, y: barH / 2.0)
-                .animation(isDraggingBar ? .interactiveSpring(response: 0.14, dampingFraction: 0.76) : springAnim, value: dropletX)
+                .animation(dropletAnim, value: dropletX)
                 .animation(springAnim, value: isGlassSwollen)
+                .animation(dropletAnim, value: dragVelocityX)
             }
         }
         .frame(width: barW, height: barH)
@@ -1567,14 +1592,23 @@ struct LiquidGlassTabBarView: View {
 
         return HStack(spacing: 0) {
             ForEach(mainItems) { item in
+                let itemAccent = piece.liquidTabAccentColor(at: item.id)
+                let customColor = piece.liquidTabCustomColor(at: item.id)
+                let iconFg: Color = isLensLayer
+                    ? itemAccent
+                    : (customColor?.opacity(0.76) ?? ZeroTheme.textPrimary.opacity(0.66))
+                let textFg: Color = isLensLayer
+                    ? itemAccent
+                    : (customColor?.opacity(0.70) ?? ZeroTheme.textPrimary.opacity(0.62))
+
                 VStack(spacing: showLbl ? 3 : 0) {
                     Image(systemName: item.icon)
                         .font(.system(
                             size: showLbl ? max(15, min(20, barH * 0.29)) : max(17, min(23, barH * 0.36)),
                             weight: isLensLayer ? .bold : .medium
                         ))
-                        .foregroundColor(isLensLayer ? accent : ZeroTheme.textPrimary.opacity(0.66))
-                        .shadow(color: (isLensLayer && isGlassSwollen) ? accent.opacity(0.45) : .clear, radius: 5)
+                        .foregroundColor(iconFg)
+                        .shadow(color: (isLensLayer && isGlassSwollen) ? itemAccent.opacity(0.45) : .clear, radius: 5)
 
                     if showLbl {
                         Text(item.title)
@@ -1583,9 +1617,10 @@ struct LiquidGlassTabBarView: View {
                                 weight: isLensLayer ? .bold : .medium,
                                 design: .rounded
                             ))
-                            .foregroundColor(isLensLayer ? accent : ZeroTheme.textPrimary.opacity(0.62))
+                            .foregroundColor(textFg)
                             .lineLimit(1)
                             .minimumScaleFactor(0.72)
+                            .padding(.horizontal, 2)
                     }
                 }
                 .scaleEffect(lensScale)

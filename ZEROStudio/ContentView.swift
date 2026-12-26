@@ -601,6 +601,7 @@ struct ContentView: View {
     @State private var showEditCompartment: Bool = false
     @State private var activeEditTab: StudioEditTab = .text
     @State private var colorEditFillMode: Bool = false
+    @State private var liquidColorScope: Int = 0
     @State private var liquidEditTabIndex: Int = 0
     @State private var showLiquidGlassSettings: Bool = false
     @State private var isCanvasLocked: Bool = false
@@ -1854,34 +1855,147 @@ struct ContentView: View {
         .buttonStyle(.plain)
     }
 
-    // 3. MÀU (Bảng màu nhanh + Dải màu Hue + Thanh kéo Sáng - Tối mượt 120Hz)
+    // 3. MÀU (Bảng màu nhanh + Dải màu Hue + Thanh kéo Sáng - Tối · Hỗ trợ đổi màu từng icon Thanh tác vụ!)
     private func colorCompartment(_ sel: CanvasPiece) -> some View {
         let isFrame = sel.pieceType == .frame
-        let editingFill = isFrame && colorEditFillMode
+        let isLiquidBar = isFrame && sel.frameKind == .liquidTabBar
+        let items = isLiquidBar ? sel.liquidTabItems : []
+        let safeIdx = isLiquidBar ? max(0, min(items.count - 1, liquidEditTabIndex)) : 0
+        let editingPerIcon = isLiquidBar && liquidColorScope == 0
+        let editingFill = isLiquidBar ? (liquidColorScope == 2) : (isFrame && colorEditFillMode)
 
-        let curHue: Double = editingFill
-            ? sel.fillHue
-            : (sel.useCustomColor ? sel.customHue : sel.tone.defaultHSB.hue)
-        let curSat: Double = editingFill
-            ? sel.fillSaturation
-            : (sel.useCustomColor ? sel.customSaturation : sel.tone.defaultHSB.sat)
-        let curBri: Double = editingFill
-            ? sel.fillBrightness
-            : (sel.useCustomColor ? sel.customBrightness : sel.tone.defaultHSB.bri)
+        let iconCfg = editingPerIcon ? sel.liquidTabColorConfig(at: safeIdx) : LiquidTabColorConfig()
+        let fallbackHSB: (hue: Double, sat: Double, bri: Double) = sel.useCustomColor
+            ? (sel.customHue, sel.customSaturation, sel.customBrightness)
+            : sel.tone.defaultHSB
 
-        let previewColor = editingFill
-            ? StudioColorMath.color(hue: curHue, saturation: curSat, brightness: curBri)
-            : sel.effectiveAccentColor
-        let previewHex = editingFill
-            ? StudioColorMath.hexString(hue: curHue, saturation: curSat, brightness: curBri)
-            : sel.effectiveAccentHex
+        let curHue: Double = {
+            if editingPerIcon {
+                return iconCfg.enabled ? iconCfg.hue : fallbackHSB.hue
+            }
+            if editingFill { return sel.fillHue }
+            return sel.useCustomColor ? sel.customHue : sel.tone.defaultHSB.hue
+        }()
+        let curSat: Double = {
+            if editingPerIcon {
+                return iconCfg.enabled ? iconCfg.saturation : fallbackHSB.sat
+            }
+            if editingFill { return sel.fillSaturation }
+            return sel.useCustomColor ? sel.customSaturation : sel.tone.defaultHSB.sat
+        }()
+        let curBri: Double = {
+            if editingPerIcon {
+                return iconCfg.enabled ? iconCfg.brightness : fallbackHSB.bri
+            }
+            if editingFill { return sel.fillBrightness }
+            return sel.useCustomColor ? sel.customBrightness : sel.tone.defaultHSB.bri
+        }()
+
+        let previewColor: Color = {
+            if editingPerIcon { return sel.liquidTabAccentColor(at: safeIdx) }
+            if editingFill { return StudioColorMath.color(hue: curHue, saturation: curSat, brightness: curBri) }
+            return sel.effectiveAccentColor
+        }()
+        let previewHex: String = {
+            if editingPerIcon { return sel.liquidTabHex(at: safeIdx) }
+            if editingFill { return StudioColorMath.hexString(hue: curHue, saturation: curSat, brightness: curBri) }
+            return sel.effectiveAccentHex
+        }()
         let briPct = Int((curBri * 100.0).rounded())
         let hueDeg = Int(curHue.rounded())
-        let isCustomized = editingFill ? sel.useCustomFill : (sel.useCustomColor || sel.applyColorToBorder)
+        let isCustomized: Bool = {
+            if editingPerIcon { return iconCfg.enabled }
+            if editingFill { return sel.useCustomFill }
+            return sel.useCustomColor || sel.applyColorToBorder
+        }()
 
         return VStack(alignment: .leading, spacing: 8) {
-            // Target selector for Frames: Viền (mặc định) · Nền
-            if isFrame {
+            // Target selector:
+            // - Liquid Tab Bar: Từng icon · Viền · Nền (+ Gốc)
+            // - Regular Frame:  Viền khung · Nền khung (+ Gốc)
+            if isLiquidBar {
+                HStack(spacing: 5) {
+                    colorTargetPill("Từng icon", active: liquidColorScope == 0, tint: ZeroTheme.green) {
+                        liquidColorScope = 0
+                    }
+                    colorTargetPill("Viền", active: liquidColorScope == 1, tint: ZeroTheme.cyan) {
+                        liquidColorScope = 1
+                    }
+                    colorTargetPill("Nền", active: liquidColorScope == 2, tint: ZeroTheme.amber) {
+                        liquidColorScope = 2
+                    }
+                    Spacer(minLength: 4)
+                    if isCustomized {
+                        Button(action: {
+                            StudioHaptics.light()
+                            if editingPerIcon {
+                                store.updateLiquidTabColor(barId: sel.id, tabIndex: safeIdx) {
+                                    $0.enabled = false
+                                }
+                            } else {
+                                store.updatePiece(sel.id) {
+                                    if editingFill {
+                                        $0.useCustomFill = false
+                                        $0.fillHue = 220
+                                        $0.fillSaturation = 0.24
+                                        $0.fillBrightness = 0.14
+                                    } else {
+                                        $0.useCustomColor = false
+                                        $0.applyColorToBorder = false
+                                    }
+                                }
+                            }
+                        }) {
+                            Text("Gốc")
+                                .font(.system(size: 9.4, weight: .bold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textMuted)
+                                .padding(.horizontal, 9).frame(height: 25)
+                                .background(ZeroTheme.bgOuter)
+                                .clipShape(Capsule())
+                                .overlay(Capsule().stroke(ZeroTheme.hairline, lineWidth: 0.85))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                // Exact same per-icon selector strip [🏠 1] · [🎮 2] · ... as Text & Chạm!
+                if editingPerIcon {
+                    HStack(spacing: 5) {
+                        ForEach(items) { item in
+                            let on = (item.id == safeIdx)
+                            let customCol = sel.liquidTabCustomColor(at: item.id)
+                            let activeTint = customCol ?? ZeroTheme.cyan
+                            Button(action: {
+                                StudioHaptics.selection()
+                                liquidEditTabIndex = item.id
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                                    store.liveChipIndex[sel.id] = item.id
+                                }
+                            }) {
+                                HStack(spacing: 3.5) {
+                                    Image(systemName: item.icon).font(.system(size: 9.5, weight: .bold))
+                                    Text("\(item.id + 1)")
+                                        .font(.system(size: 9.6, weight: on ? .bold : .semibold, design: .monospaced))
+                                    if let dotCol = customCol, !on {
+                                        Circle().fill(dotCol).frame(width: 5, height: 5)
+                                    }
+                                }
+                                .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                                .frame(maxWidth: .infinity).frame(height: 27)
+                                .background(on ? activeTint : ZeroTheme.bgInput)
+                                .clipShape(Capsule())
+                                .overlay(
+                                    Capsule().stroke(
+                                        on ? activeTint : (customCol?.opacity(0.55) ?? ZeroTheme.hairline),
+                                        lineWidth: 0.85
+                                    )
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            } else if isFrame {
                 HStack(spacing: 6) {
                     colorTargetPill("Viền khung", active: !colorEditFillMode, tint: ZeroTheme.green) {
                         colorEditFillMode = false
@@ -1922,29 +2036,45 @@ struct ContentView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 5) {
                     ForEach(StudioSemanticTone.allCases) { t in
-                        let on: Bool = editingFill
-                            ? false
-                            : (!sel.useCustomColor && sel.tone == t)
+                        let on: Bool = {
+                            if editingPerIcon {
+                                guard iconCfg.enabled else { return false }
+                                let d = t.defaultHSB
+                                return abs(iconCfg.hue - d.hue) < 2.0 && abs(iconCfg.brightness - d.bri) < 0.03
+                            }
+                            if editingFill { return false }
+                            return !sel.useCustomColor && sel.tone == t
+                        }()
+
                         Button(action: {
                             StudioHaptics.selection()
                             let d = t.defaultHSB
-                            store.updatePiece(sel.id) {
-                                if editingFill {
-                                    $0.useCustomFill = true
-                                    $0.fillHue = d.hue
-                                    $0.fillSaturation = d.sat
-                                    $0.fillBrightness = (t == .onColor || t == .neutral) ? d.bri : 0.22
-                                } else {
-                                    $0.tone = t
-                                    $0.useCustomColor = false
-                                    $0.customHue = d.hue
-                                    $0.customSaturation = d.sat
-                                    $0.customBrightness = d.bri
-                                    if $0.pieceType == .frame {
-                                        $0.applyColorToBorder = true
-                                    }
-                                    if $0.fxBadge != nil {
-                                        $0.fxBadge?.primaryHex = StudioColorMath.hexString(hue: d.hue, saturation: d.sat, brightness: d.bri)
+                            if editingPerIcon {
+                                store.updateLiquidTabColor(barId: sel.id, tabIndex: safeIdx) {
+                                    $0.enabled = true
+                                    $0.hue = d.hue
+                                    $0.saturation = d.sat
+                                    $0.brightness = d.bri
+                                }
+                            } else {
+                                store.updatePiece(sel.id) {
+                                    if editingFill {
+                                        $0.useCustomFill = true
+                                        $0.fillHue = d.hue
+                                        $0.fillSaturation = d.sat
+                                        $0.fillBrightness = (t == .onColor || t == .neutral) ? d.bri : 0.22
+                                    } else {
+                                        $0.tone = t
+                                        $0.useCustomColor = false
+                                        $0.customHue = d.hue
+                                        $0.customSaturation = d.sat
+                                        $0.customBrightness = d.bri
+                                        if $0.pieceType == .frame {
+                                            $0.applyColorToBorder = true
+                                        }
+                                        if $0.fxBadge != nil {
+                                            $0.fxBadge?.primaryHex = StudioColorMath.hexString(hue: d.hue, saturation: d.sat, brightness: d.bri)
+                                        }
                                     }
                                 }
                             }
@@ -1963,17 +2093,24 @@ struct ContentView: View {
                         .buttonStyle(.plain)
                     }
 
-                    let customActive = editingFill ? sel.useCustomFill : sel.useCustomColor
+                    let customActive: Bool = editingPerIcon ? iconCfg.enabled : (editingFill ? sel.useCustomFill : sel.useCustomColor)
                     Button(action: {
                         StudioHaptics.selection()
-                        store.updatePiece(sel.id) {
-                            if editingFill {
-                                $0.useCustomFill = true
-                                if $0.fillSaturation < 0.05 { $0.fillSaturation = 0.65 }
-                            } else {
-                                $0.useCustomColor = true
-                                if $0.customSaturation < 0.05 { $0.customSaturation = 0.74 }
-                                if $0.pieceType == .frame { $0.applyColorToBorder = true }
+                        if editingPerIcon {
+                            store.updateLiquidTabColor(barId: sel.id, tabIndex: safeIdx) {
+                                $0.enabled = true
+                                if $0.saturation < 0.05 { $0.saturation = 0.74 }
+                            }
+                        } else {
+                            store.updatePiece(sel.id) {
+                                if editingFill {
+                                    $0.useCustomFill = true
+                                    if $0.fillSaturation < 0.05 { $0.fillSaturation = 0.65 }
+                                } else {
+                                    $0.useCustomColor = true
+                                    if $0.customSaturation < 0.05 { $0.customSaturation = 0.74 }
+                                    if $0.pieceType == .frame { $0.applyColorToBorder = true }
+                                }
                             }
                         }
                     }) {
@@ -2014,19 +2151,28 @@ struct ContentView: View {
                         get: { curHue / 360.0 },
                         set: { norm in
                             let newHue = max(0.0, min(360.0, norm * 360.0))
-                            store.updatePiece(sel.id) {
-                                if editingFill {
-                                    $0.useCustomFill = true
-                                    $0.fillHue = newHue
-                                    if $0.fillSaturation < 0.15 { $0.fillSaturation = 0.65 }
-                                    if $0.fillBrightness < 0.12 { $0.fillBrightness = 0.28 }
-                                } else {
-                                    $0.useCustomColor = true
-                                    $0.customHue = newHue
-                                    if $0.customSaturation < 0.15 { $0.customSaturation = 0.74 }
-                                    if $0.pieceType == .frame { $0.applyColorToBorder = true }
-                                    if $0.fxBadge != nil {
-                                        $0.fxBadge?.primaryHex = StudioColorMath.hexString(hue: newHue, saturation: $0.customSaturation, brightness: $0.customBrightness)
+                            if editingPerIcon {
+                                store.updateLiquidTabColor(barId: sel.id, tabIndex: safeIdx) {
+                                    $0.enabled = true
+                                    $0.hue = newHue
+                                    if $0.saturation < 0.15 { $0.saturation = 0.74 }
+                                    if $0.brightness < 0.12 { $0.brightness = 0.80 }
+                                }
+                            } else {
+                                store.updatePiece(sel.id) {
+                                    if editingFill {
+                                        $0.useCustomFill = true
+                                        $0.fillHue = newHue
+                                        if $0.fillSaturation < 0.15 { $0.fillSaturation = 0.65 }
+                                        if $0.fillBrightness < 0.12 { $0.fillBrightness = 0.28 }
+                                    } else {
+                                        $0.useCustomColor = true
+                                        $0.customHue = newHue
+                                        if $0.customSaturation < 0.15 { $0.customSaturation = 0.74 }
+                                        if $0.pieceType == .frame { $0.applyColorToBorder = true }
+                                        if $0.fxBadge != nil {
+                                            $0.fxBadge?.primaryHex = StudioColorMath.hexString(hue: newHue, saturation: $0.customSaturation, brightness: $0.customBrightness)
+                                        }
                                     }
                                 }
                             }
@@ -2066,18 +2212,27 @@ struct ContentView: View {
                         get: { curBri },
                         set: { newBri in
                             let clamped = max(0.0, min(1.0, newBri))
-                            store.updatePiece(sel.id) {
-                                if editingFill {
-                                    $0.useCustomFill = true
-                                    $0.fillBrightness = clamped
-                                } else {
-                                    $0.useCustomColor = true
-                                    $0.customHue = curHue
-                                    $0.customSaturation = curSat
-                                    $0.customBrightness = clamped
-                                    if $0.pieceType == .frame { $0.applyColorToBorder = true }
-                                    if $0.fxBadge != nil {
-                                        $0.fxBadge?.primaryHex = StudioColorMath.hexString(hue: $0.customHue, saturation: $0.customSaturation, brightness: clamped)
+                            if editingPerIcon {
+                                store.updateLiquidTabColor(barId: sel.id, tabIndex: safeIdx) {
+                                    $0.enabled = true
+                                    $0.hue = curHue
+                                    $0.saturation = curSat
+                                    $0.brightness = clamped
+                                }
+                            } else {
+                                store.updatePiece(sel.id) {
+                                    if editingFill {
+                                        $0.useCustomFill = true
+                                        $0.fillBrightness = clamped
+                                    } else {
+                                        $0.useCustomColor = true
+                                        $0.customHue = curHue
+                                        $0.customSaturation = curSat
+                                        $0.customBrightness = clamped
+                                        if $0.pieceType == .frame { $0.applyColorToBorder = true }
+                                        if $0.fxBadge != nil {
+                                            $0.fxBadge?.primaryHex = StudioColorMath.hexString(hue: $0.customHue, saturation: $0.customSaturation, brightness: clamped)
+                                        }
                                     }
                                 }
                             }
@@ -2107,14 +2262,18 @@ struct ContentView: View {
                 }
             }
 
-            // 3. Live status pill: Màu đang chọn: #4ADE80 · Sáng 82%
+            // 3. Live status pill
             HStack(spacing: 6) {
                 HStack(spacing: 6) {
                     Circle()
                         .fill(previewColor)
                         .frame(width: 8, height: 8)
                         .overlay(Circle().stroke(ZeroTheme.textWhite.opacity(0.35), lineWidth: 0.6))
-                    Text("Màu đang chọn: \(previewHex) · Sáng \(briPct)%")
+                    Text(
+                        editingPerIcon
+                            ? "\(items[safeIdx].title): \(previewHex) · Sáng \(briPct)%"
+                            : "Màu đang chọn: \(previewHex) · Sáng \(briPct)%"
+                    )
                         .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundColor(ZeroTheme.textPrimary)
