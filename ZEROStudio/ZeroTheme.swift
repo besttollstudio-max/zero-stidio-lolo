@@ -246,3 +246,19 @@ struct StudioCornerRoundedShape: InsettableShape {
         return Path(p.cgPath)
     }
 }
+
+
+struct StudioShakeEffect: GeometryEffect {
+    var amount: CGFloat = 9
+    var shakesPerUnit: CGFloat = 3
+    var animatableData: CGFloat
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(
+            CGAffineTransform(
+                translationX: amount * sin(animatableData * .pi * shakesPerUnit),
+                y: 0
+            )
+        )
+    }
+}

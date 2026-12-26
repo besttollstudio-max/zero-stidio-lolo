@@ -125,6 +125,9 @@ struct PureFramePieceView: View {
     var onToggleExpand: (() -> Void)? = nil
     var onToggleSwitch: (() -> Void)? = nil
     var onSelectChip: ((Int) -> Void)? = nil
+    var onCommitLiquidTab: ((Int) -> Void)? = nil
+    var liquidShakeTrigger: Int = 0
+    var liquidErrorFlash: Bool = false
     var onChangeInput: ((String) -> Void)? = nil
 
     private var w: CGFloat { overrideWidth ?? CGFloat(piece.width) }
@@ -259,7 +262,10 @@ struct PureFramePieceView: View {
                     isPreviewMode: isPreviewMode,
                     selectedIndex: selectedChip,
                     externalPulse: liquidPreviewPulse,
-                    onSelect: onSelectChip
+                    shakeTrigger: liquidShakeTrigger,
+                    errorFlash: liquidErrorFlash,
+                    onSelect: onSelectChip,
+                    onCommit: onCommitLiquidTab
                 )
 
             // 4. DÒNG VẠCH MÀU BÊN TRÁI (Menu 9 mục & 8 nền tảng dịch vụ)
@@ -976,6 +982,9 @@ struct CanvasPieceBodyView: View {
     var onToggleExpand: (() -> Void)? = nil
     var onToggleSwitch: (() -> Void)? = nil
     var onSelectChip: ((Int) -> Void)? = nil
+    var onCommitLiquidTab: ((Int) -> Void)? = nil
+    var liquidShakeTrigger: Int = 0
+    var liquidErrorFlash: Bool = false
     var onChangeInput: ((String) -> Void)? = nil
 
     var body: some View {
@@ -993,6 +1002,9 @@ struct CanvasPieceBodyView: View {
                 onToggleExpand: onToggleExpand,
                 onToggleSwitch: onToggleSwitch,
                 onSelectChip: onSelectChip,
+                onCommitLiquidTab: onCommitLiquidTab,
+                liquidShakeTrigger: liquidShakeTrigger,
+                liquidErrorFlash: liquidErrorFlash,
                 onChangeInput: onChangeInput
             )
         case .icon:
@@ -1233,7 +1245,10 @@ struct LiquidGlassTabBarView: View {
     let isPreviewMode: Bool
     let selectedIndex: Int
     var externalPulse: Bool = false
+    var shakeTrigger: Int = 0
+    var errorFlash: Bool = false
     var onSelect: ((Int) -> Void)? = nil
+    var onCommit: ((Int) -> Void)? = nil
 
     @State private var isDraggingBar: Bool = false
     @State private var liveDragX: CGFloat? = nil
@@ -1265,6 +1280,7 @@ struct LiquidGlassTabBarView: View {
     }
 
     private var shellBorderColor: Color {
+        if errorFlash { return ZeroTheme.red.opacity(0.92) }
         if piece.hideBorder { return .clear }
         if piece.applyColorToBorder || piece.useCustomColor {
             return piece.effectiveAccentColor.opacity(0.80)
@@ -1348,6 +1364,7 @@ struct LiquidGlassTabBarView: View {
                     StudioHaptics.selection()
                     detachedPulse = true
                     onSelect?(detIndex)
+                    onCommit?(detIndex)
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
                         withAnimation(springAnim) {
                             detachedPulse = false
@@ -1357,6 +1374,9 @@ struct LiquidGlassTabBarView: View {
             }
         }
         .frame(width: width, height: height)
+        .modifier(StudioShakeEffect(amount: 8, shakesPerUnit: 3, animatableData: CGFloat(shakeTrigger)))
+        .animation(.easeOut(duration: 0.36), value: shakeTrigger)
+        .animation(.easeOut(duration: 0.20), value: errorFlash)
     }
 
     private func mainLiquidPill(
@@ -1522,6 +1542,7 @@ struct LiquidGlassTabBarView: View {
                         StudioHaptics.selection()
                         onSelect?(clamped)
                     }
+                    onCommit?(clamped)
                     withAnimation(springAnim) {
                         isDraggingBar = false
                         liveDragX = nil

@@ -366,23 +366,104 @@ enum StudioExpandPushMode: String, CaseIterable, Identifiable, Codable {
 }
 
 enum StudioPageEffect: String, CaseIterable, Identifiable, Codable {
+    case fade       = "fade"
     case slideRight = "slide_right"
     case slideLeft  = "slide_left"
     case slideUp    = "slide_up"
-    case fade       = "fade"
+    case slideDown  = "slide_down"
+    case zoom       = "zoom"
     case flipCard   = "flip_card"
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .fade:       return "Mờ dần"
         case .slideRight: return "Lướt phải"
         case .slideLeft:  return "Lướt trái"
         case .slideUp:    return "Trượt lên"
-        case .fade:       return "Mờ dần"
+        case .slideDown:  return "Trượt xuống"
+        case .zoom:       return "Phóng mượt"
         case .flipCard:   return "Lật 3D"
         }
     }
+}
+
+enum LiquidTabActionType: String, CaseIterable, Identifiable, Codable {
+    case off           = "off"
+    case switchPage    = "switch_page"
+    case bottomSheet   = "bottom_sheet"
+    case dialog        = "dialog"
+    case topBanner     = "top_banner"
+    case toggleVisible = "toggle_visible"
+    case triggerExpand = "trigger_expand"
+    case shakeError    = "shake_error"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .off:           return "Tắt"
+        case .switchPage:    return "Đổi trang"
+        case .bottomSheet:   return "Bảng trượt"
+        case .dialog:        return "Hộp thoại"
+        case .topBanner:     return "Thông báo"
+        case .toggleVisible: return "Ẩn / Hiện"
+        case .triggerExpand: return "Kích bung"
+        case .shakeError:    return "Lắc lỗi"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .off:           return "xmark"
+        case .switchPage:    return "rectangle.on.rectangle"
+        case .bottomSheet:   return "rectangle.bottomhalf.inset.filled"
+        case .dialog:        return "macwindow"
+        case .topBanner:     return "bell.badge.fill"
+        case .toggleVisible: return "eye.slash.fill"
+        case .triggerExpand: return "arrow.up.and.down"
+        case .shakeError:    return "exclamationmark.triangle.fill"
+        }
+    }
+
+    var ownsPage: Bool {
+        self == .switchPage || self == .bottomSheet || self == .dialog
+    }
+
+    var targetsPiece: Bool {
+        self == .toggleVisible || self == .triggerExpand
+    }
+}
+
+struct LiquidTabActionConfig: Equatable, Codable {
+    var type: LiquidTabActionType = .off
+    var effect: StudioPageEffect = .fade
+    var targetId: String = ""
+    var message: String = ""
+}
+
+enum StudioTabOverlayKind: String, Equatable {
+    case bottomSheet
+    case dialog
+}
+
+struct StudioTabOverlay: Equatable {
+    var barId: String
+    var tabIndex: Int
+    var kind: StudioTabOverlayKind
+    var pageId: String
+    var effect: StudioPageEffect
+    var title: String
+    var isEditing: Bool
+}
+
+struct StudioTopBannerPayload: Equatable, Identifiable {
+    var id: String = UUID().uuidString
+    var icon: String
+    var title: String
+    var isError: Bool
+    var tintHex: String?
 }
 
 // MARK: - 6 Pill Tabs in Editing Drawer (Bảng Sửa)
@@ -724,6 +805,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var liquidDarkness: Double = 0.88
     var liquidShowLabels: Bool = true
     var liquidDetachedRight: Bool = false
+    var liquidTabActions: [LiquidTabActionConfig] = []
 
     enum CodingKeys: String, CodingKey {
         case id, pieceType, frameKind, widgetKind, x, y, width, height, zIndex, cornerRadius
@@ -735,7 +817,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         case edgeDock, hideBorder
         case useCustomColor, customHue, customSaturation, customBrightness, applyColorToBorder
         case useCustomFill, fillHue, fillSaturation, fillBrightness
-        case liquidStretch, liquidBounce, liquidDarkness, liquidShowLabels, liquidDetachedRight
+        case liquidStretch, liquidBounce, liquidDarkness, liquidShowLabels, liquidDetachedRight, liquidTabActions
     }
 
     init(
@@ -789,7 +871,8 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         liquidBounce: Double = 0.80,
         liquidDarkness: Double = 0.88,
         liquidShowLabels: Bool = true,
-        liquidDetachedRight: Bool = false
+        liquidDetachedRight: Bool = false,
+        liquidTabActions: [LiquidTabActionConfig] = []
     ) {
         self.id = id
         self.pieceType = pieceType
@@ -842,6 +925,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.liquidDarkness = liquidDarkness
         self.liquidShowLabels = liquidShowLabels
         self.liquidDetachedRight = liquidDetachedRight
+        self.liquidTabActions = liquidTabActions
     }
 
     init(from decoder: Decoder) throws {
@@ -902,6 +986,12 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         liquidDarkness = try c.decodeIfPresent(Double.self, forKey: .liquidDarkness) ?? 0.88
         liquidShowLabels = try c.decodeIfPresent(Bool.self, forKey: .liquidShowLabels) ?? true
         liquidDetachedRight = try c.decodeIfPresent(Bool.self, forKey: .liquidDetachedRight) ?? false
+        liquidTabActions = try c.decodeIfPresent([LiquidTabActionConfig].self, forKey: .liquidTabActions) ?? []
+    }
+
+    func liquidAction(at index: Int) -> LiquidTabActionConfig {
+        guard index >= 0 && index < liquidTabActions.count else { return LiquidTabActionConfig() }
+        return liquidTabActions[index]
     }
 
     var liquidTabItems: [LiquidTabItemSpec] {

@@ -50,12 +50,24 @@ final class CanvasStore: ObservableObject {
 
     // Live interactive runtime states
     @Published var liveExpandedIds: Set<String> = []
+    @Published var liveForceExpandedIds: Set<String> = []
+    @Published var liveHiddenPieceIds: Set<String> = []
     @Published var liveChipIndex: [String: Int] = [:]
     @Published var liveLiquidPulseIds: Set<String> = []
     @Published var liveLiquidLensX: [String: CGFloat] = [:]
     @Published var liveLiquidLensRadius: [String: CGFloat] = [:]
+    @Published var liveShakeCounts: [String: Int] = [:]
+    @Published var liveErrorFlashIds: Set<String> = []
     @Published var liveInputText: [String: String] = [:]
     @Published var liveClockSeed: Date = Date()
+
+    // Liquid Tab Bar Page & Overlay Navigation States
+    @Published var activeTabPageId: String? = nil
+    @Published var activeTabPageBarId: String? = nil
+    @Published var activeTabPageTitle: String = ""
+    @Published var activeTabPageEffect: StudioPageEffect = .fade
+    @Published var activeOverlay: StudioTabOverlay? = nil
+    @Published var liveTopBanner: StudioTopBannerPayload? = nil
 
     // 20-step Undo
     private var undoStack: [StudioWorkspaceV5] = []
@@ -88,8 +100,62 @@ final class CanvasStore: ObservableObject {
 
     var topLevelPieces: [CanvasPiece] {
         pieces
-            .filter { $0.parentId == nil }
+            .filter { $0.parentId == nil && $0.pageId == nil }
             .sorted { $0.zIndex < $1.zIndex }
+    }
+
+    var pinnedLiquidBars: [CanvasPiece] {
+        pieces
+            .filter { $0.parentId == nil && $0.pageId == nil && $0.pieceType == .frame && $0.frameKind == .liquidTabBar }
+            .sorted { $0.zIndex < $1.zIndex }
+    }
+
+    var activeMainPagePieces: [CanvasPiece] {
+        let curPg = activeTabPageId
+        return pieces
+            .filter { p in
+                guard p.parentId == nil else { return false }
+                if p.pageId == nil && p.pieceType == .frame && p.frameKind == .liquidTabBar {
+                    return false
+                }
+                return p.pageId == curPg
+            }
+            .sorted { $0.zIndex < $1.zIndex }
+    }
+
+    var activeOverlayPieces: [CanvasPiece] {
+        guard let ov = activeOverlay else { return [] }
+        return pieces
+            .filter { $0.parentId == nil && $0.pageId == ov.pageId }
+            .sorted { $0.zIndex < $1.zIndex }
+    }
+
+    func overlayBoxSize(for kind: StudioTabOverlayKind) -> CGSize {
+        switch kind {
+        case .bottomSheet:
+            return CGSize(width: boundsW, height: min(460.0, max(280.0, boundsH * 0.56)))
+        case .dialog:
+            return CGSize(width: min(334.0, max(240.0, boundsW - 36.0)), height: min(340.0, max(220.0, boundsH * 0.44)))
+        }
+    }
+
+    var isEditingTabScope: Bool {
+        activeOverlay != nil || activeTabPageId != nil
+    }
+
+    func exitTabScope() {
+        StudioHaptics.light()
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+            if activeOverlay != nil {
+                activeOverlay = nil
+                selectedId = nil
+            } else if activeTabPageId != nil {
+                activeTabPageId = nil
+                activeTabPageBarId = nil
+                activeTabPageTitle = ""
+                selectedId = nil
+            }
+        }
     }
 
     func currentPageId(for containerId: String) -> String? {
@@ -168,7 +234,7 @@ final class CanvasStore: ObservableObject {
             if let pid = target.parentId {
                 return pieces.filter { $0.parentId == pid && $0.pageId == target.pageId }
             }
-            return topLevelPieces
+            return pieces.filter { $0.parentId == nil && $0.pageId == target.pageId }
         }()
 
         let tLeft = target.x - target.width / 2.0
@@ -183,7 +249,7 @@ final class CanvasStore: ObservableObject {
 
         for e in siblings {
             if e.id == target.id { continue }
-            guard e.touchMode == .expand,
+            guard (e.touchMode == .expand || liveForceExpandedIds.contains(e.id)),
                   e.expandPushMode != .none,
                   liveExpandedIds.contains(e.id) else { continue }
 
@@ -478,6 +544,201 @@ final class CanvasStore: ObservableObject {
         pieces[idx].titleText = items.map(\.title).joined(separator: "|")
         pieces[idx].subText = items.map(\.icon).joined(separator: "|")
         scheduleSave()
+    }
+
+    // MARK: - Per-Tab Interactive Actions (8 Actions × 7 Transitions for Liquid Glass Tab Bar)
+
+    func updateLiquidTabAction(barId: String, tabIndex: Int, _ mutate: (inout LiquidTabActionConfig) -> Void) {
+        guard let idx = pieces.firstIndex(where: { $0.id == barId }) else { return }
+        let count = pieces[idx].liquidTabItems.count
+        guard tabIndex >= 0 && tabIndex < count else { return }
+        recordCoalescedUndoCheckpoint()
+
+        while pieces[idx].liquidTabActions.count < count {
+            pieces[idx].liquidTabActions.append(LiquidTabActionConfig())
+        }
+        var cfg = pieces[idx].liquidTabActions[tabIndex]
+        mutate(&cfg)
+
+        if cfg.type.ownsPage {
+            if cfg.targetId.isEmpty || !innerPages.contains(where: { $0.id == cfg.targetId && $0.containerId == barId }) {
+                let newPageId = "tabpg_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
+                let title = pieces[idx].liquidTabItems[tabIndex].title
+                innerPages.append(StudioInnerPage(id: newPageId, containerId: barId, name: title))
+                cfg.targetId = newPageId
+            }
+        }
+        pieces[idx].liquidTabActions[tabIndex] = cfg
+        pruneOrphans()
+        save()
+    }
+
+    func targetablePiecesForTabAction(excluding barId: String) -> [CanvasPiece] {
+        pieces
+            .filter { $0.id != barId && $0.parentId == nil && $0.pageId == activeTabPageId }
+            .sorted { $0.y < $1.y }
+    }
+
+    func enterLiquidTabContentEditor(barId: String, tabIndex: Int) {
+        guard let bar = piece(by: barId) else { return }
+        let items = bar.liquidTabItems
+        guard tabIndex >= 0 && tabIndex < items.count else { return }
+        let item = items[tabIndex]
+        var act = bar.liquidAction(at: tabIndex)
+        guard act.type.ownsPage else { return }
+
+        if act.targetId.isEmpty || !innerPages.contains(where: { $0.id == act.targetId && $0.containerId == barId }) {
+            updateLiquidTabAction(barId: barId, tabIndex: tabIndex) { _ in }
+            guard let refreshed = piece(by: barId) else { return }
+            act = refreshed.liquidAction(at: tabIndex)
+        }
+
+        StudioHaptics.medium()
+        selectedId = nil
+        liveChipIndex[barId] = tabIndex
+
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+            switch act.type {
+            case .switchPage:
+                activeOverlay = nil
+                activeTabPageEffect = act.effect
+                activeTabPageBarId = barId
+                activeTabPageTitle = item.title
+                activeTabPageId = act.targetId
+            case .bottomSheet:
+                activeOverlay = StudioTabOverlay(
+                    barId: barId,
+                    tabIndex: tabIndex,
+                    kind: .bottomSheet,
+                    pageId: act.targetId,
+                    effect: act.effect,
+                    title: item.title,
+                    isEditing: true
+                )
+            case .dialog:
+                activeOverlay = StudioTabOverlay(
+                    barId: barId,
+                    tabIndex: tabIndex,
+                    kind: .dialog,
+                    pageId: act.targetId,
+                    effect: act.effect,
+                    title: item.title,
+                    isEditing: true
+                )
+            default:
+                break
+            }
+        }
+    }
+
+    func triggerLiquidTabAction(barId: String, tabIndex: Int) {
+        guard let bar = piece(by: barId) else { return }
+        let items = bar.liquidTabItems
+        guard tabIndex >= 0 && tabIndex < items.count else { return }
+        let item = items[tabIndex]
+        let act = bar.liquidAction(at: tabIndex)
+
+        switch act.type {
+        case .off:
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+                if activeOverlay != nil {
+                    activeOverlay = nil
+                }
+                if activeTabPageId != nil && (activeTabPageBarId == nil || activeTabPageBarId == barId) {
+                    activeTabPageId = nil
+                    activeTabPageBarId = nil
+                    activeTabPageTitle = ""
+                }
+            }
+
+        case .switchPage:
+            guard !act.targetId.isEmpty else { return }
+            activeTabPageEffect = act.effect
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                activeOverlay = nil
+                activeTabPageBarId = barId
+                activeTabPageTitle = item.title
+                activeTabPageId = act.targetId
+            }
+
+        case .bottomSheet, .dialog:
+            guard !act.targetId.isEmpty else { return }
+            let kind: StudioTabOverlayKind = (act.type == .bottomSheet) ? .bottomSheet : .dialog
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
+                if activeOverlay?.pageId == act.targetId {
+                    activeOverlay = nil
+                } else {
+                    activeOverlay = StudioTabOverlay(
+                        barId: barId,
+                        tabIndex: tabIndex,
+                        kind: kind,
+                        pageId: act.targetId,
+                        effect: act.effect,
+                        title: item.title,
+                        isEditing: false
+                    )
+                }
+            }
+
+        case .topBanner:
+            let msg = act.message.trimmingCharacters(in: .whitespacesAndNewlines)
+            showLiveTopBanner(
+                icon: item.icon,
+                title: msg.isEmpty ? item.title : msg,
+                isError: false,
+                tintHex: bar.effectiveAccentHex
+            )
+
+        case .toggleVisible:
+            guard !act.targetId.isEmpty, piece(by: act.targetId) != nil else {
+                showToast("Chọn 1 khung đích trong tab Chạm")
+                return
+            }
+            StudioHaptics.light()
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                if liveHiddenPieceIds.contains(act.targetId) {
+                    liveHiddenPieceIds.remove(act.targetId)
+                } else {
+                    liveHiddenPieceIds.insert(act.targetId)
+                }
+            }
+
+        case .triggerExpand:
+            guard !act.targetId.isEmpty, piece(by: act.targetId) != nil else {
+                showToast("Chọn 1 khung đích trong tab Chạm")
+                return
+            }
+            liveForceExpandedIds.insert(act.targetId)
+            toggleLiveExpanded(act.targetId)
+
+        case .shakeError:
+            StudioHaptics.error()
+            liveShakeCounts[barId] = (liveShakeCounts[barId] ?? 0) + 1
+            liveErrorFlashIds.insert(barId)
+            let msg = act.message.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !msg.isEmpty {
+                showLiveTopBanner(icon: "exclamationmark.triangle.fill", title: msg, isError: true, tintHex: nil)
+            }
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 420_000_000)
+                self?.liveErrorFlashIds.remove(barId)
+            }
+        }
+    }
+
+    func showLiveTopBanner(icon: String, title: String, isError: Bool, tintHex: String?) {
+        let payload = StudioTopBannerPayload(icon: icon, title: title, isError: isError, tintHex: tintHex)
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
+            liveTopBanner = payload
+        }
+        let token = payload.id
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            guard let self, self.liveTopBanner?.id == token else { return }
+            withAnimation(.easeOut(duration: 0.22)) {
+                self.liveTopBanner = nil
+            }
+        }
     }
 
     // MARK: - Touch Interaction ("Chạm") Logic: Tắt · Bung khung · Mở trang · Quay lại
@@ -959,21 +1220,29 @@ final class CanvasStore: ObservableObject {
     private var boundsH: Double { max(580, Double(canvasSize.height)) }
 
     private var activeTargetScrollParent: CanvasPiece? {
+        if activeOverlay != nil { return nil }
         if let sel = selectedPiece {
-            if sel.pieceType == .frame && sel.frameRole == .scrollParent {
+            if sel.pieceType == .frame && sel.frameRole == .scrollParent && sel.pageId == activeTabPageId {
                 return sel
             }
-            if let pid = sel.parentId, let parent = piece(by: pid), parent.frameRole == .scrollParent {
+            if let pid = sel.parentId, let parent = piece(by: pid), parent.frameRole == .scrollParent && parent.pageId == activeTabPageId {
                 return parent
             }
         }
-        if let openCid = activeOpenContainerId, let parent = piece(by: openCid), parent.frameRole == .scrollParent {
+        if let openCid = activeOpenContainerId, let parent = piece(by: openCid), parent.frameRole == .scrollParent && parent.pageId == activeTabPageId {
             return parent
         }
         return nil
     }
 
     private func spawnOrigin(width: Double, height: Double, allowNesting: Bool = true) -> (parentId: String?, pageId: String?, x: Double, y: Double) {
+        if let ov = activeOverlay {
+            let box = overlayBoxSize(for: ov.kind)
+            let existing = activeOverlayPieces
+            let lastBottom = existing.map { $0.y + $0.height / 2.0 }.max() ?? 42.0
+            let ny = min(Double(box.height) - height / 2.0 - 16.0, max(height / 2.0 + 44.0, lastBottom + 12.0 + height / 2.0))
+            return (nil, ov.pageId, Double(box.width) / 2.0, ny)
+        }
         if allowNesting, let parent = activeTargetScrollParent {
             let curPage = currentPageId(for: parent.id)
             let kids = visibleChildren(of: parent.id)
@@ -982,10 +1251,11 @@ final class CanvasStore: ObservableObject {
             let nx = parent.width / 2.0
             return (parent.id, curPage, nx, ny)
         }
-        let step = Double(topLevelPieces.count % 6) * 14.0
+        let scopeCount = activeMainPagePieces.count
+        let step = Double(scopeCount % 6) * 14.0
         let cx = boundsW / 2.0
-        let cy = min(boundsH - height / 2 - 20, max(height / 2 + 20, boundsH * 0.34 + step))
-        return (nil, nil, cx, cy)
+        let cy = min(boundsH - height / 2 - 96, max(height / 2 + 64, boundsH * 0.34 + step))
+        return (nil, activeTabPageId, cx, cy)
     }
 
     func addColorCategory(_ preset: StudioColorCategoryPreset) {
@@ -999,8 +1269,8 @@ final class CanvasStore: ObservableObject {
         let targetH = Double(kind.defaultSize.height)
 
         let origin: (parentId: String?, pageId: String?, x: Double, y: Double)
-        if preset == .topExpand {
-            origin = (nil, nil, boundsW / 2.0, 114.0)
+        if preset == .topExpand && activeOverlay == nil {
+            origin = (nil, activeTabPageId, boundsW / 2.0, 114.0)
         } else {
             origin = spawnOrigin(width: targetW, height: targetH, allowNesting: true)
         }
@@ -1090,7 +1360,8 @@ final class CanvasStore: ObservableObject {
         let sz = kind.defaultSize
         let isLiquidBar = (kind == .liquidTabBar)
         let allowNest = (kind != .sectionContainer && kind != .statusStrip2Tier && !isLiquidBar)
-        let containerW = (allowNest ? activeTargetScrollParent?.width : nil) ?? boundsW
+        let overlayW: Double? = (!isLiquidBar && activeOverlay != nil) ? Double(overlayBoxSize(for: activeOverlay!.kind).width) : nil
+        let containerW = overlayW ?? (allowNest ? activeTargetScrollParent?.width : nil) ?? boundsW
         let w = min(Double(sz.width), containerW - 18.0)
         let h = min(Double(sz.height), boundsH - 28.0)
         let origin: (parentId: String?, pageId: String?, x: Double, y: Double)
@@ -1269,6 +1540,19 @@ final class CanvasStore: ObservableObject {
             return
         }
 
+        if let ov = activeOverlay, pieces[idx].parentId == nil, pieces[idx].pageId == ov.pageId {
+            let box = overlayBoxSize(for: ov.kind)
+            let hw = pieces[idx].width / 2.0
+            let hh = pieces[idx].height / 2.0
+            var nx = max(hw + 4, min(Double(box.width) - hw - 4, (x * 2.0).rounded() / 2.0))
+            let ny = max(hh + 36, min(Double(box.height) - hh - 8, (y * 2.0).rounded() / 2.0))
+            if abs(nx - Double(box.width) / 2.0) <= 5.0 { nx = Double(box.width) / 2.0 }
+            pieces[idx].x = nx
+            pieces[idx].y = ny
+            save()
+            return
+        }
+
         let hw = pieces[idx].width / 2.0
         let hh = pieces[idx].height / 2.0
         var nx = max(hw, min(boundsW - hw, (x * 2.0).rounded() / 2.0))
@@ -1434,17 +1718,35 @@ final class CanvasStore: ObservableObject {
     func clearCurrentScope() {
         recordUndoCheckpoint()
         StudioHaptics.medium()
-        if let openCid = activeOpenContainerId, let curPage = currentPageId(for: openCid) {
+        if let ov = activeOverlay {
+            pieces.removeAll { $0.parentId == nil && $0.pageId == ov.pageId }
+            selectedId = nil
+            pruneOrphans()
+            save()
+            showToast("Đã xóa sạch nội dung \(ov.title)")
+        } else if let openCid = activeOpenContainerId, let curPage = currentPageId(for: openCid) {
             pieces.removeAll { $0.parentId == openCid && $0.pageId == curPage }
             selectedId = nil
             pruneOrphans()
             save()
             showToast("Đã xóa sạch trang con hiện tại")
+        } else if let tabPg = activeTabPageId {
+            pieces.removeAll { $0.parentId == nil && $0.pageId == tabPg }
+            selectedId = nil
+            pruneOrphans()
+            save()
+            showToast("Đã xóa sạch trang \(activeTabPageTitle)")
         } else {
             pieces.removeAll()
             innerPages.removeAll()
             containerNavStacks.removeAll()
             navContainerOrder.removeAll()
+            activeTabPageId = nil
+            activeTabPageBarId = nil
+            activeTabPageTitle = ""
+            activeOverlay = nil
+            liveHiddenPieceIds.removeAll()
+            liveForceExpandedIds.removeAll()
             selectedId = nil
             pruneOrphans()
             save()
@@ -1455,19 +1757,40 @@ final class CanvasStore: ObservableObject {
     // MARK: - Strict Anti-Junk Garbage Collector
 
     func pruneOrphans() {
-        let validContainerIds = Set(
-            pieces.filter { $0.parentId == nil && $0.pieceType == .frame && $0.frameRole == .scrollParent }.map(\.id)
+        // 1. Collect all valid pinned Liquid Tab Bars & pages owned by their tab actions
+        let validLiquidBars = pieces.filter {
+            $0.parentId == nil && $0.pageId == nil && $0.pieceType == .frame && $0.frameKind == .liquidTabBar
+        }
+        let validLiquidBarIds = Set(validLiquidBars.map(\.id))
+        var reachableTabPages = Set<String>()
+        for bar in validLiquidBars {
+            let maxCount = bar.liquidTabItems.count
+            for (idx, act) in bar.liquidTabActions.enumerated() where idx < maxCount {
+                if act.type.ownsPage && !act.targetId.isEmpty {
+                    reachableTabPages.insert(act.targetId)
+                }
+            }
+        }
+
+        // 2. Collect all valid scrollParent containers (on main canvas OR inside reachable tab pages)
+        let validScrollParentIds = Set(
+            pieces.filter {
+                $0.parentId == nil &&
+                $0.pieceType == .frame &&
+                $0.frameRole == .scrollParent &&
+                ($0.pageId == nil || reachableTabPages.contains($0.pageId!))
+            }.map(\.id)
         )
 
-        // Drop any piece referencing a deleted container
+        // Drop any child piece referencing a deleted scrollParent
         pieces.removeAll { p in
-            if let pid = p.parentId, !validContainerIds.contains(pid) { return true }
+            if let pid = p.parentId, !validScrollParentIds.contains(pid) { return true }
             return false
         }
 
-        // BFS from root faces (pageId == nil) of each valid container to find all reachable inner pages
-        var reachablePages = Set<String>()
-        var queue: [(containerId: String, pageId: String?)] = validContainerIds.map { ($0, nil) }
+        // 3. BFS from root faces (pageId == nil) of each valid scrollParent to find reachable inner pages
+        var reachablePages = reachableTabPages
+        var queue: [(containerId: String, pageId: String?)] = validScrollParentIds.map { ($0, nil) }
         var visitedKeys = Set<String>()
 
         while !queue.isEmpty {
@@ -1484,11 +1807,22 @@ final class CanvasStore: ObservableObject {
             }
         }
 
+        let validContainerIds = validScrollParentIds.union(validLiquidBarIds)
+
         // Prune unreachable inner pages & pieces belonging to deleted sub-pages
         innerPages.removeAll { !validContainerIds.contains($0.containerId) || !reachablePages.contains($0.id) }
         pieces.removeAll { p in
             if let pg = p.pageId, !reachablePages.contains(pg) { return true }
             return false
+        }
+
+        if let tabPg = activeTabPageId, !reachableTabPages.contains(tabPg) {
+            activeTabPageId = nil
+            activeTabPageBarId = nil
+            activeTabPageTitle = ""
+        }
+        if let ov = activeOverlay, !reachableTabPages.contains(ov.pageId) {
+            activeOverlay = nil
         }
 
         // Prune navigation stacks
@@ -1513,6 +1847,8 @@ final class CanvasStore: ObservableObject {
         liveLiquidPulseIds = liveLiquidPulseIds.intersection(validPieceIds)
         liveLiquidLensX = liveLiquidLensX.filter { validPieceIds.contains($0.key) }
         liveLiquidLensRadius = liveLiquidLensRadius.filter { validPieceIds.contains($0.key) }
+        liveHiddenPieceIds = liveHiddenPieceIds.intersection(validPieceIds)
+        liveForceExpandedIds = liveForceExpandedIds.intersection(validPieceIds)
         liveInputText = liveInputText.filter { validPieceIds.contains($0.key) }
     }
 

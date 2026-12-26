@@ -15,6 +15,8 @@ private struct StudioFlipCardModifier: ViewModifier {
 
 private func makeInnerPageTransition(effect: StudioPageEffect, isBack: Bool) -> AnyTransition {
     switch effect {
+    case .fade:
+        return .opacity
     case .slideRight:
         return .asymmetric(
             insertion: .opacity.combined(with: .move(edge: isBack ? .leading : .trailing)),
@@ -30,8 +32,16 @@ private func makeInnerPageTransition(effect: StudioPageEffect, isBack: Bool) -> 
             insertion: .opacity.combined(with: .move(edge: isBack ? .top : .bottom)),
             removal: .opacity
         )
-    case .fade:
-        return .opacity
+    case .slideDown:
+        return .asymmetric(
+            insertion: .opacity.combined(with: .move(edge: isBack ? .bottom : .top)),
+            removal: .opacity
+        )
+    case .zoom:
+        return .asymmetric(
+            insertion: .scale(scale: 0.90).combined(with: .opacity),
+            removal: .scale(scale: 1.05).combined(with: .opacity)
+        )
     case .flipCard:
         return .asymmetric(
             insertion: .modifier(
@@ -63,7 +73,7 @@ struct LiveCanvasPieceView: View {
     @State private var isDragging: Bool = false
 
     private var isExpandActive: Bool {
-        piece.touchMode == .expand && store.liveExpandedIds.contains(piece.id)
+        (piece.touchMode == .expand || store.liveForceExpandedIds.contains(piece.id)) && store.liveExpandedIds.contains(piece.id)
     }
 
     private var isAccordionActive: Bool {
@@ -163,6 +173,11 @@ struct LiveCanvasPieceView: View {
                         store.liveChipIndex[piece.id] = idx
                     }
                 },
+                onCommitLiquidTab: { idx in
+                    store.triggerLiquidTabAction(barId: piece.id, tabIndex: idx)
+                },
+                liquidShakeTrigger: store.liveShakeCounts[piece.id] ?? 0,
+                liquidErrorFlash: store.liveErrorFlashIds.contains(piece.id),
                 onChangeInput: { txt in
                     store.liveInputText[piece.id] = txt
                 }
@@ -224,8 +239,9 @@ struct LiveCanvasPieceView: View {
             radius: isDragging ? 12 : ((isSelected && !isFullscreen) ? 9 : 6)
         )
         .animation(.spring(response: 0.22, dampingFraction: 0.82), value: isDragging)
-        .opacity(sib.opacity)
-        .allowsHitTesting(sib.opacity > 0.15 && !passThroughToLiquidShell)
+        .scaleEffect(store.liveHiddenPieceIds.contains(piece.id) ? 0.94 : 1.0)
+        .opacity(store.liveHiddenPieceIds.contains(piece.id) ? 0.0 : sib.opacity)
+        .allowsHitTesting(sib.opacity > 0.15 && !passThroughToLiquidShell && !store.liveHiddenPieceIds.contains(piece.id))
         .contentShape(Rectangle())
         .position(
             x: CGFloat(piece.x) + dragDelta.width,
@@ -558,8 +574,9 @@ struct ScrollParentContainerView: View {
             }
         }
         .frame(width: CGFloat(parent.width), height: finalParentH)
-        .opacity(sib.opacity)
-        .allowsHitTesting(sib.opacity > 0.15)
+        .scaleEffect(store.liveHiddenPieceIds.contains(parent.id) ? 0.95 : 1.0)
+        .opacity(store.liveHiddenPieceIds.contains(parent.id) ? 0.0 : sib.opacity)
+        .allowsHitTesting(sib.opacity > 0.15 && !store.liveHiddenPieceIds.contains(parent.id))
         .scaleEffect(isDragging ? 1.01 : 1.0)
         .shadow(
             color: (isSelected && !isFullscreen)
@@ -585,6 +602,7 @@ struct ContentView: View {
     @State private var activeEditTab: StudioEditTab = .text
     @State private var colorEditFillMode: Bool = false
     @State private var liquidEditTabIndex: Int = 0
+    @State private var showLiquidGlassSettings: Bool = false
     @State private var isCanvasLocked: Bool = false
     @State private var showClearAlert: Bool = false
 
@@ -610,7 +628,9 @@ struct ContentView: View {
 
             // 100% EDGE-TO-EDGE FULL-SCREEN CANVAS
             GeometryReader { fullGeo in
-                let topPieces = store.topLevelPieces
+                let pagePieces = store.activeMainPagePieces
+                let pinnedBars = store.pinnedLiquidBars
+                let pageTrans = makeInnerPageTransition(effect: store.activeTabPageEffect, isBack: false)
 
                 ZStack(alignment: .topLeading) {
                     ZeroTheme.bgOuter
@@ -633,41 +653,100 @@ struct ContentView: View {
                     if store.pieces.isEmpty && !store.isFullscreenPreview {
                         blankPlusCenter
                     } else {
-                        ForEach(topPieces) { item in
-                            if item.pieceType == .frame && item.frameRole == .scrollParent {
-                                ScrollParentContainerView(
-                                    parent: item,
-                                    isSelected: store.selectedId == item.id,
-                                    isCanvasLocked: isCanvasLocked,
-                                    isFullscreen: store.isFullscreenPreview,
-                                    store: store
-                                )
-                            } else {
-                                LiveCanvasPieceView(
-                                    piece: item,
-                                    maxContainerWidth: Double(fullGeo.size.width) - 16.0,
-                                    isSelected: store.selectedId == item.id,
-                                    isMovementLocked: isCanvasLocked || item.isLocked,
-                                    isFullscreen: store.isFullscreenPreview,
-                                    store: store,
-                                    onSelect: {
-                                        if store.selectedId != item.id {
-                                            StudioHaptics.soft()
-                                            store.selectedId = item.id
-                                        }
-                                    },
-                                    onDragGuides: { gx, gy in
-                                        if showCenterGuideX != gx || showCenterGuideY != gy {
-                                            showCenterGuideX = gx
-                                            showCenterGuideY = gy
-                                            if gx || gy { StudioHaptics.selection() }
-                                        }
-                                    },
-                                    onCommitPosition: { nx, ny in
-                                        store.commitPosition(id: item.id, x: nx, y: ny)
-                                    }
-                                )
+                        // LAYER 1: Active Page Content (Transitions smoothly when switching tabs!)
+                        ZStack(alignment: .topLeading) {
+                            Color.clear
+                                .frame(width: fullGeo.size.width, height: fullGeo.size.height)
+
+                            if pagePieces.isEmpty && store.activeTabPageId != nil && !store.isFullscreenPreview {
+                                VStack(spacing: 6) {
+                                    Image(systemName: "rectangle.on.rectangle")
+                                        .font(.system(size: 20, weight: .semibold))
+                                        .foregroundColor(ZeroTheme.cyan.opacity(0.65))
+                                    Text("Trang "\(store.activeTabPageTitle)"")
+                                        .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                        .foregroundColor(ZeroTheme.textPrimary)
+                                    Text("Bấm + hoặc T để thêm nội dung")
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .foregroundColor(ZeroTheme.textMuted)
+                                }
+                                .position(x: fullGeo.size.width / 2.0, y: fullGeo.size.height * 0.42)
+                                .allowsHitTesting(false)
                             }
+
+                            ForEach(pagePieces) { item in
+                                if item.pieceType == .frame && item.frameRole == .scrollParent {
+                                    ScrollParentContainerView(
+                                        parent: item,
+                                        isSelected: store.selectedId == item.id,
+                                        isCanvasLocked: isCanvasLocked,
+                                        isFullscreen: store.isFullscreenPreview,
+                                        store: store
+                                    )
+                                } else {
+                                    LiveCanvasPieceView(
+                                        piece: item,
+                                        maxContainerWidth: Double(fullGeo.size.width) - 16.0,
+                                        isSelected: store.selectedId == item.id,
+                                        isMovementLocked: isCanvasLocked || item.isLocked,
+                                        isFullscreen: store.isFullscreenPreview,
+                                        store: store,
+                                        onSelect: {
+                                            if store.selectedId != item.id {
+                                                StudioHaptics.soft()
+                                                store.selectedId = item.id
+                                            }
+                                        },
+                                        onDragGuides: { gx, gy in
+                                            if showCenterGuideX != gx || showCenterGuideY != gy {
+                                                showCenterGuideX = gx
+                                                showCenterGuideY = gy
+                                                if gx || gy { StudioHaptics.selection() }
+                                            }
+                                        },
+                                        onCommitPosition: { nx, ny in
+                                            store.commitPosition(id: item.id, x: nx, y: ny)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        .id(store.activeTabPageId ?? "__home_page__")
+                        .transition(pageTrans)
+
+                        // LAYER 2: Persistent Pinned Liquid Glass Tab Bars (Stay rock-solid while pages switch!)
+                        ForEach(pinnedBars) { bar in
+                            LiveCanvasPieceView(
+                                piece: bar,
+                                maxContainerWidth: Double(fullGeo.size.width) - 16.0,
+                                isSelected: store.selectedId == bar.id,
+                                isMovementLocked: isCanvasLocked || bar.isLocked,
+                                isFullscreen: store.isFullscreenPreview,
+                                store: store,
+                                onSelect: {
+                                    if store.selectedId != bar.id {
+                                        StudioHaptics.soft()
+                                        store.selectedId = bar.id
+                                    }
+                                },
+                                onDragGuides: { gx, gy in
+                                    if showCenterGuideX != gx || showCenterGuideY != gy {
+                                        showCenterGuideX = gx
+                                        showCenterGuideY = gy
+                                        if gx || gy { StudioHaptics.selection() }
+                                    }
+                                },
+                                onCommitPosition: { nx, ny in
+                                    store.commitPosition(id: bar.id, x: nx, y: ny)
+                                }
+                            )
+                            .zIndex(Double(bar.zIndex) + 600)
+                        }
+
+                        // LAYER 3: Bottom Sheet & Dialog Overlay (Live preview + Direct canvas editing!)
+                        if let ov = store.activeOverlay {
+                            tabOverlayStage(ov, in: fullGeo.size)
+                                .zIndex(1400)
                         }
                     }
 
@@ -692,12 +771,15 @@ struct ContentView: View {
                         if isPanelOpen {
                             floatingDraggablePanel(in: fullGeo.size)
                                 .transition(.scale(scale: 0.90).combined(with: .opacity))
+                                .zIndex(2000)
                         } else {
                             floatingHomeOrb(in: fullGeo.size)
                                 .transition(.scale(scale: 0.85).combined(with: .opacity))
+                                .zIndex(2000)
                         }
                     } else {
                         fullscreenExitOrb(geo: fullGeo)
+                            .zIndex(2000)
                     }
                 }
                 .frame(width: fullGeo.size.width, height: fullGeo.size.height)
@@ -709,11 +791,46 @@ struct ContentView: View {
             .ignoresSafeArea()
 
             // Floating Top Bar
-            if !store.isFullscreenPreview && (!store.pieces.isEmpty || store.canGoBackInAnyContainer) {
+            if !store.isFullscreenPreview && (!store.pieces.isEmpty || store.canGoBackInAnyContainer || store.isEditingTabScope) {
                 VStack(spacing: 0) {
                     topBar
                     Spacer()
                 }
+            }
+
+            // Live Top Notification Banner (from Tab Action: Thông báo / Lắc lỗi)
+            if let banner = store.liveTopBanner {
+                VStack {
+                    HStack(spacing: 8) {
+                        Image(systemName: banner.icon)
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(banner.isError ? ZeroTheme.red : ZeroTheme.cyan)
+                        Text(banner.title)
+                            .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                            .foregroundColor(ZeroTheme.textWhite)
+                            .lineLimit(2)
+                        Spacer(minLength: 4)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 11)
+                    .frame(maxWidth: 332)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(ZeroTheme.bgInner.opacity(0.96))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(
+                                (banner.isError ? ZeroTheme.red : ZeroTheme.cyan).opacity(0.65),
+                                lineWidth: 1.1
+                            )
+                    )
+                    .shadow(color: Color.black.opacity(0.48), radius: 14, y: 6)
+                    .padding(.top, store.isFullscreenPreview ? 12 : 52)
+                    Spacer()
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .allowsHitTesting(false)
+                .zIndex(2600)
             }
 
             // Floating Toast
@@ -744,7 +861,7 @@ struct ContentView: View {
             AddPickerSheet(store: store)
         }
         .confirmationDialog(
-            store.canGoBackInAnyContainer ? "Xóa sạch trang con hiện tại?" : "Xóa toàn bộ phần tử trên màn hình?",
+            store.activeOverlay != nil ? "Xóa sạch nội dung bảng này?" : (store.activeTabPageId != nil ? "Xóa sạch trang hiện tại?" : (store.canGoBackInAnyContainer ? "Xóa sạch trang con hiện tại?" : "Xóa toàn bộ phần tử trên màn hình?")),
             isPresented: $showClearAlert,
             titleVisibility: .visible
         ) {
@@ -757,11 +874,139 @@ struct ContentView: View {
         }
     }
 
+    // MARK: - Interactive Bottom Sheet & Dialog Overlay Stage (Live & Direct Editing)
+
+    @ViewBuilder
+    private func tabOverlayStage(_ ov: StudioTabOverlay, in canvasSize: CGSize) -> some View {
+        let box = store.overlayBoxSize(for: ov.kind)
+        let items = store.activeOverlayPieces
+        let cardTransition = makeInnerPageTransition(effect: ov.effect, isBack: false)
+        let isEditingMode = ov.isEditing && !store.isFullscreenPreview
+
+        ZStack(alignment: ov.kind == .bottomSheet ? .bottom : .center) {
+            Color.black.opacity(ov.kind == .dialog ? 0.56 : 0.44)
+                .ignoresSafeArea()
+                .onTapGesture {
+                    store.dismissKeyboard()
+                    if isEditingMode {
+                        if store.selectedId != nil {
+                            store.selectedId = nil
+                            showEditCompartment = false
+                        } else {
+                            store.exitTabScope()
+                        }
+                    } else {
+                        store.exitTabScope()
+                    }
+                }
+
+            let cardShape: StudioCornerRoundedShape = ov.kind == .bottomSheet
+                ? StudioCornerRoundedShape(radius: 24, corners: [.topLeft, .topRight])
+                : StudioCornerRoundedShape(radius: 20, corners: .allCorners)
+
+            ZStack(alignment: .topLeading) {
+                cardShape
+                    .fill(ZeroTheme.bgInner.opacity(0.97))
+                    .overlay(
+                        cardShape.strokeBorder(
+                            isEditingMode ? ZeroTheme.green.opacity(0.55) : ZeroTheme.borderOuter.opacity(0.85),
+                            lineWidth: isEditingMode ? 1.3 : 1.0
+                        )
+                    )
+                    .shadow(color: Color.black.opacity(0.55), radius: 22, y: ov.kind == .bottomSheet ? -6 : 10)
+
+                VStack(spacing: 4) {
+                    if ov.kind == .bottomSheet {
+                        Capsule()
+                            .fill(ZeroTheme.borderInner.opacity(0.85))
+                            .frame(width: 36, height: 4)
+                            .padding(.top, 9)
+                    }
+                    HStack {
+                        Text(ov.title)
+                            .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                            .foregroundColor(ZeroTheme.textPrimary)
+                        Spacer()
+                        Button(action: { store.exitTabScope() }) {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundColor(ZeroTheme.textMuted)
+                                .frame(width: 24, height: 24)
+                                .background(ZeroTheme.bgInput)
+                                .clipShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.top, ov.kind == .bottomSheet ? 2 : 12)
+                    Spacer()
+                }
+                .frame(width: box.width, height: box.height)
+                .allowsHitTesting(!isEditingMode || store.selectedId == nil)
+
+                if items.isEmpty && !store.isFullscreenPreview {
+                    VStack(spacing: 5) {
+                        Image(systemName: ov.kind == .bottomSheet ? "rectangle.bottomhalf.inset.filled" : "macwindow")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundColor(ZeroTheme.cyan.opacity(0.65))
+                        Text("Bấm + hoặc T để thêm vào \(ov.title)")
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundColor(ZeroTheme.textMuted)
+                    }
+                    .position(x: box.width / 2.0, y: box.height * 0.54)
+                    .allowsHitTesting(false)
+                }
+
+                ForEach(items) { child in
+                    LiveCanvasPieceView(
+                        piece: child,
+                        maxContainerWidth: Double(box.width) - 16.0,
+                        isSelected: isEditingMode && store.selectedId == child.id,
+                        isMovementLocked: !isEditingMode || isCanvasLocked || child.isLocked,
+                        isFullscreen: !isEditingMode,
+                        store: store,
+                        onSelect: {
+                            if isEditingMode && store.selectedId != child.id {
+                                StudioHaptics.soft()
+                                store.selectedId = child.id
+                            }
+                        },
+                        onDragGuides: { _, _ in },
+                        onCommitPosition: { nx, ny in
+                            store.commitPosition(id: child.id, x: nx, y: ny)
+                        }
+                    )
+                }
+            }
+            .frame(width: box.width, height: box.height)
+            .clipShape(cardShape)
+            .transition(cardTransition)
+        }
+        .frame(width: canvasSize.width, height: canvasSize.height)
+    }
+
     // MARK: - Floating Top Bar
 
     private var topBar: some View {
         HStack(spacing: 6) {
-            if store.canGoBackInAnyContainer {
+            if store.isEditingTabScope {
+                Button(action: {
+                    showEditCompartment = false
+                    store.exitTabScope()
+                }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.left").font(.system(size: 10, weight: .bold))
+                        Text(store.activeOverlay != nil ? "Xong · \(store.activeOverlay!.title)" : "Trang chính")
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                            .lineLimit(1)
+                    }
+                    .foregroundColor(ZeroTheme.bgOuter)
+                    .padding(.horizontal, 11).frame(height: 30)
+                    .background(ZeroTheme.green)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(ZeroScaleButtonStyle())
+            } else if store.canGoBackInAnyContainer {
                 Button(action: { store.goBackInContainer() }) {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.left").font(.system(size: 10, weight: .bold))
@@ -2001,8 +2246,329 @@ struct ContentView: View {
         }
     }
 
-    // 6. CHẠM (Tắt · Bung khung · Mở trang · Quay lại)
+    // 6. CHẠM (Từng nút Thanh tác vụ Kính lỏng HOẶC 5 chế độ khung thường)
+    @ViewBuilder
     private func touchCompartment(_ sel: CanvasPiece) -> some View {
+        if sel.pieceType == .frame && sel.frameKind == .liquidTabBar {
+            liquidTabBarTouchEditor(sel)
+        } else {
+            standardTouchCompartment(sel)
+        }
+    }
+
+    private func liquidTabBarTouchEditor(_ sel: CanvasPiece) -> some View {
+        let items = sel.liquidTabItems
+        let safeIdx = max(0, min(items.count - 1, liquidEditTabIndex))
+        let curItem = items[safeIdx]
+        let act = sel.liquidAction(at: safeIdx)
+        let tabCount = items.count
+
+        return VStack(alignment: .leading, spacing: 8) {
+            // Row 1: Tab selector [🏠 1] · [🎮 2] · [⊞ 3] · [🕹 4] · [🔍 5] (clean & identical to Text tab)
+            HStack(spacing: 5) {
+                ForEach(items) { item in
+                    let on = (item.id == safeIdx)
+                    let wired = sel.liquidAction(at: item.id).type != .off
+                    Button(action: {
+                        StudioHaptics.selection()
+                        liquidEditTabIndex = item.id
+                    }) {
+                        HStack(spacing: 3.5) {
+                            Image(systemName: item.icon).font(.system(size: 9.5, weight: .bold))
+                            Text("\(item.id + 1)")
+                                .font(.system(size: 9.6, weight: on ? .bold : .semibold, design: .monospaced))
+                            if wired && !on {
+                                Circle().fill(ZeroTheme.green).frame(width: 4.5, height: 4.5)
+                            }
+                        }
+                        .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                        .frame(maxWidth: .infinity).frame(height: 27)
+                        .background(on ? ZeroTheme.cyan : ZeroTheme.bgInput)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(on ? ZeroTheme.cyan : (wired ? ZeroTheme.green.opacity(0.45) : ZeroTheme.hairline), lineWidth: 0.85))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            // Row 2: 8 Action types (horizontal swipe, super compact!)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 5) {
+                    ForEach(LiquidTabActionType.allCases) { mode in
+                        let on = (act.type == mode)
+                        let activeTint: Color = {
+                            switch mode {
+                            case .off:           return ZeroTheme.bgBtnMuted
+                            case .switchPage:    return ZeroTheme.green
+                            case .bottomSheet:   return ZeroTheme.cyan
+                            case .dialog:        return ZeroTheme.purple
+                            case .topBanner:     return ZeroTheme.amber
+                            case .toggleVisible: return ZeroTheme.cyan
+                            case .triggerExpand: return ZeroTheme.green
+                            case .shakeError:    return ZeroTheme.red
+                            }
+                        }()
+                        let fg: Color = (mode == .off || mode == .dialog || mode == .shakeError) ? ZeroTheme.textWhite : ZeroTheme.bgOuter
+
+                        Button(action: {
+                            StudioHaptics.selection()
+                            store.updateLiquidTabAction(barId: sel.id, tabIndex: safeIdx) { cfg in
+                                cfg.type = mode
+                                if mode == .bottomSheet && cfg.effect == .fade {
+                                    cfg.effect = .slideUp
+                                } else if mode == .dialog && cfg.effect == .fade {
+                                    cfg.effect = .zoom
+                                }
+                            }
+                        }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: mode.icon)
+                                    .font(.system(size: 8.8, weight: .bold))
+                                Text(mode.title)
+                                    .font(.system(size: 9.3, weight: on ? .bold : .medium, design: .monospaced))
+                            }
+                            .foregroundColor(on ? fg : ZeroTheme.textPrimary)
+                            .padding(.horizontal, 10).frame(height: 28)
+                            .background(on ? activeTint : ZeroTheme.bgInput)
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(on ? (mode == .off ? ZeroTheme.borderInner : activeTint) : ZeroTheme.hairline, lineWidth: 0.85))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            // Row 3: Context-aware minimal controls for selected action
+            if act.type.ownsPage {
+                // 7 Transitions (horizontal swipe)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5) {
+                        ForEach(StudioPageEffect.allCases) { eff in
+                            let on = (act.effect == eff)
+                            Button(action: {
+                                StudioHaptics.selection()
+                                store.updateLiquidTabAction(barId: sel.id, tabIndex: safeIdx) { $0.effect = eff }
+                            }) {
+                                Text(eff.title)
+                                    .font(.system(size: 9.1, weight: on ? .bold : .medium, design: .monospaced))
+                                    .foregroundColor(on ? ZeroTheme.cyan : ZeroTheme.textMuted)
+                                    .padding(.horizontal, 10).frame(height: 26)
+                                    .background(on ? ZeroTheme.bgBtnPrimary : ZeroTheme.bgOuter)
+                                    .clipShape(Capsule())
+                                    .overlay(Capsule().stroke(on ? ZeroTheme.cyan.opacity(0.65) : ZeroTheme.hairline, lineWidth: 0.85))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                // 1-tap Enter Editor button
+                Button(action: {
+                    showEditCompartment = false
+                    isPanelOpen = false
+                    store.enterLiquidTabContentEditor(barId: sel.id, tabIndex: safeIdx)
+                }) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 10.5, weight: .bold))
+                        Text("Vào sửa \(curItem.title)")
+                            .font(.system(size: 10.4, weight: .bold, design: .monospaced))
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                    .foregroundColor(ZeroTheme.textWhite)
+                    .padding(.horizontal, 12).frame(height: 33)
+                    .background(ZeroTheme.bgInputActive)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(ZeroTheme.cyan.opacity(0.50), lineWidth: 0.95))
+                }
+                .buttonStyle(ZeroScaleButtonStyle(scale: 0.97))
+
+            } else if act.type == .topBanner || act.type == .shakeError {
+                HStack(spacing: 6) {
+                    TextField(act.type == .shakeError ? "Lời báo lỗi..." : "Nội dung thông báo...", text: Binding(
+                        get: { act.message },
+                        set: { v in store.updateLiquidTabAction(barId: sel.id, tabIndex: safeIdx) { $0.message = v } }
+                    ))
+                    .font(.system(size: 11.2, weight: .semibold, design: .monospaced))
+                    .foregroundColor(ZeroTheme.textWhite)
+                    .padding(.horizontal, 9).frame(height: 32)
+                    .background(ZeroTheme.bgInputActive)
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+
+                    Button(action: {
+                        store.triggerLiquidTabAction(barId: sel.id, tabIndex: safeIdx)
+                    }) {
+                        Text("Thử")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundColor(act.type == .shakeError ? ZeroTheme.textWhite : ZeroTheme.bgOuter)
+                            .padding(.horizontal, 12).frame(height: 32)
+                            .background(act.type == .shakeError ? ZeroTheme.red : ZeroTheme.amber)
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }
+                    .buttonStyle(ZeroScaleButtonStyle(scale: 0.95))
+                }
+
+            } else if act.type.targetsPiece {
+                let targets = store.targetablePiecesForTabAction(excluding: sel.id)
+                if targets.isEmpty {
+                    Text("Thêm 1 khung khác lên màn hình để chọn đích.")
+                        .font(.system(size: 9.3, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textMuted)
+                } else {
+                    HStack(spacing: 5) {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 5) {
+                                ForEach(targets) { t in
+                                    let on = (act.targetId == t.id)
+                                    Button(action: {
+                                        StudioHaptics.selection()
+                                        store.updateLiquidTabAction(barId: sel.id, tabIndex: safeIdx) { $0.targetId = t.id }
+                                    }) {
+                                        HStack(spacing: 4) {
+                                            Circle().fill(t.effectiveAccentColor).frame(width: 6.5, height: 6.5)
+                                            Text(store.pieceDisplayName(t))
+                                                .font(.system(size: 9.2, weight: on ? .bold : .medium, design: .monospaced))
+                                                .lineLimit(1)
+                                        }
+                                        .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                                        .padding(.horizontal, 9).frame(height: 27)
+                                        .background(on ? ZeroTheme.cyan : ZeroTheme.bgOuter)
+                                        .clipShape(Capsule())
+                                        .overlay(Capsule().stroke(on ? ZeroTheme.cyan : ZeroTheme.hairline, lineWidth: 0.85))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+
+                        if !act.targetId.isEmpty {
+                            Button(action: {
+                                store.triggerLiquidTabAction(barId: sel.id, tabIndex: safeIdx)
+                            }) {
+                                Text("Thử")
+                                    .font(.system(size: 9.4, weight: .bold, design: .monospaced))
+                                    .foregroundColor(ZeroTheme.bgOuter)
+                                    .padding(.horizontal, 9).frame(height: 27)
+                                    .background(ZeroTheme.green)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+
+            // Row 4: Collapsible "Kính lỏng" toggle row (keeps drawer compact!)
+            Button(action: {
+                StudioHaptics.selection()
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                    showLiquidGlassSettings.toggle()
+                }
+            }) {
+                HStack(spacing: 6) {
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: 9.8, weight: .bold))
+                        .foregroundColor(ZeroTheme.cyan)
+                    Text("Kính lỏng · \(tabCount) nút · Phồng \(Int((sel.liquidStretch * 100).rounded()))%")
+                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textPrimary)
+                        .lineLimit(1)
+                    Spacer()
+                    Image(systemName: showLiquidGlassSettings ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 9.2, weight: .bold))
+                        .foregroundColor(ZeroTheme.textMuted)
+                }
+                .padding(.horizontal, 10).frame(height: 30)
+                .background(ZeroTheme.bgOuter)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(ZeroTheme.hairline, lineWidth: 0.85))
+            }
+            .buttonStyle(.plain)
+
+            if showLiquidGlassSettings {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(spacing: 5) {
+                        HStack(spacing: 4) {
+                            Button(action: { store.setLiquidTabCount(id: sel.id, count: tabCount - 1) }) {
+                                Image(systemName: "minus")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                    .foregroundColor(tabCount > 2 ? ZeroTheme.textWhite : ZeroTheme.textMuted)
+                                    .frame(width: 24, height: 24)
+                                    .background(ZeroTheme.bgInput)
+                                    .clipShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(tabCount <= 2)
+
+                            Text("\(tabCount) nút")
+                                .font(.system(size: 9.6, weight: .bold, design: .monospaced))
+                                .foregroundColor(ZeroTheme.cyan)
+                                .frame(minWidth: 38)
+
+                            Button(action: { store.setLiquidTabCount(id: sel.id, count: tabCount + 1) }) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                    .foregroundColor(tabCount < 5 ? ZeroTheme.textWhite : ZeroTheme.textMuted)
+                                    .frame(width: 24, height: 24)
+                                    .background(ZeroTheme.bgInput)
+                                    .clipShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(tabCount >= 5)
+                        }
+                        .padding(.horizontal, 4).frame(height: 28)
+                        .background(ZeroTheme.bgOuter)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(ZeroTheme.hairline, lineWidth: 0.85))
+
+                        toggleChip(sel.liquidShowLabels ? "Hiện chữ" : "Chỉ icon", active: sel.liquidShowLabels, color: ZeroTheme.cyan) {
+                            store.updatePiece(sel.id) { $0.liquidShowLabels.toggle() }
+                        }
+
+                        if tabCount >= 3 {
+                            toggleChip("Nút tròn", active: sel.liquidDetachedRight, color: ZeroTheme.green) {
+                                store.updatePiece(sel.id) { $0.liquidDetachedRight.toggle() }
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+
+                    sizeSliderRow("Độ phồng", value: sel.liquidStretch * 100.0, range: 20...100, step: 2, tint: ZeroTheme.green) { v in
+                        store.updatePiece(sel.id) { $0.liquidStretch = v / 100.0 }
+                    }
+                    sizeSliderRow("Độ nảy", value: sel.liquidBounce * 100.0, range: 20...100, step: 2, tint: ZeroTheme.cyan) { v in
+                        store.updatePiece(sel.id) { $0.liquidBounce = v / 100.0 }
+                    }
+                    sizeSliderRow("Tối kính", value: sel.liquidDarkness * 100.0, range: 0...100, step: 2, tint: ZeroTheme.amber) { v in
+                        store.updatePiece(sel.id) { $0.liquidDarkness = v / 100.0 }
+                    }
+
+                    Button(action: {
+                        store.triggerLiquidGlassPreviewSweep(for: sel.id)
+                    }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "drop.fill").font(.system(size: 10, weight: .bold))
+                            Text("Trượt thử kính lỏng")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        }
+                        .foregroundColor(ZeroTheme.green)
+                        .frame(maxWidth: .infinity).frame(height: 30)
+                        .background(ZeroTheme.badgeGreenBg)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(ZeroTheme.green.opacity(0.5), lineWidth: 0.9))
+                    }
+                    .buttonStyle(ZeroScaleButtonStyle(scale: 0.96))
+                }
+                .padding(.top, 2)
+                .transition(.opacity)
+            }
+        }
+    }
+
+    private func standardTouchCompartment(_ sel: CanvasPiece) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             // 1 row of 4 clean mode pills
             HStack(spacing: 5) {
@@ -2151,25 +2717,24 @@ struct ContentView: View {
                         }
                     }
                 } else {
-                    // 5 effects: Lướt phải · Lướt trái · Trượt lên · Mờ dần · Lật 3D
-                    HStack(spacing: 4.5) {
-                        ForEach(StudioPageEffect.allCases) { eff in
-                            let on = sel.pageEffect == eff
-                            Button(action: {
-                                StudioHaptics.selection()
-                                store.updatePiece(sel.id) { $0.pageEffect = eff }
-                            }) {
-                                Text(eff.title)
-                                    .font(.system(size: 8.8, weight: on ? .bold : .medium, design: .monospaced))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.72)
-                                    .foregroundColor(on ? ZeroTheme.cyan : ZeroTheme.textMuted)
-                                    .frame(maxWidth: .infinity).frame(height: 27)
-                                    .background(on ? ZeroTheme.bgBtnPrimary : ZeroTheme.bgOuter)
-                                    .clipShape(Capsule())
-                                    .overlay(Capsule().stroke(on ? ZeroTheme.cyan.opacity(0.65) : ZeroTheme.hairline, lineWidth: 0.85))
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 5) {
+                            ForEach(StudioPageEffect.allCases) { eff in
+                                let on = sel.pageEffect == eff
+                                Button(action: {
+                                    StudioHaptics.selection()
+                                    store.updatePiece(sel.id) { $0.pageEffect = eff }
+                                }) {
+                                    Text(eff.title)
+                                        .font(.system(size: 9.2, weight: on ? .bold : .medium, design: .monospaced))
+                                        .foregroundColor(on ? ZeroTheme.cyan : ZeroTheme.textMuted)
+                                        .padding(.horizontal, 10).frame(height: 27)
+                                        .background(on ? ZeroTheme.bgBtnPrimary : ZeroTheme.bgOuter)
+                                        .clipShape(Capsule())
+                                        .overlay(Capsule().stroke(on ? ZeroTheme.cyan.opacity(0.65) : ZeroTheme.hairline, lineWidth: 0.85))
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
 
