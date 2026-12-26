@@ -10,6 +10,9 @@ struct SiblingExpandEffect: Equatable {
     var offsetY: CGFloat = 0
     var heightDelta: CGFloat = 0
     var opacity: Double = 1.0
+    var pushOffsetY: CGFloat = 0
+    var shrinkTop: CGFloat = 0
+    var shrinkBot: CGFloat = 0
 }
 
 struct SelectionBarChip: Identifiable, Equatable {
@@ -319,37 +322,47 @@ final class CanvasStore: ObservableObject {
         )
     }
 
-    func effectiveScrollContentHeight(for parent: CanvasPiece) -> CGFloat {
-        let kids = visibleChildren(of: parent.id)
-        let maxBottom = kids.map { k -> Double in
-            let sib = siblingExpandEffect(for: k)
-            let baseH = (k.touchMode == .expand && liveExpandedIds.contains(k.id)) ? k.effectiveExpandHeight : k.height
-            let effH = max(4.0, baseH + Double(sib.heightDelta))
-            let selfExtra: Double = {
-                guard k.touchMode == .expand && liveExpandedIds.contains(k.id) else { return 0 }
-                let d = max(0, k.effectiveExpandHeight - k.height)
-                switch k.expandDirection {
-                case .down: return d / 2.0
-                case .up:   return -d / 2.0
-                case .zoom: return 0
-                }
-            }()
-            return k.y + selfExtra + Double(sib.offsetY) + effH / 2.0
-        }.max() ?? 0
+    func effectiveScrollContentHeight(for parent: CanvasPiece, preloadedKids: [CanvasPiece]? = nil) -> CGFloat {
+        let kids = preloadedKids ?? visibleChildren(of: parent.id)
+        let hasExpandedChild = !liveExpandedIds.isEmpty && kids.contains(where: { liveExpandedIds.contains($0.id) })
+
+        let maxBottom: Double
+        if !hasExpandedChild {
+            var mb: Double = 0
+            for k in kids {
+                let b = k.y + k.height / 2.0
+                if b > mb { mb = b }
+            }
+            maxBottom = mb
+        } else {
+            var mb: Double = 0
+            for k in kids {
+                let sib = siblingExpandEffect(for: k)
+                let isKExp = (k.touchMode == .expand || liveForceExpandedIds.contains(k.id)) && liveExpandedIds.contains(k.id)
+                let baseH = isKExp ? k.effectiveExpandHeight : k.height
+                let effH = max(4.0, baseH + Double(sib.heightDelta))
+                let selfExtra: Double = {
+                    guard isKExp else { return 0 }
+                    let d = max(0, k.effectiveExpandHeight - k.height)
+                    switch k.expandDirection {
+                    case .down: return d / 2.0
+                    case .up:   return -d / 2.0
+                    case .zoom: return 0
+                    }
+                }()
+                let b = k.y + selfExtra + Double(sib.offsetY) + effH / 2.0
+                if b > mb { mb = b }
+            }
+            maxBottom = mb
+        }
         let autoH = max(parent.height + 64.0, maxBottom + 56.0)
         return CGFloat(max(autoH, parent.scrollContentHeight))
     }
 
     /// Tính độ dịch chuyển (Đẩy tụt) hoặc độ co (Ép co) mượt mà khi khung cùng tầng phía trên/dưới đang bung ra.
+    /// Zero-allocation O(N) scan: chỉ duyệt các phần tử đang nằm trong liveExpandedIds cùng tầng.
     func siblingExpandEffect(for target: CanvasPiece) -> SiblingExpandEffect {
         guard !liveExpandedIds.isEmpty else { return SiblingExpandEffect() }
-
-        let siblings: [CanvasPiece] = {
-            if let pid = target.parentId {
-                return pieces.filter { $0.parentId == pid && $0.pageId == target.pageId }
-            }
-            return pieces.filter { $0.parentId == nil && $0.pageId == target.pageId }
-        }()
 
         let tLeft = target.x - target.width / 2.0
         let tRight = target.x + target.width / 2.0
@@ -360,12 +373,15 @@ final class CanvasStore: ObservableObject {
         var pushFromBelow: Double = 0
         var shrinkFromAbove: Double = 0
         var shrinkFromBelow: Double = 0
+        var matchedAny = false
 
-        for e in siblings {
-            if e.id == target.id { continue }
-            guard (e.touchMode == .expand || liveForceExpandedIds.contains(e.id)),
-                  e.expandPushMode != .none,
-                  liveExpandedIds.contains(e.id) else { continue }
+        for e in pieces {
+            guard liveExpandedIds.contains(e.id),
+                  e.id != target.id,
+                  e.parentId == target.parentId,
+                  e.pageId == target.pageId,
+                  (e.touchMode == .expand || liveForceExpandedIds.contains(e.id)),
+                  e.expandPushMode != .none else { continue }
 
             let eLeft = e.x - e.width / 2.0
             let eRight = e.x + e.width / 2.0
@@ -383,25 +399,31 @@ final class CanvasStore: ObservableObject {
             switch e.expandDirection {
             case .down:
                 if isBelow {
+                    matchedAny = true
                     if e.expandPushMode == .push { pushFromAbove += delta }
                     else if e.expandPushMode == .shrink { shrinkFromAbove += delta }
                 }
             case .up:
                 if isAbove {
+                    matchedAny = true
                     if e.expandPushMode == .push { pushFromBelow += delta }
                     else if e.expandPushMode == .shrink { shrinkFromBelow += delta }
                 }
             case .zoom:
                 let half = delta / 2.0
                 if isBelow {
+                    matchedAny = true
                     if e.expandPushMode == .push { pushFromAbove += half }
                     else if e.expandPushMode == .shrink { shrinkFromAbove += half }
                 } else if isAbove {
+                    matchedAny = true
                     if e.expandPushMode == .push { pushFromBelow += half }
                     else if e.expandPushMode == .shrink { shrinkFromBelow += half }
                 }
             }
         }
+
+        if !matchedAny { return SiblingExpandEffect() }
 
         let minKeepH = min(target.height, 4.0)
         let maxTotalShrink = max(0.0, target.height - minKeepH)
@@ -409,6 +431,9 @@ final class CanvasStore: ObservableObject {
         let shrinkBot = min(max(0.0, maxTotalShrink - shrinkTop), shrinkFromBelow)
         let newHeight = max(minKeepH, target.height - shrinkTop - shrinkBot)
 
+        let pushOffsetY = CGFloat(((pushFromAbove - pushFromBelow) * 2.0).rounded() / 2.0)
+        let shrinkTopCG = CGFloat((shrinkTop * 2.0).rounded() / 2.0)
+        let shrinkBotCG = CGFloat((shrinkBot * 2.0).rounded() / 2.0)
         let offsetY = CGFloat(((pushFromAbove - pushFromBelow + (shrinkTop - shrinkBot) / 2.0) * 2.0).rounded() / 2.0)
         let heightDelta = CGFloat(((newHeight - target.height) * 2.0).rounded() / 2.0)
 
@@ -417,7 +442,14 @@ final class CanvasStore: ObservableObject {
             opacity = max(0.0, min(1.0, (newHeight - 8.0) / 28.0))
         }
 
-        return SiblingExpandEffect(offsetY: offsetY, heightDelta: heightDelta, opacity: opacity)
+        return SiblingExpandEffect(
+            offsetY: offsetY,
+            heightDelta: heightDelta,
+            opacity: opacity,
+            pushOffsetY: pushOffsetY,
+            shrinkTop: shrinkTopCG,
+            shrinkBot: shrinkBotCG
+        )
     }
 
     func pieceDisplayName(_ piece: CanvasPiece) -> String {

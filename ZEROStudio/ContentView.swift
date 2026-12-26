@@ -631,36 +631,49 @@ struct ScrollParentContainerView: View {
 
     var body: some View {
         let sib = store.siblingExpandEffect(for: parent)
-        let finalParentH = max(4, CGFloat(parent.height) + sib.heightDelta)
+        let baseParentH = max(4, CGFloat(parent.height))
+        let visibleParentH = max(4, baseParentH - sib.shrinkTop - sib.shrinkBot)
         let curPageId = store.currentPageId(for: parent.id)
         let kids = store.visibleChildren(of: parent.id)
-        let contentH = store.effectiveScrollContentHeight(for: parent)
+        let baseContentH = store.effectiveScrollContentHeight(for: parent, preloadedKids: kids)
+        let paddedContentH = baseContentH + sib.shrinkTop + sib.shrinkBot
         let effectiveR = parent.edgeDock == .full ? CGFloat(0) : CGFloat(parent.cornerRadius)
-        let clipShape = StudioCornerRoundedShape(radius: effectiveR, corners: parent.edgeDock.uiRectCorners)
+        let insetShape = StudioInsetRoundedShape(
+            topInset: sib.shrinkTop,
+            bottomInset: sib.shrinkBot,
+            radius: effectiveR,
+            corners: parent.edgeDock.uiRectCorners
+        )
         let accent = parent.effectiveAccentColor
         let hasCustomBorder = parent.applyColorToBorder || parent.useCustomColor
         let lastTrans = store.containerLastTransition[parent.id] ?? (effect: .slideRight, isBack: false)
         let innerTransition = makeInnerPageTransition(effect: lastTrans.effect, isBack: lastTrans.isBack)
+        let scrollSpaceName = "spc_scroll_\(parent.id)"
+        let useDepthScale = (parent.edgeFadeStyle == .fadeDepth) && (parent.edgeFadeAxis == .vertical || parent.edgeFadeAxis == .both)
+        let orderMap: [String: Int] = lastTrans.effect.isStagger
+            ? Dictionary(uniqueKeysWithValues: kids.sorted { $0.y < $1.y }.enumerated().map { ($0.element.id, $0.offset) })
+            : [:]
 
         ZStack(alignment: .topLeading) {
-            // Fixed outer frame shell
-            clipShape
+            // 1. Fixed-frame Animatable Shell (Bottom edge stays mathematically locked at 0px during Ép co!)
+            insetShape
                 .fill(parent.hideBackground ? Color.clear : (parent.effectiveFillColor ?? ZeroTheme.bgInner))
                 .overlay(
-                    clipShape.strokeBorder(
+                    insetShape.strokeBorder(
                         (isSelected && !isFullscreen)
                             ? (hasCustomBorder ? accent : ZeroTheme.cyan.opacity(0.90))
                             : (parent.hideBorder ? Color.clear : (hasCustomBorder ? accent.opacity(0.86) : ZeroTheme.borderOuter.opacity(0.82))),
                         lineWidth: (isSelected && !isFullscreen) ? 1.5 : 1.0
                     )
                 )
+                .allowsHitTesting(false)
 
             // Kiểu 1: Unclipped 3D Liquid Glass droplet on Khung mẹ when enabled!
             if parent.touchMode == .liquidGlass {
                 CustomLiquidGlassShellOverlay(
                     shell: parent,
                     width: CGFloat(parent.width),
-                    height: finalParentH,
+                    height: visibleParentH,
                     cornerRadius: effectiveR,
                     isLive: false,
                     isDragging: $liquidIsDragging,
@@ -668,13 +681,12 @@ struct ScrollParentContainerView: View {
                     hoverIndex: $liquidHoverIdx,
                     store: store
                 )
+                .offset(y: sib.shrinkTop)
                 .allowsHitTesting(false)
             }
 
-            // Inner page viewport (ONLY this interior animates when opening sub-pages!)
+            // 2. Inner ScrollView Viewport: keeps CONSTANT height (baseParentH) so UIScrollView NEVER snaps or jitters!
             ZStack(alignment: .topLeading) {
-                let scrollSpaceName = "spc_scroll_\(parent.id)"
-                let useDepthScale = (parent.edgeFadeStyle == .fadeDepth) && (parent.edgeFadeAxis == .vertical || parent.edgeFadeAxis == .both)
                 ScrollView(.vertical, showsIndicators: false) {
                     ZStack(alignment: .topLeading) {
                         if useDepthScale {
@@ -692,7 +704,7 @@ struct ScrollParentContainerView: View {
                         }
 
                         Color.clear
-                            .frame(width: CGFloat(parent.width), height: contentH)
+                            .frame(width: CGFloat(parent.width), height: paddedContentH)
                             .contentShape(Rectangle())
                             .onTapGesture {
                                 if !isFullscreen {
@@ -714,12 +726,10 @@ struct ScrollParentContainerView: View {
                                     .multilineTextAlignment(.center)
                             }
                             .frame(width: CGFloat(parent.width) - 28)
-                            .position(x: CGFloat(parent.width) / 2.0, y: CGFloat(parent.height) / 2.0)
+                            .position(x: CGFloat(parent.width) / 2.0, y: visibleParentH / 2.0)
                             .allowsHitTesting(false)
                         }
 
-                        let ySorted = kids.sorted { $0.y < $1.y }
-                        let orderMap = Dictionary(uniqueKeysWithValues: ySorted.enumerated().map { ($0.element.id, $0.offset) })
                         ForEach(kids) { child in
                             StudioStaggerAppearWrapper(
                                 effect: lastTrans.effect,
@@ -753,15 +763,17 @@ struct ScrollParentContainerView: View {
                                     itemCenterY: CGFloat(child.y),
                                     itemHeight: CGFloat(child.height),
                                     scrollOffset: scrollOffsetY,
-                                    viewportHeight: finalParentH,
+                                    viewportHeight: visibleParentH,
                                     fadeSize: CGFloat(parent.edgeFadeSize),
                                     isProtected: !isFullscreen && store.selectedId == child.id
                                 ))
                             }
                         }
                     }
-                    .frame(width: CGFloat(parent.width), height: contentH, alignment: .topLeading)
+                    .frame(width: CGFloat(parent.width), height: paddedContentH, alignment: .topLeading)
                 }
+                .frame(width: CGFloat(parent.width), height: baseParentH)
+                .offset(y: sib.shrinkTop)
                 .coordinateSpace(name: scrollSpaceName)
                 .onPreferenceChange(StudioScrollOffsetKey.self) { val in
                     scrollOffsetY = val
@@ -773,7 +785,8 @@ struct ScrollParentContainerView: View {
                 // Left-edge swipe-back strip inside container when viewing a sub-page
                 if curPageId != nil {
                     Color.clear
-                        .frame(width: 22, height: finalParentH)
+                        .frame(width: 22, height: visibleParentH)
+                        .offset(y: sib.shrinkTop)
                         .contentShape(Rectangle())
                         .gesture(
                             DragGesture(minimumDistance: 10, coordinateSpace: .local)
@@ -795,21 +808,24 @@ struct ScrollParentContainerView: View {
                         .zIndex(200)
                 }
             }
-            .frame(width: CGFloat(parent.width), height: finalParentH)
+            .frame(width: CGFloat(parent.width), height: baseParentH)
             .modifier(StudioEdgeFadeMaskModifier(
                 style: parent.edgeFadeStyle,
                 axis: parent.edgeFadeAxis,
                 fadeSize: CGFloat(parent.edgeFadeSize),
-                viewportSize: CGSize(width: CGFloat(parent.width), height: finalParentH)
+                viewportSize: CGSize(width: CGFloat(parent.width), height: baseParentH),
+                topInset: sib.shrinkTop,
+                bottomInset: sib.shrinkBot
             ))
-            .clipShape(clipShape)
+            .clipShape(insetShape)
+            .contentShape(insetShape)
 
             // Live Liquid Glass horizontal slide surface when Khung mẹ is locked / Xem!
             if parent.touchMode == .liquidGlass && parentMovementLocked {
                 CustomLiquidGlassShellOverlay(
                     shell: parent,
                     width: CGFloat(parent.width),
-                    height: finalParentH,
+                    height: visibleParentH,
                     cornerRadius: effectiveR,
                     isLive: true,
                     onlyGestureLayer: true,
@@ -818,11 +834,13 @@ struct ScrollParentContainerView: View {
                     hoverIndex: $liquidHoverIdx,
                     store: store
                 )
-                .clipShape(clipShape)
+                .offset(y: sib.shrinkTop)
+                .clipShape(insetShape)
+                .contentShape(insetShape)
                 .zIndex(45)
             }
 
-            // Subtle Top Handle Pill (hidden in Xem mode!)
+            // Subtle Top Handle Pill (glides in 1:1 lockstep with top border; hidden in Xem mode!)
             if !isFullscreen {
                 let badgeLabel = curPageId == nil
                     ? "Khung mẹ · \(kids.count)"
@@ -840,7 +858,7 @@ struct ScrollParentContainerView: View {
                 .background(isSelected ? ZeroTheme.cyan : (curPageId != nil ? ZeroTheme.badgeCyanBg.opacity(0.95) : ZeroTheme.badgeGreenBg.opacity(0.95)))
                 .clipShape(Capsule())
                 .overlay(Capsule().stroke((isSelected ? ZeroTheme.cyan : (curPageId != nil ? ZeroTheme.cyan : ZeroTheme.green)).opacity(0.65), lineWidth: 0.9))
-                .offset(x: 10, y: -11)
+                .offset(x: 10, y: -11 + sib.shrinkTop)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     StudioHaptics.soft()
@@ -869,7 +887,7 @@ struct ScrollParentContainerView: View {
                 .zIndex(50)
             }
         }
-        .frame(width: CGFloat(parent.width), height: finalParentH)
+        .frame(width: CGFloat(parent.width), height: baseParentH)
         .scaleEffect(store.liveHiddenPieceIds.contains(parent.id) ? 0.95 : 1.0)
         .opacity(store.liveHiddenPieceIds.contains(parent.id) ? 0.0 : sib.opacity)
         .allowsHitTesting(sib.opacity > 0.15 && !store.liveHiddenPieceIds.contains(parent.id))
@@ -882,7 +900,7 @@ struct ScrollParentContainerView: View {
         )
         .position(
             x: CGFloat(parent.x) + dragDelta.width,
-            y: CGFloat(parent.y) + dragDelta.height + sib.offsetY
+            y: CGFloat(parent.y) + dragDelta.height + sib.pushOffsetY
         )
         .zIndex(Double(parent.zIndex) + (isDragging ? 800 : 0))
     }
@@ -1013,8 +1031,9 @@ struct ContentView: View {
                                 .allowsHitTesting(false)
                             }
 
-                            let ySortedMain = pagePieces.sorted { $0.y < $1.y }
-                            let mainOrderMap = Dictionary(uniqueKeysWithValues: ySortedMain.enumerated().map { ($0.element.id, $0.offset) })
+                            let mainOrderMap: [String: Int] = store.activeTabPageEffect.isStagger
+                                ? Dictionary(uniqueKeysWithValues: pagePieces.sorted { $0.y < $1.y }.enumerated().map { ($0.element.id, $0.offset) })
+                                : [:]
                             let pageKey = store.activeTabPageId ?? "__home_page__"
                             ForEach(pagePieces) { item in
                                 StudioStaggerAppearWrapper(

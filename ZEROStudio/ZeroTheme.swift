@@ -248,6 +248,53 @@ struct StudioCornerRoundedShape: InsettableShape {
 }
 
 
+struct StudioInsetRoundedShape: InsettableShape {
+    var topInset: CGFloat = 0
+    var bottomInset: CGFloat = 0
+    var radius: CGFloat = 20
+    var corners: UIRectCorner = .allCorners
+    var insetAmount: CGFloat = 0
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(topInset, bottomInset) }
+        set {
+            topInset = newValue.first
+            bottomInset = newValue.second
+        }
+    }
+
+    func inset(by amount: CGFloat) -> some InsettableShape {
+        var copy = self
+        copy.insetAmount += amount
+        return copy
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let cTop = max(0, topInset)
+        let cBot = max(0, bottomInset)
+        let rawH = max(4, rect.height - cTop - cBot)
+        let cropped = CGRect(x: rect.minX, y: rect.minY + cTop, width: rect.width, height: rawH)
+        let insetRect = cropped.insetBy(dx: insetAmount, dy: insetAmount)
+        let safeW = max(0, insetRect.width)
+        let safeH = max(0, insetRect.height)
+        let safeRect = CGRect(x: insetRect.minX, y: insetRect.minY, width: safeW, height: safeH)
+        let maxR = min(safeW, safeH) / 2.0
+        let effR = min(max(0, radius - insetAmount), maxR)
+        if corners == .allCorners {
+            return RoundedRectangle(cornerRadius: effR, style: .continuous).path(in: safeRect)
+        }
+        if corners.isEmpty || effR <= 0 {
+            return Path(safeRect)
+        }
+        let p = UIBezierPath(
+            roundedRect: safeRect,
+            byRoundingCorners: corners,
+            cornerRadii: CGSize(width: effR, height: effR)
+        )
+        return Path(p.cgPath)
+    }
+}
+
 struct StudioShakeEffect: GeometryEffect {
     var amount: CGFloat = 9
     var shakesPerUnit: CGFloat = 3
@@ -633,6 +680,8 @@ struct StudioEdgeFadeMaskModifier: ViewModifier {
     let axis: StudioEdgeFadeAxis
     let fadeSize: CGFloat
     let viewportSize: CGSize
+    var topInset: CGFloat = 0
+    var bottomInset: CGFloat = 0
 
     private var activeFade: CGFloat {
         guard style != .none else { return 0 }
@@ -641,17 +690,28 @@ struct StudioEdgeFadeMaskModifier: ViewModifier {
     }
 
     private func verticalMask(height: CGFloat) -> some View {
-        let f = min(0.32, Double(activeFade / max(1, height)))
-        return LinearGradient(
-            stops: [
-                .init(color: .clear, location: 0.0),
-                .init(color: .black, location: f),
-                .init(color: .black, location: max(f, 1.0 - f)),
-                .init(color: .clear, location: 1.0)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
+        let cTop = max(0, topInset)
+        let cBot = max(0, bottomInset)
+        let visH = max(4, height - cTop - cBot)
+        let f = min(0.32, Double(activeFade / visH))
+        return VStack(spacing: 0) {
+            if cTop > 0.5 {
+                Color.clear.frame(height: cTop)
+            }
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0.0),
+                    .init(color: .black, location: f),
+                    .init(color: .black, location: max(f, 1.0 - f)),
+                    .init(color: .clear, location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            if cBot > 0.5 {
+                Color.clear.frame(height: cBot)
+            }
+        }
     }
 
     private func horizontalMask(width: CGFloat) -> some View {
@@ -725,6 +785,8 @@ struct StudioEdgeFadeMaskModifier: ViewModifier {
                     }
                 }
             }
+            .padding(.top, max(0, topInset))
+            .padding(.bottom, max(0, bottomInset))
             .frame(width: width, height: height)
             .allowsHitTesting(false)
         }
