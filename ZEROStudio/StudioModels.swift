@@ -415,6 +415,7 @@ enum StudioTapFeedback: String, CaseIterable, Identifiable, Codable {
 enum StudioPageEffect: String, CaseIterable, Identifiable, Codable {
     case blurZoom       = "blur_zoom"
     case fade           = "fade"
+    case softSlide      = "soft_slide"
     case staggerLeft    = "stagger_left"
     case staggerRight   = "stagger_right"
     case staggerUp      = "stagger_up"
@@ -437,6 +438,7 @@ enum StudioPageEffect: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .blurZoom:       return "Phóng mờ"
         case .fade:           return "Mờ dần"
+        case .softSlide:      return "Lướt mờ mép"
         case .staggerLeft:    return "Nối đuôi trái"
         case .staggerRight:   return "Nối đuôi phải"
         case .staggerUp:      return "Nối đuôi lên"
@@ -961,6 +963,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var expandDirection: StudioExpandDirection = .down
     var expandPushMode: StudioExpandPushMode = .push
     var expandHeight: Double = 0
+    var expandStateOnly: Bool = true
     var pageEffect: StudioPageEffect = .slideRight
     var targetPageId: String = ""
 
@@ -997,6 +1000,9 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var showBulletSep: Bool = true
     var morphMenuWidth: Double = 238
     var morphMenuHeight: Double = 224
+    var edgeFadeStyle: StudioEdgeFadeStyle = .none
+    var edgeFadeAxis: StudioEdgeFadeAxis = .vertical
+    var edgeFadeSize: Double = 44
 
     enum CodingKeys: String, CodingKey {
         case id, pieceType, frameKind, widgetKind, x, y, width, height, zIndex, cornerRadius
@@ -1004,12 +1010,12 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         case fontSize, isBoldText, textAlign, useMonoFont
         case motionEffect, isDisabled, isLocked
         case frameRole, parentId, pageId, scrollContentHeight
-        case touchMode, expandDirection, expandPushMode, expandHeight, pageEffect, targetPageId
+        case touchMode, expandDirection, expandPushMode, expandHeight, expandStateOnly, pageEffect, targetPageId
         case edgeDock, hideBorder, hideBackground
         case useCustomColor, customHue, customSaturation, customBrightness, applyColorToBorder
         case useCustomFill, fillHue, fillSaturation, fillBrightness
         case liquidStretch, liquidBounce, liquidDarkness, liquidShowLabels, liquidDetachedRight, liquidTabActions, liquidTabColors, tapFeedback
-        case textSlots, showStatusDot, showBulletSep, morphMenuWidth, morphMenuHeight
+        case textSlots, showStatusDot, showBulletSep, morphMenuWidth, morphMenuHeight, edgeFadeStyle, edgeFadeAxis, edgeFadeSize
     }
 
     init(
@@ -1046,6 +1052,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         expandDirection: StudioExpandDirection = .down,
         expandPushMode: StudioExpandPushMode = .push,
         expandHeight: Double = 0,
+        expandStateOnly: Bool = true,
         pageEffect: StudioPageEffect = .slideRight,
         targetPageId: String = "",
         edgeDock: StudioEdgeDock = .none,
@@ -1072,7 +1079,10 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         showStatusDot: Bool = true,
         showBulletSep: Bool = true,
         morphMenuWidth: Double = 238,
-        morphMenuHeight: Double = 224
+        morphMenuHeight: Double = 224,
+        edgeFadeStyle: StudioEdgeFadeStyle = .none,
+        edgeFadeAxis: StudioEdgeFadeAxis = .vertical,
+        edgeFadeSize: Double = 44
     ) {
         self.id = id
         self.pieceType = pieceType
@@ -1107,6 +1117,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.expandDirection = expandDirection
         self.expandPushMode = expandPushMode
         self.expandHeight = expandHeight
+        self.expandStateOnly = expandStateOnly
         self.pageEffect = pageEffect
         self.targetPageId = targetPageId
         self.edgeDock = edgeDock
@@ -1134,6 +1145,9 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.showBulletSep = showBulletSep
         self.morphMenuWidth = morphMenuWidth
         self.morphMenuHeight = morphMenuHeight
+        self.edgeFadeStyle = edgeFadeStyle
+        self.edgeFadeAxis = edgeFadeAxis
+        self.edgeFadeSize = edgeFadeSize
     }
 
     init(from decoder: Decoder) throws {
@@ -1175,6 +1189,7 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         let rawPush = (try? c.decodeIfPresent(String.self, forKey: .expandPushMode)) ?? "push"
         expandPushMode = StudioExpandPushMode(rawValue: rawPush) ?? .push
         expandHeight = try c.decodeIfPresent(Double.self, forKey: .expandHeight) ?? 0
+        expandStateOnly = try c.decodeIfPresent(Bool.self, forKey: .expandStateOnly) ?? true
         let rawEff = (try? c.decodeIfPresent(String.self, forKey: .pageEffect)) ?? "slide_right"
         pageEffect = StudioPageEffect(rawValue: rawEff) ?? .slideRight
         targetPageId = try c.decodeIfPresent(String.self, forKey: .targetPageId) ?? ""
@@ -1203,6 +1218,11 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         showBulletSep = try c.decodeIfPresent(Bool.self, forKey: .showBulletSep) ?? true
         morphMenuWidth = try c.decodeIfPresent(Double.self, forKey: .morphMenuWidth) ?? 238
         morphMenuHeight = try c.decodeIfPresent(Double.self, forKey: .morphMenuHeight) ?? 224
+        let rawEdgeStyle = (try? c.decodeIfPresent(String.self, forKey: .edgeFadeStyle)) ?? "none"
+        edgeFadeStyle = StudioEdgeFadeStyle(rawValue: rawEdgeStyle) ?? .none
+        let rawEdgeAxis = (try? c.decodeIfPresent(String.self, forKey: .edgeFadeAxis)) ?? "vertical"
+        edgeFadeAxis = StudioEdgeFadeAxis(rawValue: rawEdgeAxis) ?? .vertical
+        edgeFadeSize = try c.decodeIfPresent(Double.self, forKey: .edgeFadeSize) ?? 44
     }
 
 
@@ -1418,6 +1438,10 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         StudioColorMath.hexString(hue: fillHue, saturation: fillSaturation, brightness: fillBrightness)
     }
 
+    var isExpandHostFrame: Bool {
+        pieceType == .frame && frameRole != .scrollParent && touchMode == .expand
+    }
+
     var effectiveExpandHeight: Double {
         let minExp = height + 40.0
         if expandHeight >= minExp { return expandHeight }
@@ -1468,7 +1492,112 @@ struct StudioInnerPage: Identifiable, Equatable, Codable {
     var name: String
 }
 
+
+// MARK: - Edge Fade & Default Phone Screen Config ("Mờ 2 Đầu & Màn Hình Điện Thoại Mặc Định")
+
+enum StudioEdgeFadeStyle: String, CaseIterable, Identifiable, Codable {
+    case none      = "none"
+    case fade      = "fade"
+    case frostBlur = "frost_blur"
+    case fadeDepth = "fade_depth"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .none:      return "Tắt"
+        case .fade:      return "Mờ tan"
+        case .frostBlur: return "Kính mờ"
+        case .fadeDepth: return "Mờ + Thu"
+        }
+    }
+
+    var shortHint: String {
+        switch self {
+        case .none:      return "Cắt phẳng sắc cạnh mặc định."
+        case .fade:      return "Tan mờ trong suốt êm ở 2 đầu, đẹp cả khi ẩn nền."
+        case .frostBlur: return "Sương kính mờ nhẹ ở 2 mép như cuộn iOS hiện đại."
+        case .fadeDepth: return "Tan mờ 2 đầu kèm thu nhẹ có chiều sâu khi vuốt qua."
+        }
+    }
+}
+
+enum StudioEdgeFadeAxis: String, CaseIterable, Identifiable, Codable {
+    case vertical   = "vertical"
+    case horizontal = "horizontal"
+    case both       = "both"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .vertical:   return "Trên · Dưới"
+        case .horizontal: return "Trái · Phải"
+        case .both:       return "4 cạnh"
+        }
+    }
+}
+
+struct StudioScreenConfig: Equatable, Codable {
+    var scrollEnabled: Bool = false
+    var scrollHeight: Double = 0
+    var edgeFadeStyle: StudioEdgeFadeStyle = .none
+    var edgeFadeAxis: StudioEdgeFadeAxis = .vertical
+    var edgeFadeSize: Double = 48
+
+    var isAnyFeatureActive: Bool {
+        scrollEnabled || edgeFadeStyle != .none
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case scrollEnabled, scrollHeight, edgeFadeStyle, edgeFadeAxis, edgeFadeSize
+    }
+
+    init(
+        scrollEnabled: Bool = false,
+        scrollHeight: Double = 0,
+        edgeFadeStyle: StudioEdgeFadeStyle = .none,
+        edgeFadeAxis: StudioEdgeFadeAxis = .vertical,
+        edgeFadeSize: Double = 48
+    ) {
+        self.scrollEnabled = scrollEnabled
+        self.scrollHeight = scrollHeight
+        self.edgeFadeStyle = edgeFadeStyle
+        self.edgeFadeAxis = edgeFadeAxis
+        self.edgeFadeSize = edgeFadeSize
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        scrollEnabled = try c.decodeIfPresent(Bool.self, forKey: .scrollEnabled) ?? false
+        scrollHeight = try c.decodeIfPresent(Double.self, forKey: .scrollHeight) ?? 0
+        let rawStyle = (try? c.decodeIfPresent(String.self, forKey: .edgeFadeStyle)) ?? "none"
+        edgeFadeStyle = StudioEdgeFadeStyle(rawValue: rawStyle) ?? .none
+        let rawAxis = (try? c.decodeIfPresent(String.self, forKey: .edgeFadeAxis)) ?? "vertical"
+        edgeFadeAxis = StudioEdgeFadeAxis(rawValue: rawAxis) ?? .vertical
+        edgeFadeSize = try c.decodeIfPresent(Double.self, forKey: .edgeFadeSize) ?? 48
+    }
+}
+
 struct StudioWorkspaceV5: Equatable, Codable {
     var pieces: [CanvasPiece]
     var innerPages: [StudioInnerPage]
+    var screenConfig: StudioScreenConfig = StudioScreenConfig()
+
+    enum CodingKeys: String, CodingKey {
+        case pieces, innerPages, screenConfig
+    }
+
+    init(pieces: [CanvasPiece], innerPages: [StudioInnerPage], screenConfig: StudioScreenConfig = StudioScreenConfig()) {
+        self.pieces = pieces
+        self.innerPages = innerPages
+        self.screenConfig = screenConfig
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        pieces = try c.decodeIfPresent([CanvasPiece].self, forKey: .pieces) ?? []
+        innerPages = try c.decodeIfPresent([StudioInnerPage].self, forKey: .innerPages) ?? []
+        screenConfig = try c.decodeIfPresent(StudioScreenConfig.self, forKey: .screenConfig) ?? StudioScreenConfig()
+    }
 }

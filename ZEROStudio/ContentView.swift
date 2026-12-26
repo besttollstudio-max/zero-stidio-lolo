@@ -28,6 +28,17 @@ private func makeInnerPageTransition(effect: StudioPageEffect, isBack: Bool) -> 
         )
     case .fade:
         return .opacity
+    case .softSlide:
+        return .asymmetric(
+            insertion: .modifier(
+                active: StudioBlurZoomModifier(scale: 0.96, blurRadius: 5, opacity: 0),
+                identity: StudioBlurZoomModifier(scale: 1.0, blurRadius: 0, opacity: 1)
+            ).combined(with: .move(edge: isBack ? .leading : .trailing)),
+            removal: .modifier(
+                active: StudioBlurZoomModifier(scale: 0.96, blurRadius: 5, opacity: 0),
+                identity: StudioBlurZoomModifier(scale: 1.0, blurRadius: 0, opacity: 1)
+            ).combined(with: .move(edge: isBack ? .trailing : .leading))
+        )
     case .staggerLeft, .staggerRight, .staggerUp:
         return .identity
     case .slideRight:
@@ -96,6 +107,8 @@ struct LiveCanvasPieceView: View {
     let isSelected: Bool
     let isMovementLocked: Bool
     let isFullscreen: Bool
+    var isCanvasLocked: Bool = false
+    var isInsideScrollView: Bool = false
     var highlightedSlotId: String? = nil
     @ObservedObject var store: CanvasStore
     let onSelect: () -> Void
@@ -247,6 +260,46 @@ struct LiveCanvasPieceView: View {
                     cornerRadius: effectiveR
                 )
             }
+
+            // Direct State 1 <-> State 2 bound children inside Expanding Frame (move 1:1 with parent, zero push-out!)
+            if store.isExpandHost(piece) {
+                let expandKids = store.expandChildren(of: piece.id)
+                if !expandKids.isEmpty {
+                    ZStack(alignment: .topLeading) {
+                        Color.clear
+                            .frame(width: renderWidth, height: finalHeight)
+                            .allowsHitTesting(false)
+
+                        ForEach(expandKids) { child in
+                            let showChild = !child.expandStateOnly || isExpandActive
+                            ExpandChildPieceView(
+                                piece: child,
+                                maxContainerWidth: Double(renderWidth) - 8.0,
+                                isSelected: store.selectedId == child.id,
+                                isMovementLocked: isFullscreen || isCanvasLocked || child.isLocked,
+                                isFullscreen: isFullscreen,
+                                highlightedSlotId: highlightedSlotId,
+                                store: store,
+                                onSelect: {
+                                    if store.selectedId != child.id {
+                                        StudioHaptics.soft()
+                                        store.selectedId = child.id
+                                    }
+                                },
+                                onCommitPosition: { nx, ny in
+                                    store.commitPosition(id: child.id, x: nx, y: ny)
+                                }
+                            )
+                            .opacity(showChild ? 1.0 : 0.0)
+                            .scaleEffect(showChild ? 1.0 : 0.94)
+                            .allowsHitTesting(showChild)
+                            .animation(.easeInOut(duration: 0.22), value: showChild)
+                        }
+                    }
+                    .frame(width: renderWidth, height: finalHeight, alignment: .topLeading)
+                    .clipShape(selShape)
+                }
+            }
         }
         .modifier(StudioTapFeedbackTransformModifier(
             feedback: isPresetLiquidBar ? .none : piece.tapFeedback,
@@ -261,6 +314,26 @@ struct LiveCanvasPieceView: View {
             radius: liquidFocus.isTouching ? 8 : 4
         )
         .animation(.interactiveSpring(response: 0.20, dampingFraction: 0.74), value: liquidScaleBoost)
+        .overlay(alignment: .topLeading) {
+            if !isFullscreen && isExpandActive && store.isExpandHost(piece) {
+                let kidsCount = store.expandChildren(of: piece.id).count
+                HStack(spacing: 4) {
+                    Circle().fill(ZeroTheme.bgOuter).frame(width: 5.5, height: 5.5)
+                    Text(kidsCount > 0 ? "TT2 · \(kidsCount) mục" : "TT2 · Thêm / Kéo vào")
+                        .font(.system(size: 8.3, weight: .bold, design: .monospaced))
+                        .lineLimit(1)
+                }
+                .foregroundColor(ZeroTheme.bgOuter)
+                .padding(.horizontal, 7.5).padding(.vertical, 2.8)
+                .background(ZeroTheme.green)
+                .clipShape(Capsule())
+                .offset(x: 8, y: -11)
+                .onTapGesture {
+                    StudioHaptics.soft()
+                    onSelect()
+                }
+            }
+        }
         .overlay(alignment: .topTrailing) {
             if !isFullscreen && piece.isLocked {
                 Image(systemName: "lock.fill")
@@ -302,7 +375,7 @@ struct LiveCanvasPieceView: View {
             x: CGFloat(piece.x) + dragDelta.width,
             y: CGFloat(piece.y) + dragDelta.height + expandYOffset + sib.offsetY
         )
-        .zIndex(Double(piece.zIndex) + (isDragging ? 1000 : 0) + ((isExpandActive || isAccordionActive) ? 900 : 0) + (shellIsDragging ? 50 : 0))
+        .zIndex(Double(piece.zIndex) + (isDragging ? 1200 : 0) + ((isExpandActive || isAccordionActive) ? (piece.expandPushMode == .none ? 420 : 120) : 0) + (shellIsDragging ? 50 : 0))
         .modifier(PieceInteractionModifier(
             isFullscreen: isFullscreen,
             isMovementLocked: isMovementLocked,
@@ -311,7 +384,7 @@ struct LiveCanvasPieceView: View {
             isLiquidInteractive: isPresetLiquidBar || isCustomLiquidShell,
             pieceCenter: CGPoint(x: piece.x, y: piece.y),
             canvasSize: store.canvasSize,
-            isTopLevel: piece.parentId == nil,
+            isTopLevel: !isInsideScrollView,
             dragDelta: $dragDelta,
             isDragging: $isDragging,
             onSelect: onSelect,
@@ -319,6 +392,125 @@ struct LiveCanvasPieceView: View {
             onDragGuides: onDragGuides,
             onCommit: { dx, dy in
                 onDragGuides(false, false)
+                onCommitPosition(piece.x + dx, piece.y + dy)
+            }
+        ))
+    }
+}
+
+
+// Dedicated non-recursive child view rendered inside an Expanding Frame (Trạng thái 1 <-> 2)
+private struct ExpandChildPieceView: View {
+    let piece: CanvasPiece
+    let maxContainerWidth: Double
+    let isSelected: Bool
+    let isMovementLocked: Bool
+    let isFullscreen: Bool
+    var highlightedSlotId: String? = nil
+    @ObservedObject var store: CanvasStore
+    let onSelect: () -> Void
+    let onCommitPosition: (Double, Double) -> Void
+
+    @State private var dragDelta: CGSize = .zero
+    @State private var isDragging: Bool = false
+
+    private var isControlLive: Bool {
+        isFullscreen || isMovementLocked
+    }
+
+    private var hasChildTouchAction: Bool {
+        (piece.touchMode != .off && piece.touchMode != .liquidGlass) || piece.tapFeedback != .none
+    }
+
+    var body: some View {
+        let effectiveR = piece.edgeDock == .full ? CGFloat(0) : CGFloat(piece.pieceType == .frame ? piece.cornerRadius : max(6, piece.cornerRadius))
+        let selShape = StudioCornerRoundedShape(radius: effectiveR, corners: piece.edgeDock.uiRectCorners)
+
+        ZStack {
+            CanvasPieceBodyView(
+                piece: piece,
+                overrideWidth: CGFloat(piece.width),
+                overrideHeight: CGFloat(piece.height),
+                isPreviewMode: isControlLive,
+                previewStartDate: store.liveClockSeed,
+                isExpanded: false,
+                highlightedSlotId: (isSelected && !isFullscreen) ? highlightedSlotId : nil,
+                selectedChip: store.liveChipIndex[piece.id] ?? 0,
+                liquidPreviewPulse: store.liveLiquidPulseIds.contains(piece.id),
+                inputText: store.liveInputText[piece.id] ?? "",
+                onToggleExpand: {
+                    if !isFullscreen { onSelect() }
+                    store.toggleLiveExpanded(piece.id)
+                },
+                onToggleSwitch: {
+                    if !isFullscreen { onSelect() }
+                    store.toggleLiveControl(piece.id)
+                },
+                onSelectChip: { idx in
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        store.liveChipIndex[piece.id] = idx
+                    }
+                },
+                onCommitLiquidTab: nil,
+                liquidShakeTrigger: store.liveShakeCounts[piece.id] ?? 0,
+                liquidErrorFlash: store.liveErrorFlashIds.contains(piece.id),
+                tabFeedbackSeq: store.liveTabFeedbackSeq,
+                tabToggledKeys: store.liveTabToggledKeys,
+                tabCounters: store.liveTabCounters,
+                onChangeInput: { txt in
+                    store.liveInputText[piece.id] = txt
+                }
+            )
+            .allowsHitTesting(isControlLive && !hasChildTouchAction)
+
+            if piece.tapFeedback != .none {
+                StudioTapFeedbackParticleLayer(
+                    feedback: piece.tapFeedback,
+                    triggerCount: store.liveTabFeedbackSeq[piece.id] ?? 0,
+                    accent: piece.effectiveAccentColor,
+                    width: CGFloat(piece.width),
+                    height: CGFloat(piece.height),
+                    cornerRadius: effectiveR
+                )
+            }
+        }
+        .modifier(StudioTapFeedbackTransformModifier(
+            feedback: piece.tapFeedback,
+            triggerCount: store.liveTabFeedbackSeq[piece.id] ?? 0,
+            isToggled: store.liveTabToggledKeys.contains(piece.id),
+            accent: piece.effectiveAccentColor
+        ))
+        .overlay(
+            selShape
+                .strokeBorder(
+                    (isSelected && !isFullscreen) ? ZeroTheme.cyan.opacity(0.92) : Color.clear,
+                    lineWidth: 1.4
+                )
+                .allowsHitTesting(false)
+        )
+        .scaleEffect(isDragging ? 1.02 : 1.0)
+        .shadow(color: (isSelected && !isFullscreen) ? ZeroTheme.cyan.opacity(0.32) : .clear, radius: 7)
+        .contentShape(Rectangle())
+        .position(
+            x: CGFloat(piece.x) + dragDelta.width,
+            y: CGFloat(piece.y) + dragDelta.height
+        )
+        .zIndex(Double(piece.zIndex) + (isDragging ? 500 : 0))
+        .modifier(PieceInteractionModifier(
+            isFullscreen: isFullscreen,
+            isMovementLocked: isMovementLocked,
+            isSelected: isSelected,
+            hasTouchAction: hasChildTouchAction,
+            isLiquidInteractive: false,
+            pieceCenter: CGPoint(x: piece.x, y: piece.y),
+            canvasSize: store.canvasSize,
+            isTopLevel: true,
+            dragDelta: $dragDelta,
+            isDragging: $isDragging,
+            onSelect: onSelect,
+            onLiveTap: { store.handleLiveTap(on: piece) },
+            onDragGuides: { _, _ in },
+            onCommit: { dx, dy in
                 onCommitPosition(piece.x + dx, piece.y + dy)
             }
         ))
@@ -431,6 +623,7 @@ struct ScrollParentContainerView: View {
     @State private var liquidIsDragging: Bool = false
     @State private var liquidDragX: CGFloat? = nil
     @State private var liquidHoverIdx: Int? = nil
+    @State private var scrollOffsetY: CGFloat = 0
 
     private var parentMovementLocked: Bool {
         isFullscreen || isCanvasLocked || parent.isLocked
@@ -480,8 +673,24 @@ struct ScrollParentContainerView: View {
 
             // Inner page viewport (ONLY this interior animates when opening sub-pages!)
             ZStack(alignment: .topLeading) {
+                let scrollSpaceName = "spc_scroll_\(parent.id)"
+                let useDepthScale = (parent.edgeFadeStyle == .fadeDepth) && (parent.edgeFadeAxis == .vertical || parent.edgeFadeAxis == .both)
                 ScrollView(.vertical, showsIndicators: false) {
                     ZStack(alignment: .topLeading) {
+                        if useDepthScale {
+                            Color.clear
+                                .frame(width: 1, height: 1)
+                                .background(
+                                    GeometryReader { g in
+                                        Color.clear.preference(
+                                            key: StudioScrollOffsetKey.self,
+                                            value: g.frame(in: .named(scrollSpaceName)).minY
+                                        )
+                                    }
+                                )
+                                .allowsHitTesting(false)
+                        }
+
                         Color.clear
                             .frame(width: CGFloat(parent.width), height: contentH)
                             .contentShape(Rectangle())
@@ -524,6 +733,8 @@ struct ScrollParentContainerView: View {
                                     isSelected: store.selectedId == child.id,
                                     isMovementLocked: isFullscreen || isCanvasLocked || child.isLocked,
                                     isFullscreen: isFullscreen,
+                                    isCanvasLocked: isCanvasLocked,
+                                    isInsideScrollView: true,
                                     highlightedSlotId: highlightedSlotId,
                                     store: store,
                                     onSelect: {
@@ -537,10 +748,23 @@ struct ScrollParentContainerView: View {
                                         store.commitPosition(id: child.id, x: nx, y: ny)
                                     }
                                 )
+                                .modifier(StudioDepthScrollItemModifier(
+                                    enabled: useDepthScale,
+                                    itemCenterY: CGFloat(child.y),
+                                    itemHeight: CGFloat(child.height),
+                                    scrollOffset: scrollOffsetY,
+                                    viewportHeight: finalParentH,
+                                    fadeSize: CGFloat(parent.edgeFadeSize),
+                                    isProtected: !isFullscreen && store.selectedId == child.id
+                                ))
                             }
                         }
                     }
                     .frame(width: CGFloat(parent.width), height: contentH, alignment: .topLeading)
+                }
+                .coordinateSpace(name: scrollSpaceName)
+                .onPreferenceChange(StudioScrollOffsetKey.self) { val in
+                    scrollOffsetY = val
                 }
                 .id(curPageId ?? "__root__")
                 .transition(innerTransition)
@@ -572,6 +796,12 @@ struct ScrollParentContainerView: View {
                 }
             }
             .frame(width: CGFloat(parent.width), height: finalParentH)
+            .modifier(StudioEdgeFadeMaskModifier(
+                style: parent.edgeFadeStyle,
+                axis: parent.edgeFadeAxis,
+                fadeSize: CGFloat(parent.edgeFadeSize),
+                viewportSize: CGSize(width: CGFloat(parent.width), height: finalParentH)
+            ))
             .clipShape(clipShape)
 
             // Live Liquid Glass horizontal slide surface when Khung mẹ is locked / Xem!
@@ -680,6 +910,8 @@ struct ContentView: View {
     }
     @State private var isCanvasLocked: Bool = false
     @State private var showClearAlert: Bool = false
+    @State private var showScreenPanel: Bool = false
+    @State private var mainScrollOffsetY: CGFloat = 0
 
     // Compact Floating Home Orb & Freely Draggable Editing Panel
     @State private var isPanelOpen: Bool = false
@@ -728,10 +960,42 @@ struct ContentView: View {
                     if store.pieces.isEmpty && !store.isFullscreenPreview {
                         blankPlusCenter
                     } else {
-                        // LAYER 1: Active Page Content (Transitions smoothly when switching tabs!)
-                        ZStack(alignment: .topLeading) {
+                        // LAYER 1: Active Page Content (Supports Default Phone Scroll + 2-End Fade/Blur/Depth!)
+                        let scfg = store.screenConfig
+                        let mainScrollH = store.effectiveMainScrollHeight
+                        let mainUseDepth = scfg.scrollEnabled && scfg.edgeFadeStyle == .fadeDepth && (scfg.edgeFadeAxis == .vertical || scfg.edgeFadeAxis == .both)
+                        let mainPageInner = ZStack(alignment: .topLeading) {
+                            if mainUseDepth {
+                                Color.clear
+                                    .frame(width: 1, height: 1)
+                                    .background(
+                                        GeometryReader { g in
+                                            Color.clear.preference(
+                                                key: StudioScrollOffsetKey.self,
+                                                value: g.frame(in: .named("studio_main_scroll")).minY
+                                            )
+                                        }
+                                    )
+                                    .allowsHitTesting(false)
+                            }
+
                             Color.clear
-                                .frame(width: fullGeo.size.width, height: fullGeo.size.height)
+                                .frame(width: fullGeo.size.width, height: scfg.scrollEnabled ? mainScrollH : fullGeo.size.height)
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    store.dismissKeyboard()
+                                    if !store.isFullscreenPreview && store.selectedId != nil {
+                                        withAnimation(.easeOut(duration: 0.14)) {
+                                            store.selectedId = nil
+                                            showEditCompartment = false
+                                            isPanelOpen = false
+                                        }
+                                    } else if isPanelOpen {
+                                        withAnimation(.easeOut(duration: 0.14)) {
+                                            isPanelOpen = false
+                                        }
+                                    }
+                                }
 
                             if pagePieces.isEmpty && store.activeTabPageId != nil && !store.isFullscreenPreview {
                                 VStack(spacing: 6) {
@@ -759,45 +1023,80 @@ struct ContentView: View {
                                     totalCount: pagePieces.count,
                                     triggerKey: pageKey
                                 ) {
-                                    if item.pieceType == .frame && item.frameRole == .scrollParent {
-                                        ScrollParentContainerView(
-                                            parent: item,
-                                            isSelected: store.selectedId == item.id,
-                                            isCanvasLocked: isCanvasLocked,
-                                            isFullscreen: store.isFullscreenPreview,
-                                            highlightedSlotId: activeHighlightedSlotId,
-                                            store: store
-                                        )
-                                    } else {
-                                        LiveCanvasPieceView(
-                                            piece: item,
-                                            maxContainerWidth: Double(fullGeo.size.width) - 16.0,
-                                            isSelected: store.selectedId == item.id,
-                                            isMovementLocked: isCanvasLocked || item.isLocked,
-                                            isFullscreen: store.isFullscreenPreview,
-                                            highlightedSlotId: activeHighlightedSlotId,
-                                            store: store,
-                                            onSelect: {
-                                                if store.selectedId != item.id {
-                                                    StudioHaptics.soft()
-                                                    store.selectedId = item.id
+                                    Group {
+                                        if item.pieceType == .frame && item.frameRole == .scrollParent {
+                                            ScrollParentContainerView(
+                                                parent: item,
+                                                isSelected: store.selectedId == item.id,
+                                                isCanvasLocked: isCanvasLocked,
+                                                isFullscreen: store.isFullscreenPreview,
+                                                highlightedSlotId: activeHighlightedSlotId,
+                                                store: store
+                                            )
+                                        } else {
+                                            LiveCanvasPieceView(
+                                                piece: item,
+                                                maxContainerWidth: Double(fullGeo.size.width) - 16.0,
+                                                isSelected: store.selectedId == item.id,
+                                                isMovementLocked: isCanvasLocked || item.isLocked,
+                                                isFullscreen: store.isFullscreenPreview,
+                                                isCanvasLocked: isCanvasLocked,
+                                                isInsideScrollView: scfg.scrollEnabled,
+                                                highlightedSlotId: activeHighlightedSlotId,
+                                                store: store,
+                                                onSelect: {
+                                                    if store.selectedId != item.id {
+                                                        StudioHaptics.soft()
+                                                        store.selectedId = item.id
+                                                    }
+                                                },
+                                                onDragGuides: { gx, gy in
+                                                    if showCenterGuideX != gx || showCenterGuideY != gy {
+                                                        showCenterGuideX = gx
+                                                        showCenterGuideY = gy
+                                                        if gx || gy { StudioHaptics.selection() }
+                                                    }
+                                                },
+                                                onCommitPosition: { nx, ny in
+                                                    store.commitPosition(id: item.id, x: nx, y: ny)
                                                 }
-                                            },
-                                            onDragGuides: { gx, gy in
-                                                if showCenterGuideX != gx || showCenterGuideY != gy {
-                                                    showCenterGuideX = gx
-                                                    showCenterGuideY = gy
-                                                    if gx || gy { StudioHaptics.selection() }
-                                                }
-                                            },
-                                            onCommitPosition: { nx, ny in
-                                                store.commitPosition(id: item.id, x: nx, y: ny)
-                                            }
-                                        )
+                                            )
+                                        }
                                     }
+                                    .modifier(StudioDepthScrollItemModifier(
+                                        enabled: mainUseDepth,
+                                        itemCenterY: CGFloat(item.y),
+                                        itemHeight: CGFloat(item.height),
+                                        scrollOffset: mainScrollOffsetY,
+                                        viewportHeight: fullGeo.size.height,
+                                        fadeSize: CGFloat(scfg.edgeFadeSize),
+                                        isProtected: !store.isFullscreenPreview && store.selectedId == item.id
+                                    ))
                                 }
                             }
                         }
+                        .frame(width: fullGeo.size.width, height: scfg.scrollEnabled ? mainScrollH : fullGeo.size.height, alignment: .topLeading)
+
+                        Group {
+                            if scfg.scrollEnabled {
+                                ScrollView(.vertical, showsIndicators: false) {
+                                    mainPageInner
+                                }
+                                .coordinateSpace(name: "studio_main_scroll")
+                                .onPreferenceChange(StudioScrollOffsetKey.self) { val in
+                                    mainScrollOffsetY = val
+                                }
+                            } else {
+                                mainPageInner
+                            }
+                        }
+                        .frame(width: fullGeo.size.width, height: fullGeo.size.height)
+                        .modifier(StudioEdgeFadeMaskModifier(
+                            style: scfg.edgeFadeStyle,
+                            axis: scfg.edgeFadeAxis,
+                            fadeSize: CGFloat(scfg.edgeFadeSize),
+                            viewportSize: fullGeo.size
+                        ))
                         .id(store.activeTabPageId ?? "__home_page__")
                         .transition(pageTrans)
 
@@ -956,8 +1255,9 @@ struct ContentView: View {
                 store.flushSaveNow()
             }
         }
-        .onChange(of: store.selectedId) { _ in
+        .onChange(of: store.selectedId) { newId in
             showSlotTonePicker = false
+            if newId != nil { showScreenPanel = false }
             if let sel = store.selectedPiece {
                 let slots = sel.resolvedSmartSlots
                 if let preferred = slots.first(where: { $0.id == "title" }) ?? slots.first {
@@ -1045,6 +1345,30 @@ struct ContentView: View {
             }
 
             Spacer(minLength: 4)
+
+            Button(action: {
+                StudioHaptics.selection()
+                store.dismissKeyboard()
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.84)) {
+                    if isPanelOpen && showScreenPanel {
+                        showScreenPanel = false
+                        isPanelOpen = false
+                    } else {
+                        showScreenPanel = true
+                        isPanelOpen = true
+                    }
+                }
+            }) {
+                let screenActive = store.screenConfig.isAnyFeatureActive || (isPanelOpen && showScreenPanel)
+                Image(systemName: "iphone")
+                    .font(.system(size: 11.5, weight: .bold))
+                    .foregroundColor(screenActive ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                    .frame(width: 30, height: 30)
+                    .background(screenActive ? ZeroTheme.cyan : ZeroTheme.bgInner)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(screenActive ? ZeroTheme.cyan : ZeroTheme.hairline, lineWidth: 1))
+            }
+            .buttonStyle(ZeroScaleButtonStyle())
 
             Button(action: {
                 StudioHaptics.medium()
@@ -1251,10 +1575,12 @@ struct ContentView: View {
         let curY = max(116, min(size.height - 96, base.y + drawerDragOffset.height))
 
         return Group {
-            if let sel = store.selectedPiece {
+            if showScreenPanel {
+                draggableScreenSettingsCard(panelW: panelW, canvasSize: size, basePos: base)
+            } else if let sel = store.selectedPiece {
                 draggableEditingCard(for: sel, panelW: panelW, canvasSize: size, basePos: base)
             } else {
-                draggableQuickActionDock(panelW: min(panelW, 300), canvasSize: size, basePos: base)
+                draggableQuickActionDock(panelW: min(panelW, 336), canvasSize: size, basePos: base)
             }
         }
         .scaleEffect(isDraggingDrawer ? 1.015 : 1.0)
@@ -1302,8 +1628,15 @@ struct ContentView: View {
                     isCanvasLocked.toggle()
                     store.showToast(isCanvasLocked ? "🔒 Khóa kéo · Chạm chạy sống!" : "🔓 Đã mở kéo thả")
                 }
+                quickHomeBtn("iphone", "Màn hình", store.screenConfig.isAnyFeatureActive ? ZeroTheme.cyan : ZeroTheme.textPrimary) {
+                    StudioHaptics.selection()
+                    withAnimation(.spring(response: 0.24, dampingFraction: 0.84)) {
+                        showScreenPanel = true
+                    }
+                }
                 quickHomeBtn("eye.fill", "Xem", ZeroTheme.textWhite) {
                     isPanelOpen = false
+                    showScreenPanel = false
                     store.isFullscreenPreview = true
                 }
             }
@@ -1339,6 +1672,212 @@ struct ContentView: View {
         .buttonStyle(ZeroScaleButtonStyle(scale: 0.92))
     }
 
+
+    // MARK: - Default Phone Screen Settings Card ("Màn hình điện thoại — Không cần tạo Khung mẹ!")
+
+    private func draggableScreenSettingsCard(panelW: CGFloat, canvasSize: CGSize, basePos: CGPoint) -> some View {
+        let cfg = store.screenConfig
+
+        return VStack(alignment: .leading, spacing: 9) {
+            // Draggable Header
+            VStack(spacing: 5) {
+                Capsule()
+                    .fill(isDraggingDrawer ? ZeroTheme.cyan : ZeroTheme.borderInner)
+                    .frame(width: 38, height: 4)
+
+                HStack(spacing: 6) {
+                    Image(systemName: "iphone")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(ZeroTheme.cyan)
+                    Text("Màn hình điện thoại")
+                        .font(.system(size: 10.8, weight: .bold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textWhite)
+                        .lineLimit(1)
+                    Spacer()
+                    Button(action: {
+                        StudioHaptics.light()
+                        withAnimation(.spring(response: 0.24, dampingFraction: 0.84)) {
+                            showScreenPanel = false
+                            isPanelOpen = false
+                        }
+                    }) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(ZeroTheme.textMuted)
+                            .frame(width: 24, height: 24)
+                            .background(ZeroTheme.bgInput)
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 8).padding(.vertical, 5)
+                .background(ZeroTheme.bgOuter.opacity(0.85))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(ZeroTheme.hairline, lineWidth: 0.9))
+            }
+            .contentShape(Rectangle())
+            .gesture(panelDragGesture(canvasSize: canvasSize, basePos: basePos, panelW: panelW))
+
+            // 1. Apple Switch: Cuộn dọc màn hình
+            Button(action: {
+                StudioHaptics.medium()
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.78)) {
+                    store.updateScreenConfig { $0.scrollEnabled.toggle() }
+                }
+                store.showToast(store.screenConfig.scrollEnabled ? "✓ Đã bật cuộn dọc toàn màn hình" : "Đã tắt cuộn dọc màn hình")
+            }) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Cuộn dọc màn hình")
+                            .font(.system(size: 10.8, weight: .bold, design: .monospaced))
+                            .foregroundColor(ZeroTheme.textWhite)
+                        Text("Vuốt lên xuống cả trang mà không cần Khung mẹ")
+                            .font(.system(size: 8.6, design: .monospaced))
+                            .foregroundColor(ZeroTheme.textMuted)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    ZStack(alignment: cfg.scrollEnabled ? .trailing : .leading) {
+                        Capsule()
+                            .fill(cfg.scrollEnabled ? ZeroTheme.green : ZeroTheme.bgBtnMuted)
+                            .overlay(Capsule().stroke(cfg.scrollEnabled ? Color.clear : ZeroTheme.hairline, lineWidth: 1))
+                        Circle()
+                            .fill(ZeroTheme.textWhite)
+                            .frame(width: 20, height: 20)
+                            .padding(2.5)
+                    }
+                    .frame(width: 42, height: 25)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 7.5)
+                .background(ZeroTheme.bgOuter)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(cfg.scrollEnabled ? ZeroTheme.green.opacity(0.55) : ZeroTheme.hairline, lineWidth: 0.9)
+                )
+            }
+            .buttonStyle(.plain)
+
+            if cfg.scrollEnabled {
+                HStack(spacing: 6) {
+                    toggleChip("+ Dài trang", active: false, color: ZeroTheme.green) {
+                        store.extendMainScrollHeight(delta: 180)
+                    }
+                    if cfg.scrollHeight > 0 {
+                        toggleChip("Độ dài tự động", active: false, color: ZeroTheme.textMuted) {
+                            store.resetMainScrollHeight()
+                        }
+                    }
+                    Spacer()
+                    Text("\(Int(store.effectiveMainScrollHeight))pt")
+                        .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.cyan)
+                }
+            }
+
+            Rectangle().fill(ZeroTheme.hairline).frame(height: 1)
+
+            // 2. Reusable 2-End Fade / Blur / Depth Controls (Clear Vietnamese names!)
+            edgeFadeControlsSection(
+                title: "Hiệu ứng mờ 2 đầu màn hình",
+                style: cfg.edgeFadeStyle,
+                axis: cfg.edgeFadeAxis,
+                size: cfg.edgeFadeSize,
+                onStyle: { st in store.updateScreenConfig { $0.edgeFadeStyle = st } },
+                onAxis: { ax in store.updateScreenConfig { $0.edgeFadeAxis = ax } },
+                onSize: { sz in store.updateScreenConfig { $0.edgeFadeSize = sz } }
+            )
+        }
+        .padding(11)
+        .frame(width: panelW)
+        .background(ZeroTheme.bgInner.opacity(0.97))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(ZeroTheme.borderInner.opacity(0.76), lineWidth: 1)
+        )
+        .shadow(color: Color.black.opacity(0.58), radius: 18, y: 8)
+    }
+
+    @ViewBuilder
+    private func edgeFadeControlsSection(
+        title: String,
+        style: StudioEdgeFadeStyle,
+        axis: StudioEdgeFadeAxis,
+        size: Double,
+        onStyle: @escaping (StudioEdgeFadeStyle) -> Void,
+        onAxis: @escaping (StudioEdgeFadeAxis) -> Void,
+        onSize: @escaping (Double) -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 9.4, weight: .bold, design: .monospaced))
+                .foregroundColor(ZeroTheme.textPrimary)
+
+            HStack(spacing: 5) {
+                ForEach(StudioEdgeFadeStyle.allCases) { st in
+                    let on = (style == st)
+                    let tint: Color = (st == .none) ? ZeroTheme.bgBtnMuted : (st == .fade ? ZeroTheme.cyan : (st == .frostBlur ? ZeroTheme.purple : ZeroTheme.green))
+                    let fg: Color = (st == .none || st == .frostBlur) ? ZeroTheme.textWhite : ZeroTheme.bgOuter
+                    Button(action: {
+                        StudioHaptics.selection()
+                        withAnimation(.easeOut(duration: 0.18)) {
+                            onStyle(st)
+                        }
+                    }) {
+                        Text(st.title)
+                            .font(.system(size: 9.2, weight: on ? .bold : .semibold, design: .monospaced))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .foregroundColor(on ? fg : ZeroTheme.textPrimary)
+                            .frame(maxWidth: .infinity).frame(height: 28)
+                            .background(on ? tint : ZeroTheme.bgInput)
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(on ? (st == .none ? ZeroTheme.borderInner : tint) : ZeroTheme.hairline, lineWidth: 0.85))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Text(style.shortHint)
+                .font(.system(size: 8.8, design: .monospaced))
+                .foregroundColor(ZeroTheme.textMuted)
+                .lineLimit(2)
+
+            if style != .none {
+                HStack(spacing: 5) {
+                    Text("Hướng mờ")
+                        .font(.system(size: 9.0, weight: .semibold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.textMuted)
+                        .frame(width: 56, alignment: .leading)
+                    ForEach(StudioEdgeFadeAxis.allCases) { ax in
+                        let on = (axis == ax)
+                        Button(action: {
+                            StudioHaptics.selection()
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                onAxis(ax)
+                            }
+                        }) {
+                            Text(ax.title)
+                                .font(.system(size: 9.0, weight: on ? .bold : .medium, design: .monospaced))
+                                .lineLimit(1)
+                                .foregroundColor(on ? ZeroTheme.cyan : ZeroTheme.textPrimary)
+                                .frame(maxWidth: .infinity).frame(height: 26)
+                                .background(on ? ZeroTheme.bgBtnPrimary : ZeroTheme.bgOuter)
+                                .clipShape(Capsule())
+                                .overlay(Capsule().stroke(on ? ZeroTheme.cyan.opacity(0.7) : ZeroTheme.hairline, lineWidth: 0.85))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                sizeSliderRow("Độ mờ", value: min(110, max(16, size)), range: 16...110, step: 2, tint: ZeroTheme.cyan) { v in
+                    onSize(v)
+                }
+            }
+        }
+    }
+
     private func draggableEditingCard(for sel: CanvasPiece, panelW: CGFloat, canvasSize: CGSize, basePos: CGPoint) -> some View {
         let childChips = store.selectionBarChips(for: sel)
 
@@ -1357,6 +1896,22 @@ struct ContentView: View {
                         .padding(.leading, 5)
 
                     Spacer(minLength: 2)
+
+                    if let expHost = store.expandHostFrame(for: sel.id) {
+                        let isTT2 = store.liveExpandedIds.contains(expHost.id)
+                        Button(action: {
+                            store.toggleLiveExpanded(expHost.id)
+                        }) {
+                            Text(isTT2 ? "TT2" : "TT1")
+                                .font(.system(size: 9.6, weight: .bold, design: .monospaced))
+                                .foregroundColor(isTT2 ? ZeroTheme.bgOuter : ZeroTheme.green)
+                                .padding(.horizontal, 8.5).frame(height: 27)
+                                .background(isTT2 ? ZeroTheme.green : ZeroTheme.badgeGreenBg)
+                                .clipShape(Capsule())
+                                .overlay(Capsule().stroke(ZeroTheme.green.opacity(0.65), lineWidth: 0.9))
+                        }
+                        .buttonStyle(.plain)
+                    }
 
                     Button(action: {
                         StudioHaptics.selection()
@@ -2829,6 +3384,18 @@ struct ContentView: View {
                         }
                         Spacer()
                     }
+
+                    Rectangle().fill(ZeroTheme.hairline).frame(height: 1)
+
+                    edgeFadeControlsSection(
+                        title: "Mờ 2 đầu (Cuộn & Đổi trang)",
+                        style: sel.edgeFadeStyle,
+                        axis: sel.edgeFadeAxis,
+                        size: sel.edgeFadeSize,
+                        onStyle: { st in store.updatePiece(sel.id) { $0.edgeFadeStyle = st } },
+                        onAxis: { ax in store.updatePiece(sel.id) { $0.edgeFadeAxis = ax } },
+                        onSize: { sz in store.updatePiece(sel.id) { $0.edgeFadeSize = sz } }
+                    )
                 }
             } else {
                 Text("Chọn 1 khung to → bật \"Khung mẹ\" để làm vỏ chứa cuộn dọc & mở trang con ngay bên trong.")
@@ -2836,9 +3403,15 @@ struct ContentView: View {
                     .foregroundColor(ZeroTheme.textMuted)
             }
 
-            if sel.parentId != nil {
+            if let pid = sel.parentId, let parent = store.piece(by: pid) {
+                let inExp = store.isExpandHost(parent)
                 HStack(spacing: 6) {
-                    toggleChip("Tách khỏi Khung mẹ", active: true, color: ZeroTheme.amber) {
+                    if inExp {
+                        toggleChip(sel.expandStateOnly ? "Hiện: Chỉ TT2" : "Hiện: Cả TT1 & TT2", active: sel.expandStateOnly, color: ZeroTheme.green) {
+                            store.updatePiece(sel.id) { $0.expandStateOnly.toggle() }
+                        }
+                    }
+                    toggleChip(inExp ? "Tách khỏi TT2" : "Tách khỏi Khung mẹ", active: true, color: ZeroTheme.amber) {
                         store.detachFromParent(id: sel.id)
                     }
                     Spacer()
@@ -3408,24 +3981,49 @@ struct ContentView: View {
                         store.updatePiece(sel.id) { $0.expandHeight = v }
                     }
 
-                    // Live in-place test button
+                    // Direct State 1 <-> State 2 Switcher (Add / Drop directly into State 2!)
                     let isCurrentlyExpanded = store.liveExpandedIds.contains(sel.id)
-                    Button(action: {
-                        store.toggleLiveExpanded(sel.id)
-                    }) {
-                        HStack(spacing: 6) {
-                            Image(systemName: isCurrentlyExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.and.down")
-                                .font(.system(size: 11, weight: .bold))
-                            Text(isCurrentlyExpanded ? "Thu gọn tại chỗ" : "Thử bung tại chỗ")
-                                .font(.system(size: 10.8, weight: .bold, design: .monospaced))
+                    let state2Count = store.expandChildren(of: sel.id).count
+                    HStack(spacing: 6) {
+                        Button(action: {
+                            store.setLiveExpanded(sel.id, expanded: false)
+                        }) {
+                            Text("Trạng thái 1 (Gọn)")
+                                .font(.system(size: 9.8, weight: !isCurrentlyExpanded ? .bold : .semibold, design: .monospaced))
+                                .foregroundColor(!isCurrentlyExpanded ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                                .frame(maxWidth: .infinity).frame(height: 32)
+                                .background(!isCurrentlyExpanded ? ZeroTheme.cyan : ZeroTheme.bgInput)
+                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(!isCurrentlyExpanded ? ZeroTheme.cyan : ZeroTheme.hairline, lineWidth: 0.9))
                         }
-                        .foregroundColor(ZeroTheme.green)
-                        .frame(maxWidth: .infinity).frame(height: 34)
-                        .background(ZeroTheme.badgeGreenBg)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(ZeroTheme.green.opacity(0.55), lineWidth: 1))
+                        .buttonStyle(.plain)
+
+                        Button(action: {
+                            store.setLiveExpanded(sel.id, expanded: true)
+                        }) {
+                            Text(state2Count > 0 ? "Trạng thái 2 (\(state2Count))" : "Trạng thái 2 (Bung)")
+                                .font(.system(size: 9.8, weight: isCurrentlyExpanded ? .bold : .semibold, design: .monospaced))
+                                .foregroundColor(isCurrentlyExpanded ? ZeroTheme.bgOuter : ZeroTheme.green)
+                                .frame(maxWidth: .infinity).frame(height: 32)
+                                .background(isCurrentlyExpanded ? ZeroTheme.green : ZeroTheme.badgeGreenBg)
+                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(ZeroTheme.green.opacity(0.6), lineWidth: 0.9))
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(ZeroScaleButtonStyle(scale: 0.96))
+
+                    if isCurrentlyExpanded {
+                        HStack(spacing: 6) {
+                            Text("Đang mở TT2 · Bấm + / T hoặc kéo thả vào khung sẽ dính thẳng vào TT2")
+                                .font(.system(size: 8.8, design: .monospaced))
+                                .foregroundColor(ZeroTheme.textMuted)
+                                .lineLimit(2)
+                            Spacer(minLength: 2)
+                            toggleChip("Gom đồ đè", active: false, color: ZeroTheme.cyan) {
+                                store.adoptOverlappingIntoExpandFrame(sel.id)
+                            }
+                        }
+                    }
                 }
 
             case .openPage:
@@ -4168,6 +4766,7 @@ private struct StudioTabOverlayStageView: View {
                             isSelected: isEditingMode && store.selectedId == child.id,
                             isMovementLocked: !isEditingMode || isCanvasLocked || child.isLocked,
                             isFullscreen: !isEditingMode,
+                            isCanvasLocked: !isEditingMode || isCanvasLocked,
                             highlightedSlotId: highlightedSlotId,
                             store: store,
                             onSelect: {
@@ -4338,6 +4937,7 @@ private struct StudioTabOverlayStageView: View {
                         isSelected: isEditingMode && store.selectedId == child.id,
                         isMovementLocked: !isEditingMode || isCanvasLocked || child.isLocked,
                         isFullscreen: !isEditingMode,
+                        isCanvasLocked: !isEditingMode || isCanvasLocked,
                         highlightedSlotId: highlightedSlotId,
                         store: store,
                         onSelect: {

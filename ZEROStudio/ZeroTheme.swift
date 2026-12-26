@@ -618,3 +618,164 @@ struct StudioStaggerAppearWrapper<Content: View>: View {
             }
     }
 }
+
+// MARK: - Edge Fade, Frost Blur & Depth Scroll Modifiers ("Hiệu ứng Mờ 2 Đầu — 120Hz iOS 16+")
+
+struct StudioScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+struct StudioEdgeFadeMaskModifier: ViewModifier {
+    let style: StudioEdgeFadeStyle
+    let axis: StudioEdgeFadeAxis
+    let fadeSize: CGFloat
+    let viewportSize: CGSize
+
+    private var activeFade: CGFloat {
+        guard style != .none else { return 0 }
+        let base = max(14, min(120, fadeSize))
+        return style == .frostBlur ? base * 0.72 : base
+    }
+
+    private func verticalMask(height: CGFloat) -> some View {
+        let f = min(0.32, Double(activeFade / max(1, height)))
+        return LinearGradient(
+            stops: [
+                .init(color: .clear, location: 0.0),
+                .init(color: .black, location: f),
+                .init(color: .black, location: max(f, 1.0 - f)),
+                .init(color: .clear, location: 1.0)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    private func horizontalMask(width: CGFloat) -> some View {
+        let f = min(0.28, Double(activeFade / max(1, width)))
+        return LinearGradient(
+            stops: [
+                .init(color: .clear, location: 0.0),
+                .init(color: .black, location: f),
+                .init(color: .black, location: max(f, 1.0 - f)),
+                .init(color: .clear, location: 1.0)
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+
+    @ViewBuilder
+    private func frostOverlay(width: CGFloat, height: CGFloat) -> some View {
+        if style == .frostBlur {
+            let vDepth = min(height * 0.30, max(18, fadeSize))
+            let hDepth = min(width * 0.25, max(16, fadeSize * 0.85))
+            ZStack {
+                if axis == .vertical || axis == .both {
+                    VStack(spacing: 0) {
+                        Rectangle()
+                            .fill(.ultraThinMaterial)
+                            .frame(height: vDepth)
+                            .mask(
+                                LinearGradient(
+                                    colors: [.black.opacity(0.92), .black.opacity(0.45), .clear],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                        Spacer(minLength: 0)
+                        Rectangle()
+                            .fill(.ultraThinMaterial)
+                            .frame(height: vDepth)
+                            .mask(
+                                LinearGradient(
+                                    colors: [.clear, .black.opacity(0.45), .black.opacity(0.92)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                    }
+                }
+                if axis == .horizontal || axis == .both {
+                    HStack(spacing: 0) {
+                        Rectangle()
+                            .fill(.ultraThinMaterial)
+                            .frame(width: hDepth)
+                            .mask(
+                                LinearGradient(
+                                    colors: [.black.opacity(0.90), .black.opacity(0.40), .clear],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                        Spacer(minLength: 0)
+                        Rectangle()
+                            .fill(.ultraThinMaterial)
+                            .frame(width: hDepth)
+                            .mask(
+                                LinearGradient(
+                                    colors: [.clear, .black.opacity(0.40), .black.opacity(0.90)],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                    }
+                }
+            }
+            .frame(width: width, height: height)
+            .allowsHitTesting(false)
+        }
+    }
+
+    func body(content: Content) -> some View {
+        let w = max(1, viewportSize.width)
+        let h = max(1, viewportSize.height)
+        if style == .none {
+            content
+        } else if axis == .vertical {
+            content
+                .mask(verticalMask(height: h))
+                .overlay(frostOverlay(width: w, height: h))
+        } else if axis == .horizontal {
+            content
+                .mask(horizontalMask(width: w))
+                .overlay(frostOverlay(width: w, height: h))
+        } else {
+            content
+                .mask(verticalMask(height: h))
+                .mask(horizontalMask(width: w))
+                .overlay(frostOverlay(width: w, height: h))
+        }
+    }
+}
+
+struct StudioDepthScrollItemModifier: ViewModifier {
+    let enabled: Bool
+    let itemCenterY: CGFloat
+    let itemHeight: CGFloat
+    let scrollOffset: CGFloat
+    let viewportHeight: CGFloat
+    let fadeSize: CGFloat
+    let isProtected: Bool
+
+    func body(content: Content) -> some View {
+        if !enabled || isProtected || viewportHeight <= 20 {
+            content
+        } else {
+            let zone = max(36, fadeSize * 1.45)
+            let visY = itemCenterY + scrollOffset
+            let topDist = visY - itemHeight * 0.45
+            let botDist = viewportHeight - (visY + itemHeight * 0.45)
+            let minDist = min(topDist, botDist)
+            let t = max(0.0, min(1.0, (zone - minDist) / zone))
+            let scale = 1.0 - 0.075 * t
+            let alpha = 1.0 - 0.28 * t
+            content
+                .scaleEffect(scale)
+                .opacity(alpha)
+        }
+    }
+}

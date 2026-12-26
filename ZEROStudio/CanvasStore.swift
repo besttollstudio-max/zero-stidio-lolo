@@ -35,6 +35,7 @@ private struct MigratedWorkspaceV4: Codable {
 final class CanvasStore: ObservableObject {
     @Published var pieces: [CanvasPiece] = []
     @Published var innerPages: [StudioInnerPage] = []
+    @Published var screenConfig: StudioScreenConfig = StudioScreenConfig()
 
     // Per-container in-frame page navigation stacks (outer frame & canvas stay 100% fixed!)
     @Published var containerNavStacks: [String: [PageNavStep]] = [:]
@@ -176,6 +177,42 @@ final class CanvasStore: ObservableObject {
         }
     }
 
+
+    // MARK: - Default Phone Screen Scroll & Edge Fade ("Màn hình điện thoại mặc định")
+
+    var effectiveMainScrollHeight: CGFloat {
+        let baseH = max(420.0, boundsH)
+        guard screenConfig.scrollEnabled else { return CGFloat(baseH) }
+        let items = activeMainPagePieces
+        let maxBottom = items.map { $0.y + $0.height / 2.0 + 110.0 }.max() ?? (baseH + 140.0)
+        let manual = screenConfig.scrollHeight > 0 ? screenConfig.scrollHeight : (baseH + 160.0)
+        return CGFloat(max(baseH + 120.0, max(manual, maxBottom)))
+    }
+
+    func updateScreenConfig(_ mutate: (inout StudioScreenConfig) -> Void) {
+        recordCoalescedUndoCheckpoint()
+        mutate(&screenConfig)
+        scheduleSave()
+    }
+
+    func extendMainScrollHeight(delta: Double = 180) {
+        recordUndoCheckpoint()
+        StudioHaptics.selection()
+        screenConfig.scrollEnabled = true
+        let cur = max(Double(effectiveMainScrollHeight), boundsH + 120.0)
+        screenConfig.scrollHeight = cur + delta
+        save()
+        showToast("+ Dài màn hình (\(Int(screenConfig.scrollHeight))pt)")
+    }
+
+    func resetMainScrollHeight() {
+        recordUndoCheckpoint()
+        StudioHaptics.light()
+        screenConfig.scrollHeight = 0
+        save()
+        showToast("Đã đặt lại độ dài màn hình tự động")
+    }
+
     func currentPageId(for containerId: String) -> String? {
         containerNavStacks[containerId]?.last?.pageId
     }
@@ -221,6 +258,65 @@ final class CanvasStore: ObservableObject {
         return pieces
             .filter { $0.parentId == containerId && $0.pageId == curPage }
             .sorted { $0.zIndex < $1.zIndex }
+    }
+
+    func isExpandHost(_ p: CanvasPiece) -> Bool {
+        p.pieceType == .frame && p.frameRole != .scrollParent && (p.touchMode == .expand || liveForceExpandedIds.contains(p.id))
+    }
+
+    func expandChildren(of frameId: String) -> [CanvasPiece] {
+        pieces
+            .filter { $0.parentId == frameId }
+            .sorted { $0.zIndex < $1.zIndex }
+    }
+
+    func expandHostFrame(for pieceId: String) -> CanvasPiece? {
+        guard let p = piece(by: pieceId) else { return nil }
+        if isExpandHost(p) { return p }
+        if let pid = p.parentId, let parent = piece(by: pid), isExpandHost(parent) {
+            return parent
+        }
+        return nil
+    }
+
+    func effectiveVisualSize(of p: CanvasPiece) -> CGSize {
+        let expanded = isExpandHost(p) && liveExpandedIds.contains(p.id)
+        let w: Double
+        if expanded && p.expandDirection == .zoom {
+            let maxW: Double
+            if let pid = p.parentId, let parent = piece(by: pid) {
+                maxW = parent.width - 8.0
+            } else if let ov = activeOverlay, p.pageId == ov.pageId {
+                maxW = Double(overlayBoxSize(for: ov).width) - 16.0
+            } else {
+                maxW = boundsW - 16.0
+            }
+            w = min(maxW, p.width + 24.0)
+        } else {
+            w = p.width
+        }
+        let h = expanded ? p.effectiveExpandHeight : p.height
+        return CGSize(width: w, height: h)
+    }
+
+    func visualFrameRect(of p: CanvasPiece) -> CGRect {
+        let sz = effectiveVisualSize(of: p)
+        let expanded = isExpandHost(p) && liveExpandedIds.contains(p.id)
+        var centerY = p.y
+        if expanded {
+            let delta = max(0.0, Double(sz.height) - p.height)
+            switch p.expandDirection {
+            case .down: centerY += delta / 2.0
+            case .up:   centerY -= delta / 2.0
+            case .zoom: break
+            }
+        }
+        return CGRect(
+            x: p.x - Double(sz.width) / 2.0,
+            y: centerY - Double(sz.height) / 2.0,
+            width: Double(sz.width),
+            height: Double(sz.height)
+        )
     }
 
     func effectiveScrollContentHeight(for parent: CanvasPiece) -> CGFloat {
@@ -343,14 +439,28 @@ final class CanvasStore: ObservableObject {
 
     func selectionBarChips(for selected: CanvasPiece) -> [SelectionBarChip] {
         if let pid = selected.parentId, let parent = piece(by: pid) {
-            let kids = visibleChildren(of: pid)
+            let isExpHost = isExpandHost(parent)
+            let kids = isExpHost ? expandChildren(of: pid) : visibleChildren(of: pid)
             var out: [SelectionBarChip] = [
-                SelectionBarChip(id: parent.id, label: "Khung mẹ", isParent: true, isSelected: false, tone: parent.tone)
+                SelectionBarChip(id: parent.id, label: isExpHost ? "Khung bung" : "Khung mẹ", isParent: true, isSelected: false, tone: parent.tone)
             ]
             out.append(contentsOf: kids.map { k in
                 SelectionBarChip(id: k.id, label: pieceDisplayName(k), isParent: false, isSelected: k.id == selected.id, tone: k.tone)
             })
             return out
+        }
+
+        if isExpandHost(selected) {
+            let kids = expandChildren(of: selected.id)
+            if !kids.isEmpty {
+                var out: [SelectionBarChip] = [
+                    SelectionBarChip(id: selected.id, label: "Khung bung", isParent: true, isSelected: true, tone: selected.tone)
+                ]
+                out.append(contentsOf: kids.map { k in
+                    SelectionBarChip(id: k.id, label: pieceDisplayName(k), isParent: false, isSelected: false, tone: k.tone)
+                })
+                return out
+            }
         }
 
         if selected.pieceType == .frame && selected.frameRole == .scrollParent {
@@ -667,10 +777,9 @@ final class CanvasStore: ObservableObject {
         let rawX: Double
         let rawY: Double
         if let pid = target.parentId, let parent = piece(by: pid) {
-            let pLeft = parent.x - parent.width / 2.0
-            let pTop = parent.y - parent.height / 2.0
-            rawX = pLeft + target.x
-            rawY = pTop + target.y
+            let rect = visualFrameRect(of: parent)
+            rawX = Double(rect.minX) + target.x
+            rawY = Double(rect.minY) + target.y
         } else {
             rawX = target.x
             rawY = target.y
@@ -900,8 +1009,14 @@ final class CanvasStore: ObservableObject {
 
     func setTouchMode(id: String, mode: StudioTouchMode) {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        let oldMode = pieces[idx].touchMode
         recordUndoCheckpoint()
         StudioHaptics.selection()
+
+        if oldMode == .expand && mode != .expand {
+            releaseExpandChildren(of: id)
+        }
+        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
 
         switch mode {
         case .off:
@@ -1246,13 +1361,22 @@ final class CanvasStore: ObservableObject {
 
     func toggleLiveExpanded(_ id: String) {
         StudioHaptics.light()
-        withAnimation(.spring(response: 0.30, dampingFraction: 0.88)) {
-            if liveExpandedIds.contains(id) {
+        let willCollapse = liveExpandedIds.contains(id)
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+            if willCollapse {
                 liveExpandedIds.remove(id)
+                if let sel = selectedPiece, sel.parentId == id, sel.expandStateOnly {
+                    selectedId = id
+                }
             } else {
                 liveExpandedIds.insert(id)
             }
         }
+    }
+
+    func setLiveExpanded(_ id: String, expanded: Bool) {
+        if liveExpandedIds.contains(id) == expanded { return }
+        toggleLiveExpanded(id)
     }
 
     func handleLiveTap(on piece: CanvasPiece) {
@@ -1396,25 +1520,70 @@ final class CanvasStore: ObservableObject {
         }
     }
 
+    func releaseExpandChildren(of frameId: String) {
+        guard let parent = piece(by: frameId) else { return }
+        let rect = visualFrameRect(of: parent)
+        for i in pieces.indices where pieces[i].parentId == frameId {
+            pieces[i].parentId = parent.parentId
+            pieces[i].pageId = parent.pageId
+            pieces[i].expandStateOnly = true
+            pieces[i].x = max(20, min(boundsW - 20, Double(rect.minX) + pieces[i].x))
+            pieces[i].y = max(20, min(boundsH - 20, Double(rect.minY) + pieces[i].y))
+        }
+    }
+
+    @discardableResult
+    func adoptOverlappingIntoExpandFrame(_ frameId: String, silent: Bool = false) -> Int {
+        guard let parent = piece(by: frameId), isExpandHost(parent) else { return 0 }
+        let rect = visualFrameRect(of: parent)
+        var count = 0
+        for i in pieces.indices {
+            let cand = pieces[i]
+            if cand.id == frameId { continue }
+            if cand.parentId != parent.parentId { continue }
+            if cand.pageId != parent.pageId { continue }
+            if cand.frameRole == .scrollParent || isExpandHost(cand) || (cand.pieceType == .frame && cand.frameKind == .liquidTabBar) { continue }
+            if rect.contains(CGPoint(x: cand.x, y: cand.y)) {
+                let hw = cand.width / 2.0
+                let hh = cand.height / 2.0
+                let localX = max(hw + 2, min(Double(rect.width) - hw - 2, cand.x - Double(rect.minX)))
+                let localY = max(hh + 2, min(Double(rect.height) - hh - 2, cand.y - Double(rect.minY)))
+                pieces[i].parentId = frameId
+                pieces[i].pageId = parent.pageId
+                pieces[i].expandStateOnly = true
+                pieces[i].x = (localX * 2.0).rounded() / 2.0
+                pieces[i].y = (localY * 2.0).rounded() / 2.0
+                count += 1
+            }
+        }
+        if count > 0 { save() }
+        if !silent {
+            StudioHaptics.selection()
+            showToast(count > 0 ? "✓ Đã gom \(count) mục vào Trạng thái 2" : "Chưa có mục nào nằm đè lên khung đang bung")
+        }
+        return count
+    }
+
     func detachFromParent(id: String) {
         guard let idx = pieces.firstIndex(where: { $0.id == id }),
               let pid = pieces[idx].parentId,
               let parent = piece(by: pid) else { return }
         recordUndoCheckpoint()
         StudioHaptics.light()
-        let pLeft = parent.x - parent.width / 2.0
-        let pTop = parent.y - parent.height / 2.0
-        pieces[idx].parentId = nil
-        pieces[idx].pageId = nil
-        pieces[idx].x = max(24, min(boundsW - 24, pLeft + pieces[idx].x))
-        pieces[idx].y = max(24, min(boundsH - 24, pTop + pieces[idx].y))
+        let wasExpand = isExpandHost(parent)
+        let rect = visualFrameRect(of: parent)
+        pieces[idx].parentId = wasExpand ? parent.parentId : nil
+        pieces[idx].pageId = wasExpand ? parent.pageId : nil
+        pieces[idx].expandStateOnly = true
+        pieces[idx].x = max(24, min(boundsW - 24, Double(rect.minX) + pieces[idx].x))
+        pieces[idx].y = max(24, min(boundsH - 24, Double(rect.minY) + pieces[idx].y))
         if pieces[idx].touchMode == .openPage {
             pieces[idx].touchMode = .off
             pieces[idx].targetPageId = ""
         }
         pruneOrphans()
         save()
-        showToast("Đã tách ra khỏi Khung mẹ")
+        showToast(wasExpand ? "Đã tách ra khỏi Trạng thái 2" : "Đã tách ra khỏi Khung mẹ")
     }
 
     func extendScrollHeight(for parentId: String, delta: Double) {
@@ -1505,7 +1674,7 @@ final class CanvasStore: ObservableObject {
     // MARK: - Undo
 
     func recordUndoCheckpoint() {
-        let snap = StudioWorkspaceV5(pieces: pieces, innerPages: innerPages)
+        let snap = StudioWorkspaceV5(pieces: pieces, innerPages: innerPages, screenConfig: screenConfig)
         if let last = undoStack.last, last == snap { return }
         undoStack.append(snap)
         if undoStack.count > 20 { undoStack.removeFirst(undoStack.count - 20) }
@@ -1524,6 +1693,7 @@ final class CanvasStore: ObservableObject {
         StudioHaptics.medium()
         pieces = prev.pieces
         innerPages = prev.innerPages
+        screenConfig = prev.screenConfig
         if let sid = selectedId, !pieces.contains(where: { $0.id == sid }) {
             selectedId = nil
         }
@@ -1541,6 +1711,18 @@ final class CanvasStore: ObservableObject {
     private var boundsW: Double { max(320, Double(canvasSize.width)) }
     private var boundsH: Double { max(580, Double(canvasSize.height)) }
 
+    private var activeTargetExpandParent: CanvasPiece? {
+        if let sel = selectedPiece {
+            if isExpandHost(sel) && liveExpandedIds.contains(sel.id) {
+                return sel
+            }
+            if let pid = sel.parentId, let parent = piece(by: pid), isExpandHost(parent) && liveExpandedIds.contains(parent.id) {
+                return parent
+            }
+        }
+        return nil
+    }
+
     private var activeTargetScrollParent: CanvasPiece? {
         if activeOverlay != nil { return nil }
         if let sel = selectedPiece {
@@ -1557,14 +1739,38 @@ final class CanvasStore: ObservableObject {
         return nil
     }
 
-    private func spawnOrigin(width: Double, height: Double, allowNesting: Bool = true) -> (parentId: String?, pageId: String?, x: Double, y: Double) {
+    private func activeSpawnContainerWidth(allowNesting: Bool = true) -> Double {
+        if allowNesting, let expParent = activeTargetExpandParent {
+            return Double(effectiveVisualSize(of: expParent).width)
+        }
+        if let ov = activeOverlay {
+            return Double(overlayBoxSize(for: ov).width)
+        }
+        if allowNesting, let scrollParent = activeTargetScrollParent {
+            return scrollParent.width
+        }
+        return boundsW
+    }
+
+    private func spawnOrigin(width: Double, height: Double, allowNesting: Bool = true) -> (parentId: String?, pageId: String?, x: Double, y: Double, inExpandState2: Bool) {
+        if allowNesting, let expParent = activeTargetExpandParent {
+            let visSize = effectiveVisualSize(of: expParent)
+            let visW = Double(visSize.width)
+            let visH = Double(visSize.height)
+            let kids = expandChildren(of: expParent.id)
+            let headerEndY: Double = (expParent.expandDirection == .up) ? 10.0 : min(visH - height - 10.0, expParent.height + 6.0)
+            let lastBottom = kids.map { $0.y + $0.height / 2.0 }.max() ?? headerEndY
+            let ny = min(visH - height / 2.0 - 8.0, max(height / 2.0 + 8.0, lastBottom + 8.0 + height / 2.0))
+            let nx = max(width / 2.0 + 4.0, min(visW - width / 2.0 - 4.0, visW / 2.0))
+            return (expParent.id, expParent.pageId, nx, ny, true)
+        }
         if let ov = activeOverlay {
             let box = overlayBoxSize(for: ov)
             let existing = activeOverlayPieces
             let topPad: Double = (ov.kind == .morphMenu) ? 10.0 : 42.0
             let lastBottom = existing.map { $0.y + $0.height / 2.0 }.max() ?? topPad
             let ny = min(Double(box.height) - height / 2.0 - 10.0, max(height / 2.0 + topPad, lastBottom + 10.0 + height / 2.0))
-            return (nil, ov.pageId, Double(box.width) / 2.0, ny)
+            return (nil, ov.pageId, Double(box.width) / 2.0, ny, false)
         }
         if allowNesting, let parent = activeTargetScrollParent {
             let curPage = currentPageId(for: parent.id)
@@ -1572,13 +1778,20 @@ final class CanvasStore: ObservableObject {
             let lastBottom = kids.map { $0.y + $0.height / 2.0 }.max() ?? 10.0
             let ny = lastBottom + 12.0 + height / 2.0
             let nx = parent.width / 2.0
-            return (parent.id, curPage, nx, ny)
+            return (parent.id, curPage, nx, ny, false)
         }
-        let scopeCount = activeMainPagePieces.count
-        let step = Double(scopeCount % 6) * 14.0
+        let existingMain = activeMainPagePieces
         let cx = boundsW / 2.0
+        if screenConfig.scrollEnabled {
+            let maxH = Double(effectiveMainScrollHeight)
+            let lastBottom = existingMain.map { $0.y + $0.height / 2.0 }.max() ?? 92.0
+            let ny = min(maxH - height / 2.0 - 96.0, max(height / 2.0 + 72.0, lastBottom + 12.0 + height / 2.0))
+            return (nil, activeTabPageId, cx, ny, false)
+        }
+        let scopeCount = existingMain.count
+        let step = Double(scopeCount % 6) * 14.0
         let cy = min(boundsH - height / 2 - 96, max(height / 2 + 64, boundsH * 0.34 + step))
-        return (nil, activeTabPageId, cx, cy)
+        return (nil, activeTabPageId, cx, cy, false)
     }
 
     func addColorCategory(_ preset: StudioColorCategoryPreset) {
@@ -1586,16 +1799,16 @@ final class CanvasStore: ObservableObject {
         StudioHaptics.medium()
 
         let kind = preset.frameKind
-        let allowNest = (preset != .topExpand)
-        let parent = allowNest ? activeTargetScrollParent : nil
-        let targetW = parent != nil ? max(120.0, parent!.width - 20.0) : min(Double(kind.defaultSize.width), boundsW - 18.0)
+        let allowNest = (preset != .topExpand) || (activeTargetExpandParent != nil)
+        let containerW = activeSpawnContainerWidth(allowNesting: allowNest)
+        let targetW = min(Double(kind.defaultSize.width), max(96.0, containerW - 18.0))
         let targetH = Double(kind.defaultSize.height)
 
-        let origin: (parentId: String?, pageId: String?, x: Double, y: Double)
-        if preset == .topExpand && activeOverlay == nil {
-            origin = (nil, activeTabPageId, boundsW / 2.0, 114.0)
+        let origin: (parentId: String?, pageId: String?, x: Double, y: Double, inExpandState2: Bool)
+        if preset == .topExpand && activeOverlay == nil && activeTargetExpandParent == nil {
+            origin = (nil, activeTabPageId, boundsW / 2.0, 114.0, false)
         } else {
-            origin = spawnOrigin(width: targetW, height: targetH, allowNesting: true)
+            origin = spawnOrigin(width: targetW, height: targetH, allowNesting: allowNest)
         }
 
         let maxZ = pieces.map(\.zIndex).max() ?? 120
@@ -1614,18 +1827,20 @@ final class CanvasStore: ObservableObject {
             frameRole: .normal,
             parentId: origin.parentId,
             pageId: origin.pageId,
-            touchMode: .off
+            touchMode: .off,
+            expandStateOnly: true
         )
         pieces.append(p)
         selectedId = p.id
         save()
-        showToast("+ \(preset.title)")
+        showToast(origin.inExpandState2 ? "+ \(preset.title) → Trạng thái 2" : "+ \(preset.title)")
     }
 
     func addText(initialText: String = "Tiêu đề mới") {
         recordUndoCheckpoint()
         StudioHaptics.medium()
-        let w = min(200.0, (activeTargetScrollParent?.width ?? boundsW) - 28.0)
+        let containerW = activeSpawnContainerWidth(allowNesting: true)
+        let w = min(200.0, max(72.0, containerW - 24.0))
         let origin = spawnOrigin(width: w, height: 28.0)
         let p = CanvasPiece(
             pieceType: .text,
@@ -1641,20 +1856,21 @@ final class CanvasStore: ObservableObject {
             textAlign: .leading,
             useMonoFont: true,
             parentId: origin.parentId,
-            pageId: origin.pageId
+            pageId: origin.pageId,
+            expandStateOnly: true
         )
         pieces.append(p)
         selectedId = p.id
         save()
-        showToast("+ Text")
+        showToast(origin.inExpandState2 ? "+ Text → Trạng thái 2" : "+ Text")
     }
 
     func addWidget(_ kind: StudioWidgetKind) {
         recordUndoCheckpoint()
         StudioHaptics.medium()
         let sz = kind.defaultSize
-        let maxContainerW = activeTargetScrollParent?.width ?? boundsW
-        let w = min(Double(sz.width), maxContainerW - 20.0)
+        let containerW = activeSpawnContainerWidth(allowNesting: true)
+        let w = min(Double(sz.width), max(36.0, containerW - 18.0))
         let h = Double(sz.height)
         let origin = spawnOrigin(width: w, height: h)
         let p = CanvasPiece(
@@ -1669,12 +1885,13 @@ final class CanvasStore: ObservableObject {
             tone: kind.defaultTone,
             isToggledOn: true,
             parentId: origin.parentId,
-            pageId: origin.pageId
+            pageId: origin.pageId,
+            expandStateOnly: true
         )
         pieces.append(p)
         selectedId = p.id
         save()
-        showToast("+ \(kind.title)")
+        showToast(origin.inExpandState2 ? "+ \(kind.title) → Trạng thái 2" : "+ \(kind.title)")
     }
 
     func addFrame(_ kind: StudioFrameKind) {
@@ -1682,14 +1899,14 @@ final class CanvasStore: ObservableObject {
         StudioHaptics.medium()
         let sz = kind.defaultSize
         let isLiquidBar = (kind == .liquidTabBar)
-        let allowNest = (kind != .sectionContainer && kind != .statusStrip2Tier && !isLiquidBar)
-        let overlayW: Double? = (!isLiquidBar && activeOverlay != nil) ? Double(overlayBoxSize(for: activeOverlay!).width) : nil
-        let containerW = overlayW ?? (allowNest ? activeTargetScrollParent?.width : nil) ?? boundsW
-        let w = min(Double(sz.width), containerW - 18.0)
+        let inExpandOrOverlay = (activeTargetExpandParent != nil) || (activeOverlay != nil)
+        let allowNest = !isLiquidBar && (inExpandOrOverlay || (kind != .sectionContainer && kind != .statusStrip2Tier))
+        let containerW = isLiquidBar ? boundsW : activeSpawnContainerWidth(allowNesting: allowNest)
+        let w = min(Double(sz.width), max(80.0, containerW - 18.0))
         let h = min(Double(sz.height), boundsH - 28.0)
-        let origin: (parentId: String?, pageId: String?, x: Double, y: Double)
+        let origin: (parentId: String?, pageId: String?, x: Double, y: Double, inExpandState2: Bool)
         if isLiquidBar {
-            origin = (nil, nil, boundsW / 2.0, max(120.0, boundsH - 86.0))
+            origin = (nil, nil, boundsW / 2.0, max(120.0, boundsH - 86.0), false)
         } else {
             origin = spawnOrigin(width: w, height: h, allowNesting: allowNest)
         }
@@ -1714,12 +1931,13 @@ final class CanvasStore: ObservableObject {
             motionEffect: (kind == .statusStrip2Tier || kind == .coloredBanner) ? .pulse : .none,
             parentId: origin.parentId,
             pageId: origin.pageId,
-            touchMode: isLiquidBar ? .liquidGlass : .off
+            touchMode: isLiquidBar ? .liquidGlass : .off,
+            expandStateOnly: true
         )
         pieces.append(p)
         selectedId = p.id
         save()
-        showToast("+ \(kind.title)")
+        showToast(origin.inExpandState2 ? "+ \(kind.title) → Trạng thái 2" : "+ \(kind.title)")
     }
 
     func addIcon(_ preset: StudioIconPreset) {
@@ -1742,7 +1960,7 @@ final class CanvasStore: ObservableObject {
         pieces.append(p)
         selectedId = p.id
         save()
-        showToast("+ Icon: \(preset.title)")
+        showToast(origin.inExpandState2 ? "+ Icon → Trạng thái 2" : "+ Icon: \(preset.title)")
     }
 
     func addStaticBadge(_ preset: StudioBadgePreset) {
@@ -1783,7 +2001,7 @@ final class CanvasStore: ObservableObject {
         pieces.append(p)
         selectedId = p.id
         save()
-        showToast("+ Nhãn: \(preset.text)")
+        showToast(origin.inExpandState2 ? "+ Nhãn → Trạng thái 2" : "+ Nhãn: \(preset.text)")
     }
 
     func addFxBadge(_ spec: ZeroBadgeSpec) {
@@ -1810,7 +2028,7 @@ final class CanvasStore: ObservableObject {
         pieces.append(p)
         selectedId = p.id
         save()
-        showToast("+ Nhãn FX: \(spec.text.isEmpty ? spec.name : spec.text)")
+        showToast(origin.inExpandState2 ? "+ Nhãn FX → Trạng thái 2" : "+ Nhãn FX: \(spec.text.isEmpty ? spec.name : spec.text)")
     }
 
     // MARK: - Custom Badges
@@ -1856,9 +2074,47 @@ final class CanvasStore: ObservableObject {
         if let pid = pieces[idx].parentId, let parent = piece(by: pid) {
             let hw = pieces[idx].width / 2.0
             let hh = pieces[idx].height / 2.0
+            if isExpandHost(parent) {
+                let vis = effectiveVisualSize(of: parent)
+                let visW = Double(vis.width)
+                let visH = Double(vis.height)
+                var nx = max(hw + 2, min(max(hw + 2, visW - hw - 2), (x * 2.0).rounded() / 2.0))
+                let ny = max(hh + 2, min(max(hh + 2, visH - hh - 2), (y * 2.0).rounded() / 2.0))
+                if abs(nx - visW / 2.0) <= 5.0 { nx = visW / 2.0 }
+                pieces[idx].x = nx
+                pieces[idx].y = ny
+                save()
+                return
+            }
             let maxY = Double(effectiveScrollContentHeight(for: parent)) - hh - 4.0
-            pieces[idx].x = max(hw + 2, min(parent.width - hw - 2, (x * 2.0).rounded() / 2.0))
-            pieces[idx].y = max(hh + 4, min(max(maxY, hh + 20), (y * 2.0).rounded() / 2.0))
+            var nx = max(hw + 2, min(parent.width - hw - 2, (x * 2.0).rounded() / 2.0))
+            let ny = max(hh + 4, min(max(maxY, hh + 20), (y * 2.0).rounded() / 2.0))
+            if abs(nx - parent.width / 2.0) <= 5.0 { nx = parent.width / 2.0 }
+            pieces[idx].x = nx
+            pieces[idx].y = ny
+
+            // Auto-adopt into an open Expanding Frame inside the same Khung mẹ!
+            let movedInScroll = pieces[idx]
+            if !isExpandHost(movedInScroll) && movedInScroll.frameRole != .scrollParent {
+                if let expHost = pieces
+                    .filter({
+                        $0.id != movedInScroll.id &&
+                        $0.parentId == pid &&
+                        $0.pageId == movedInScroll.pageId &&
+                        isExpandHost($0) &&
+                        liveExpandedIds.contains($0.id) &&
+                        visualFrameRect(of: $0).contains(CGPoint(x: nx, y: ny))
+                    })
+                    .sorted(by: { $0.zIndex > $1.zIndex })
+                    .first {
+                    let rect = visualFrameRect(of: expHost)
+                    pieces[idx].parentId = expHost.id
+                    pieces[idx].expandStateOnly = true
+                    pieces[idx].x = max(hw + 2, min(max(hw + 2, Double(rect.width) - hw - 2), ((nx - Double(rect.minX)) * 2.0).rounded() / 2.0))
+                    pieces[idx].y = max(hh + 2, min(max(hh + 2, Double(rect.height) - hh - 2), ((ny - Double(rect.minY)) * 2.0).rounded() / 2.0))
+                    showToast("✓ Đã gắn vào Trạng thái 2")
+                }
+            }
             save()
             return
         }
@@ -1873,29 +2129,84 @@ final class CanvasStore: ObservableObject {
             if abs(nx - Double(box.width) / 2.0) <= 5.0 { nx = Double(box.width) / 2.0 }
             pieces[idx].x = nx
             pieces[idx].y = ny
+
+            let movedInOv = pieces[idx]
+            if !isExpandHost(movedInOv) && movedInOv.frameRole != .scrollParent {
+                if let expHost = pieces
+                    .filter({
+                        $0.id != movedInOv.id &&
+                        $0.parentId == nil &&
+                        $0.pageId == ov.pageId &&
+                        isExpandHost($0) &&
+                        liveExpandedIds.contains($0.id) &&
+                        visualFrameRect(of: $0).contains(CGPoint(x: nx, y: ny))
+                    })
+                    .sorted(by: { $0.zIndex > $1.zIndex })
+                    .first {
+                    let rect = visualFrameRect(of: expHost)
+                    pieces[idx].parentId = expHost.id
+                    pieces[idx].expandStateOnly = true
+                    pieces[idx].x = max(hw + 2, min(max(hw + 2, Double(rect.width) - hw - 2), ((nx - Double(rect.minX)) * 2.0).rounded() / 2.0))
+                    pieces[idx].y = max(hh + 2, min(max(hh + 2, Double(rect.height) - hh - 2), ((ny - Double(rect.minY)) * 2.0).rounded() / 2.0))
+                    showToast("✓ Đã gắn vào Trạng thái 2")
+                }
+            }
             save()
             return
         }
 
+        let isPinnedBar = (pieces[idx].parentId == nil && pieces[idx].pageId == nil && pieces[idx].pieceType == .frame && pieces[idx].frameKind == .liquidTabBar)
+        let maxCanvasH: Double = (!isPinnedBar && screenConfig.scrollEnabled) ? Double(effectiveMainScrollHeight) : boundsH
         let hw = pieces[idx].width / 2.0
         let hh = pieces[idx].height / 2.0
         var nx = max(hw, min(boundsW - hw, (x * 2.0).rounded() / 2.0))
-        var ny = max(hh, min(boundsH - hh, (y * 2.0).rounded() / 2.0))
+        var ny = max(hh, min(maxCanvasH - hh, (y * 2.0).rounded() / 2.0))
         if abs(nx - boundsW / 2.0) <= 5.0 { nx = boundsW / 2.0 }
-        if abs(ny - boundsH / 2.0) <= 5.0 { ny = boundsH / 2.0 }
+        if !screenConfig.scrollEnabled && abs(ny - boundsH / 2.0) <= 5.0 { ny = boundsH / 2.0 }
         if abs((nx - hw) - 0.0) <= 4.0 { nx = hw }
         if abs((nx + hw) - boundsW) <= 4.0 { nx = boundsW - hw }
         if abs((ny - hh) - 0.0) <= 4.0 { ny = hh }
-        if abs((ny + hh) - boundsH) <= 4.0 { ny = boundsH - hh }
+        if abs((ny + hh) - maxCanvasH) <= 4.0 { ny = maxCanvasH - hh }
         pieces[idx].x = nx
         pieces[idx].y = ny
 
-        // Auto-adopt if dropped inside a live Khung mẹ!
         let moved = pieces[idx]
-        if moved.frameRole != .scrollParent {
+        let isLiquidBar = (moved.pieceType == .frame && moved.frameKind == .liquidTabBar)
+
+        // 1. Auto-adopt if dropped inside an OPEN Expanding Frame (Trạng thái 2)!
+        if moved.frameRole != .scrollParent && !isExpandHost(moved) && !isLiquidBar {
+            if let expHost = pieces
+                .filter({
+                    $0.id != moved.id &&
+                    $0.parentId == nil &&
+                    $0.pageId == moved.pageId &&
+                    isExpandHost($0) &&
+                    liveExpandedIds.contains($0.id) &&
+                    visualFrameRect(of: $0).contains(CGPoint(x: nx, y: ny))
+                })
+                .sorted(by: { $0.zIndex > $1.zIndex })
+                .first {
+                let rect = visualFrameRect(of: expHost)
+                let effW = min(moved.width, max(24.0, Double(rect.width) - 8.0))
+                pieces[idx].width = effW
+                let effHW = effW / 2.0
+                pieces[idx].parentId = expHost.id
+                pieces[idx].pageId = expHost.pageId
+                pieces[idx].expandStateOnly = true
+                pieces[idx].x = max(effHW + 2, min(max(effHW + 2, Double(rect.width) - effHW - 2), ((nx - Double(rect.minX)) * 2.0).rounded() / 2.0))
+                pieces[idx].y = max(hh + 2, min(max(hh + 2, Double(rect.height) - hh - 2), ((ny - Double(rect.minY)) * 2.0).rounded() / 2.0))
+                showToast("✓ Đã gắn vào Trạng thái 2")
+                save()
+                return
+            }
+        }
+
+        // 2. Auto-adopt if dropped inside a live Khung mẹ (matching pageId)!
+        if moved.frameRole != .scrollParent && !isLiquidBar {
             if let targetParent = pieces.first(where: {
                 $0.id != moved.id &&
                 $0.parentId == nil &&
+                $0.pageId == moved.pageId &&
                 $0.pieceType == .frame &&
                 $0.frameRole == .scrollParent &&
                 rectOf($0).contains(CGPoint(x: nx, y: ny))
@@ -1918,7 +2229,7 @@ final class CanvasStore: ObservableObject {
         StudioHaptics.selection()
         let centerX: Double
         if let pid = pieces[idx].parentId, let parent = piece(by: pid) {
-            centerX = parent.width / 2.0
+            centerX = Double(effectiveVisualSize(of: parent).width) / 2.0
         } else {
             centerX = boundsW / 2.0
         }
@@ -1941,8 +2252,9 @@ final class CanvasStore: ObservableObject {
         let maxW: Double
         let maxH: Double
         if let pid = pieces[idx].parentId, let parent = piece(by: pid) {
-            maxW = parent.width
-            maxH = boundsH
+            let vis = effectiveVisualSize(of: parent)
+            maxW = Double(vis.width)
+            maxH = isExpandHost(parent) ? Double(vis.height) : boundsH
         } else {
             maxW = boundsW
             maxH = boundsH
@@ -2026,11 +2338,11 @@ final class CanvasStore: ObservableObject {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
         recordUndoCheckpoint()
         StudioHaptics.light()
-        if pieces[idx].frameRole == .scrollParent {
-            // Delete entire container and all nested sub-pages/children cleanly (zero orphan junk!)
+        if pieces[idx].frameRole == .scrollParent || isExpandHost(pieces[idx]) {
             pieces.removeAll { $0.id == id || $0.parentId == id }
             containerNavStacks.removeValue(forKey: id)
             navContainerOrder.removeAll { $0 == id }
+            liveExpandedIds.remove(id)
         } else {
             pieces.remove(at: idx)
         }
@@ -2110,12 +2422,6 @@ final class CanvasStore: ObservableObject {
             }.map(\.id)
         )
 
-        // Drop any child piece referencing a deleted scrollParent
-        pieces.removeAll { p in
-            if let pid = p.parentId, !validScrollParentIds.contains(pid) { return true }
-            return false
-        }
-
         // 3. BFS from root faces (pageId == nil) of each valid scrollParent to find reachable inner pages
         var reachablePages = reachableTabPages
         var queue: [(containerId: String, pageId: String?)] = validScrollParentIds.map { ($0, nil) }
@@ -2135,11 +2441,28 @@ final class CanvasStore: ObservableObject {
             }
         }
 
-        // 4. Preserve Morph Menu pages owned by ANY live piece (standalone, nested, or on reachable page)
+        // 4. Preserve Expanding Frame hosts (Trạng thái 1 <-> 2) anywhere on canvas, tab pages, overlays, or Khung mẹ!
+        let validExpandHostIds = Set(
+            pieces.filter { p in
+                guard isExpandHost(p) else { return false }
+                let parentOk = (p.parentId == nil) || validScrollParentIds.contains(p.parentId!)
+                let pageOk = (p.pageId == nil) || reachablePages.contains(p.pageId!)
+                return parentOk && pageOk
+            }.map(\.id)
+        )
+        let validParentIds = validScrollParentIds.union(validExpandHostIds)
+
+        // Drop any child piece referencing a deleted parent container
+        pieces.removeAll { p in
+            if let pid = p.parentId, !validParentIds.contains(pid) { return true }
+            return false
+        }
+
+        // 5. Preserve Morph Menu pages owned by ANY live piece (including inside Expanding Frame State 2!)
         var validMorphOwnerIds = Set<String>()
         var reachableOverlayPages = reachableTabPages
         for p in pieces where p.touchMode == .morphMenu && !p.targetPageId.isEmpty {
-            let parentOk = (p.parentId == nil) || validScrollParentIds.contains(p.parentId!)
+            let parentOk = (p.parentId == nil) || validParentIds.contains(p.parentId!)
             let pageOk = (p.pageId == nil) || reachablePages.contains(p.pageId!)
             if parentOk && pageOk {
                 validMorphOwnerIds.insert(p.id)
@@ -2222,11 +2545,11 @@ final class CanvasStore: ObservableObject {
     private func save() {
         saveTask?.cancel()
         pruneOrphans()
-        if pieces.isEmpty {
+        if pieces.isEmpty && !screenConfig.isAnyFeatureActive {
             UserDefaults.standard.removeObject(forKey: storageKey)
             return
         }
-        let ws = StudioWorkspaceV5(pieces: pieces, innerPages: innerPages)
+        let ws = StudioWorkspaceV5(pieces: pieces, innerPages: innerPages, screenConfig: screenConfig)
         if let data = try? JSONEncoder().encode(ws) {
             UserDefaults.standard.set(data, forKey: storageKey)
         }
@@ -2238,6 +2561,7 @@ final class CanvasStore: ObservableObject {
            let ws = try? JSONDecoder().decode(StudioWorkspaceV5.self, from: data) {
             pieces = ws.pieces
             innerPages = ws.innerPages
+            screenConfig = ws.screenConfig
             UserDefaults.standard.removeObject(forKey: legacyV41Key)
             UserDefaults.standard.removeObject(forKey: legacyV40Key)
             pruneOrphans()
