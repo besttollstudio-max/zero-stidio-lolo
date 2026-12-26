@@ -179,6 +179,53 @@ struct AddPickerSheet: View {
 
     private var framesTabContent: some View {
         VStack(alignment: .leading, spacing: 14) {
+            // MARK: - PHỤ KIỆN ĐÚC SẴN APPLE · IPHONE 18 (KÍNH LỎNG & TRÀN VIỀN)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "apple.logo")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(ZeroTheme.cyan)
+                    Text("PHỤ KIỆN KÍNH LỎNG · IPHONE 18 (6)")
+                        .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.cyan)
+                }
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(StudioAppleAccessoryPreset.allCases) { acc in
+                            Button(action: {
+                                store.addAppleAccessory(acc)
+                                dismiss()
+                            }) {
+                                HStack(spacing: 7) {
+                                    Image(systemName: acc.icon)
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundColor(acc.accent)
+                                        .frame(width: 26, height: 26)
+                                        .background(.ultraThinMaterial)
+                                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                    VStack(alignment: .leading, spacing: 1.5) {
+                                        Text(acc.title)
+                                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                                            .foregroundColor(.white)
+                                        Text(acc.subtitle)
+                                            .font(.system(size: 8.6, design: .monospaced))
+                                            .foregroundColor(ZeroTheme.textMuted)
+                                    }
+                                }
+                                .padding(.horizontal, 10).padding(.vertical, 8)
+                                .background(
+                                    StudioSurfaceBackground(style: store.workspaceStyle, accent: acc.accent, radius: 12)
+                                )
+                            }
+                            .buttonStyle(ZeroScaleButtonStyle(scale: 0.95))
+                        }
+                    }
+                }
+            }
+
+            Rectangle().fill(ZeroTheme.hairline).frame(height: 1)
+
             // MARK: - 6 SEPARATED COLOR-CODED CATEGORY ITEMS (EACH WITH ITS OWN SUB-TAB!)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {

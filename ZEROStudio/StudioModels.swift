@@ -665,12 +665,19 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var targetTabId: String = ""
     var morphKey: String = ""
 
+    // v4.2 Edge-to-Edge Full-Bleed & Apple Liquid Glass Style
+    var edgeDock: StudioEdgeDock = .none
+    var hideBorder: Bool = false
+    var glassJewel: Bool = false
+    var surfaceStyle: StudioSurfaceStyle? = nil
+
     enum CodingKeys: String, CodingKey {
         case id, pieceType, frameKind, widgetKind, x, y, width, height, zIndex, cornerRadius
         case titleText, subText, iconSymbol, badgeStyle, tone, fxBadge, isToggledOn, isCleanEmptyFrame
         case fontSize, isBoldText, textAlign, useMonoFont
         case motionEffect, isDisabled, isLocked
         case frameRole, parentId, scrollContentHeight, openRole, openEffect, targetTabId, morphKey
+        case edgeDock, hideBorder, glassJewel, surfaceStyle
     }
 
     init(
@@ -705,7 +712,11 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         openRole: StudioOpenRole = .off,
         openEffect: StudioOpenEffect = .slideRight,
         targetTabId: String = "",
-        morphKey: String = ""
+        morphKey: String = "",
+        edgeDock: StudioEdgeDock = .none,
+        hideBorder: Bool = false,
+        glassJewel: Bool = false,
+        surfaceStyle: StudioSurfaceStyle? = nil
     ) {
         self.id = id
         self.pieceType = pieceType
@@ -739,6 +750,10 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         self.openEffect = openEffect
         self.targetTabId = targetTabId
         self.morphKey = morphKey
+        self.edgeDock = edgeDock
+        self.hideBorder = hideBorder
+        self.glassJewel = glassJewel
+        self.surfaceStyle = surfaceStyle
     }
 
     init(from decoder: Decoder) throws {
@@ -775,6 +790,10 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
         openEffect = try c.decodeIfPresent(StudioOpenEffect.self, forKey: .openEffect) ?? .slideRight
         targetTabId = try c.decodeIfPresent(String.self, forKey: .targetTabId) ?? ""
         morphKey = try c.decodeIfPresent(String.self, forKey: .morphKey) ?? ""
+        edgeDock = try c.decodeIfPresent(StudioEdgeDock.self, forKey: .edgeDock) ?? .none
+        hideBorder = try c.decodeIfPresent(Bool.self, forKey: .hideBorder) ?? false
+        glassJewel = try c.decodeIfPresent(Bool.self, forKey: .glassJewel) ?? false
+        surfaceStyle = try c.decodeIfPresent(StudioSurfaceStyle.self, forKey: .surfaceStyle)
     }
 
     var displayTitle: String {
@@ -827,4 +846,7 @@ struct StudioTab: Identifiable, Equatable, Codable {
 struct StudioWorkspaceV4: Codable {
     var rootTabId: String
     var tabs: [StudioTab]
+    var workspaceStyle: StudioSurfaceStyle? = nil
+    var backdropTheme: StudioBackdropTheme? = nil
+    var touchFXMode: StudioTouchFXMode? = nil
 }

@@ -13,7 +13,7 @@ private struct StudioFlipCardModifier: ViewModifier {
     }
 }
 
-// MARK: - Live Interactive Piece (120Hz Global Drag When Unlocked · Live Execution When Locked!)
+// MARK: - Live Interactive Piece (Apple Liquid Touch · 3D Drag Lift · Full-Bleed!)
 
 struct LiveCanvasPieceView: View {
     let piece: CanvasPiece
@@ -22,10 +22,17 @@ struct LiveCanvasPieceView: View {
     let isFullscreen: Bool
     @ObservedObject var store: CanvasStore
     let onSelect: () -> Void
+    let onDragGuides: (Bool, Bool) -> Void
     let onCommitPosition: (Double, Double) -> Void
 
     @State private var dragDelta: CGSize = .zero
     @State private var isDragging: Bool = false
+    @State private var touchFlashCount: Int = 0
+    @State private var tapBounce: Bool = false
+
+    private var activeStyle: StudioSurfaceStyle {
+        store.effectiveStyle(for: piece)
+    }
 
     private var isExpandedBox: Bool {
         store.liveExpandedIds.contains(piece.id)
@@ -50,28 +57,54 @@ struct LiveCanvasPieceView: View {
         isFullscreen || isMovementLocked || piece.pieceType == .widget
     }
 
-    private var canLiveTapDirect: Bool {
-        piece.openRole != .off || piece.pieceType == .widget || piece.isLiveInteractiveControl
+    private var tiltAngleY: Double {
+        guard isDragging && store.touchFXMode != .minimal else { return 0 }
+        return max(-7.5, min(7.5, Double(dragDelta.width) * 0.06))
+    }
+
+    private var tiltAngleX: Double {
+        guard isDragging && store.touchFXMode != .minimal else { return 0 }
+        return max(-5.0, min(5.0, Double(-dragDelta.height) * 0.04))
+    }
+
+    private func fireTouchFeedback() {
+        touchFlashCount += 1
+        guard store.touchFXMode != .minimal else { return }
+        withAnimation(.spring(response: 0.16, dampingFraction: 0.55)) {
+            tapBounce = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.13) {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.68)) {
+                tapBounce = false
+            }
+        }
     }
 
     var body: some View {
+        let effectiveR = piece.edgeDock == .full ? CGFloat(0) : CGFloat(max(6, piece.cornerRadius))
+        let selShape = StudioCornerRoundedShape(radius: effectiveR, corners: piece.edgeDock.uiRectCorners)
+
         ZStack(alignment: .topTrailing) {
             CanvasPieceBodyView(
                 piece: piece,
+                activeStyle: activeStyle,
                 isPreviewMode: isControlLive,
                 previewStartDate: store.liveClockSeed,
                 isExpanded: isExpandedBox,
                 selectedChip: store.liveChipIndex[piece.id] ?? 0,
                 inputText: store.liveInputText[piece.id] ?? "",
                 onToggleExpand: {
+                    fireTouchFeedback()
                     if !isFullscreen { onSelect() }
                     store.toggleLiveExpanded(piece.id)
                 },
                 onToggleSwitch: {
+                    fireTouchFeedback()
                     if !isFullscreen { onSelect() }
                     store.toggleLiveControl(piece.id)
                 },
                 onSelectChip: { idx in
+                    fireTouchFeedback()
                     StudioHaptics.selection()
                     withAnimation(.easeOut(duration: 0.16)) {
                         store.liveChipIndex[piece.id] = idx
@@ -82,6 +115,15 @@ struct LiveCanvasPieceView: View {
                 }
             )
             .allowsHitTesting(isControlLive && piece.openRole == .off)
+
+            // Apple Liquid Glass Touch Ripple / Specular Shimmer Wave
+            AppleTouchFlashOverlay(
+                triggerCount: touchFlashCount,
+                mode: store.touchFXMode,
+                accent: piece.tone.color,
+                radius: effectiveR,
+                corners: piece.edgeDock.uiRectCorners
+            )
 
             // Color-Matched Corner Pill (Tap Anytime To Open Sub-Tab Or Go Back!)
             if !isFullscreen && piece.openRole != .off {
@@ -103,21 +145,24 @@ struct LiveCanvasPieceView: View {
                     }
                 }
                 .padding(.horizontal, 5).padding(.vertical, 2.5)
-                .background(ZeroTheme.bgOuter.opacity(0.88))
+                .background(.ultraThinMaterial)
                 .clipShape(Capsule())
-                .overlay(Capsule().stroke(ZeroTheme.hairline, lineWidth: 0.7))
-                .offset(x: -4, y: -6)
+                .overlay(Capsule().stroke(Color.white.opacity(0.24), lineWidth: 0.7))
+                .offset(x: -5, y: 5)
                 .allowsHitTesting(false)
             }
         }
-        .scaleEffect(isDragging ? 1.02 : 1.0)
+        .scaleEffect(isDragging ? 1.03 : (tapBounce ? 0.962 : 1.0))
+        .rotation3DEffect(.degrees(tiltAngleY), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+        .rotation3DEffect(.degrees(tiltAngleX), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
         .shadow(
-            color: isDragging ? ZeroTheme.cyan.opacity(0.32) : ((isSelected && !isFullscreen) ? piece.tone.color.opacity(0.34) : .clear),
-            radius: isDragging ? 12 : ((isSelected && !isFullscreen) ? 8 : 0)
+            color: isDragging ? ZeroTheme.cyan.opacity(0.38) : ((isSelected && !isFullscreen) ? piece.tone.color.opacity(0.34) : .clear),
+            radius: isDragging ? 16 : ((isSelected && !isFullscreen) ? 9 : 0),
+            y: isDragging ? 8 : 0
         )
         .overlay(
-            RoundedRectangle(cornerRadius: CGFloat(max(6, piece.cornerRadius)), style: .continuous)
-                .stroke((isSelected && !isFullscreen) ? ZeroTheme.cyan.opacity(0.85) : Color.clear, lineWidth: 1.3)
+            selShape
+                .stroke((isSelected && !isFullscreen) ? ZeroTheme.cyan.opacity(0.88) : Color.clear, lineWidth: 1.4)
                 .allowsHitTesting(false)
         )
         .contentShape(Rectangle())
@@ -126,17 +171,29 @@ struct LiveCanvasPieceView: View {
             y: CGFloat(piece.y) + dragDelta.height + expandedYOffset
         )
         .zIndex(Double(piece.zIndex) + (isDragging ? 1000 : 0) + (isExpandedBox ? 900 : 0))
-        .animation(.spring(response: 0.32, dampingFraction: 0.86), value: isExpandedBox)
+        .animation(.spring(response: 0.30, dampingFraction: 0.82), value: isExpandedBox)
+        .animation(.spring(response: 0.24, dampingFraction: 0.72), value: isDragging)
         .modifier(PieceInteractionModifier(
             isFullscreen: isFullscreen,
             isMovementLocked: isMovementLocked,
             hasOpenAction: piece.openRole != .off,
             isWidgetOrControl: piece.pieceType == .widget || piece.isLiveInteractiveControl,
+            pieceCenter: CGPoint(x: piece.x, y: piece.y),
+            canvasSize: store.canvasSize,
+            isTopLevel: piece.parentId == nil,
             dragDelta: $dragDelta,
             isDragging: $isDragging,
-            onSelect: onSelect,
-            onLiveTap: { store.handleLiveTap(on: piece) },
+            onSelect: {
+                fireTouchFeedback()
+                onSelect()
+            },
+            onLiveTap: {
+                fireTouchFeedback()
+                store.handleLiveTap(on: piece)
+            },
+            onDragGuides: onDragGuides,
             onCommit: { dx, dy in
+                onDragGuides(false, false)
                 onCommitPosition(piece.x + dx, piece.y + dy)
             }
         ))
@@ -149,6 +206,7 @@ struct LiveCanvasPieceView: View {
         let title = isBack ? "← Trở về" : "→ \(store.tabName(for: piece.targetTabId))"
 
         return Button(action: {
+            fireTouchFeedback()
             if isBack {
                 store.goBackTab()
             } else {
@@ -156,30 +214,35 @@ struct LiveCanvasPieceView: View {
             }
         }) {
             Text(title)
-                .font(.system(size: 8.8, weight: .bold, design: .monospaced))
+                .font(.system(size: 8.8, weight: .bold, design: activeStyle.prefersRoundedFont ? .rounded : .monospaced))
                 .foregroundColor(txtColor)
                 .lineLimit(1)
-                .padding(.horizontal, 7.5).padding(.vertical, 3)
+                .padding(.horizontal, 8).padding(.vertical, 3.2)
                 .background(col)
                 .clipShape(Capsule())
-                .shadow(color: Color.black.opacity(0.45), radius: 4, y: 2)
+                .overlay(Capsule().stroke(Color.white.opacity(activeStyle.isGlassFamily ? 0.55 : 0.0), lineWidth: 0.8))
+                .shadow(color: Color.black.opacity(0.45), radius: 5, y: 2)
         }
-        .buttonStyle(ZeroScaleButtonStyle(scale: 0.92))
+        .buttonStyle(ZeroScaleButtonStyle(scale: 0.90))
         .offset(x: -5, y: -11)
         .zIndex(40)
     }
 }
 
-// Clean Gesture Router: Zero Conflict With ScrollView When Locked!
+// Clean Gesture Router: Zero Conflict With ScrollView When Locked + Magnetic Center Guides When Dragging!
 private struct PieceInteractionModifier: ViewModifier {
     let isFullscreen: Bool
     let isMovementLocked: Bool
     let hasOpenAction: Bool
     let isWidgetOrControl: Bool
+    let pieceCenter: CGPoint
+    let canvasSize: CGSize
+    let isTopLevel: Bool
     @Binding var dragDelta: CGSize
     @Binding var isDragging: Bool
     let onSelect: () -> Void
     let onLiveTap: () -> Void
+    let onDragGuides: (Bool, Bool) -> Void
     let onCommit: (Double, Double) -> Void
 
     func body(content: Content) -> some View {
@@ -190,7 +253,6 @@ private struct PieceInteractionModifier: ViewModifier {
                 content
             }
         } else if isMovementLocked {
-            // Movement locked ONLY: native ScrollView swipes pass straight through, taps run live!
             if hasOpenAction {
                 content
                     .onTapGesture { onLiveTap() }
@@ -199,23 +261,30 @@ private struct PieceInteractionModifier: ViewModifier {
                         onSelect()
                     }
             } else if isWidgetOrControl {
-                // Live widget/switch handles its own button tap; fallback tap also selects
                 content.onTapGesture { onSelect() }
             } else {
                 content.onTapGesture { onSelect() }
             }
         } else {
-            // Unlocked: 120Hz smooth global drag + instant tap-to-select!
             content.gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .global)
                     .onChanged { val in
                         let dist = hypot(val.translation.width, val.translation.height)
                         if !isDragging && dist > 3 {
+                            StudioHaptics.soft()
                             isDragging = true
                             onSelect()
                         }
                         if isDragging {
                             dragDelta = val.translation
+                            if isTopLevel {
+                                let curX = pieceCenter.x + val.translation.width
+                                let curY = pieceCenter.y + val.translation.height
+                                onDragGuides(
+                                    abs(curX - canvasSize.width / 2.0) <= 5.0,
+                                    abs(curY - canvasSize.height / 2.0) <= 5.0
+                                )
+                            }
                         }
                     }
                     .onEnded { val in
@@ -223,6 +292,7 @@ private struct PieceInteractionModifier: ViewModifier {
                         let moved = isDragging && (abs(d.width) > 1.5 || abs(d.height) > 1.5)
                         dragDelta = .zero
                         isDragging = false
+                        onDragGuides(false, false)
                         if moved {
                             onCommit(Double(d.width), Double(d.height))
                         } else {
@@ -234,7 +304,7 @@ private struct PieceInteractionModifier: ViewModifier {
     }
 }
 
-// MARK: - Always-Live Scroll Parent Container ("Khung mẹ" — Scrollable Right On The Canvas!)
+// MARK: - Always-Live Scroll Parent Container ("Khung mẹ" — Apple Liquid Glass + Always Live!)
 
 struct ScrollParentContainerView: View {
     let parent: CanvasPiece
@@ -250,27 +320,34 @@ struct ScrollParentContainerView: View {
         isFullscreen || isCanvasLocked || parent.isLocked
     }
 
+    private var activeStyle: StudioSurfaceStyle {
+        store.effectiveStyle(for: parent)
+    }
+
     var body: some View {
         let kids = store.childrenOf(parent.id)
         let contentH = store.effectiveScrollContentHeight(for: parent)
-        let r = CGFloat(parent.cornerRadius)
+        let effectiveR = parent.edgeDock == .full ? CGFloat(0) : CGFloat(parent.cornerRadius)
+        let clipShape = StudioCornerRoundedShape(radius: effectiveR, corners: parent.edgeDock.uiRectCorners)
         let accent = parent.tone.color
 
         ZStack(alignment: .topLeading) {
-            // Outer Frame Shell (Clean Dark Surface)
-            RoundedRectangle(cornerRadius: r, style: .continuous)
-                .fill(ZeroTheme.bgInner)
-                .overlay(
-                    RoundedRectangle(cornerRadius: r, style: .continuous)
-                        .stroke(
-                            (isSelected && !isFullscreen)
-                                ? ZeroTheme.cyan.opacity(0.90)
-                                : ZeroTheme.borderOuter.opacity(0.82),
-                            lineWidth: (isSelected && !isFullscreen) ? 1.5 : 1.0
-                        )
+            // Apple Liquid Glass or ZERO Shell
+            StudioSurfaceBackground(
+                style: activeStyle,
+                accent: accent,
+                radius: effectiveR,
+                edgeDock: parent.edgeDock,
+                hideBorder: parent.hideBorder
+            )
+            .overlay(
+                clipShape.stroke(
+                    (isSelected && !isFullscreen) ? ZeroTheme.cyan.opacity(0.92) : Color.clear,
+                    lineWidth: 1.5
                 )
+            )
 
-            // ALWAYS-LIVE VERTICAL SCROLLVIEW (Works Both Locked & Unlocked!)
+            // ALWAYS-LIVE VERTICAL SCROLLVIEW (Native Apple Elastic Bounce!)
             ScrollView(.vertical, showsIndicators: false) {
                 ZStack(alignment: .topLeading) {
                     Color.clear
@@ -287,9 +364,9 @@ struct ScrollParentContainerView: View {
                         VStack(spacing: 4) {
                             Image(systemName: "arrow.up.and.down.circle")
                                 .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(accent.opacity(0.65))
+                                .foregroundColor(accent.opacity(0.75))
                             Text("Khung mẹ cuộn sống · Kéo hoặc + mục con vào đây")
-                                .font(.system(size: 9.6, design: .monospaced))
+                                .font(.system(size: 9.6, design: activeStyle.prefersRoundedFont ? .rounded : .monospaced))
                                 .foregroundColor(ZeroTheme.textMuted)
                                 .multilineTextAlignment(.center)
                         }
@@ -311,6 +388,7 @@ struct ScrollParentContainerView: View {
                                     store.selectedId = child.id
                                 }
                             },
+                            onDragGuides: { _, _ in },
                             onCommitPosition: { nx, ny in
                                 store.commitPosition(id: child.id, x: nx, y: ny)
                             }
@@ -320,7 +398,7 @@ struct ScrollParentContainerView: View {
                 .frame(width: CGFloat(parent.width), height: contentH, alignment: .topLeading)
             }
             .frame(width: CGFloat(parent.width), height: CGFloat(parent.height))
-            .clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))
+            .clipShape(clipShape)
 
             // Subtle Top Handle Pill (Tap To Select Parent · Drag To Move Parent When Unlocked!)
             if !isFullscreen {
@@ -328,13 +406,13 @@ struct ScrollParentContainerView: View {
                     Image(systemName: parentMovementLocked ? "lock.fill" : "line.3.horizontal")
                         .font(.system(size: 8.2, weight: .bold))
                     Text("Khung mẹ · \(kids.count)")
-                        .font(.system(size: 8.6, weight: .bold, design: .monospaced))
+                        .font(.system(size: 8.6, weight: .bold, design: activeStyle.prefersRoundedFont ? .rounded : .monospaced))
                 }
                 .foregroundColor(isSelected ? ZeroTheme.bgOuter : ZeroTheme.green)
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(isSelected ? ZeroTheme.cyan : ZeroTheme.badgeGreenBg.opacity(0.95))
+                .padding(.horizontal, 8.5).padding(.vertical, 3.2)
+                .background(isSelected ? ZeroTheme.cyan : ZeroTheme.badgeGreenBg.opacity(0.92))
                 .clipShape(Capsule())
-                .overlay(Capsule().stroke((isSelected ? ZeroTheme.cyan : ZeroTheme.green).opacity(0.65), lineWidth: 0.9))
+                .overlay(Capsule().stroke((isSelected ? ZeroTheme.cyan : ZeroTheme.green).opacity(0.68), lineWidth: 0.9))
                 .offset(x: 10, y: -11)
                 .contentShape(Rectangle())
                 .onTapGesture {
@@ -365,10 +443,10 @@ struct ScrollParentContainerView: View {
             }
         }
         .frame(width: CGFloat(parent.width), height: CGFloat(parent.height))
-        .scaleEffect(isDragging ? 1.01 : 1.0)
+        .scaleEffect(isDragging ? 1.015 : 1.0)
         .shadow(
-            color: (isSelected && !isFullscreen) ? ZeroTheme.cyan.opacity(0.24) : .clear,
-            radius: 10
+            color: (isSelected && !isFullscreen) ? ZeroTheme.cyan.opacity(0.28) : .clear,
+            radius: 12
         )
         .position(
             x: CGFloat(parent.x) + dragDelta.width,
@@ -378,17 +456,35 @@ struct ScrollParentContainerView: View {
     }
 }
 
-// MARK: - Main Workspace (v4.1 — Live-Editing Studio!)
+// MARK: - Main Workspace (v4.2 — 100% Edge-to-Edge · Floating Home Orb · Free-Drag Drawer · Apple Liquid Glass!)
 
 struct ContentView: View {
     @StateObject private var store = CanvasStore()
     @State private var showAddSheet: Bool = false
-    @State private var showEditDrawer: Bool = false
+    @State private var showStyleSheet: Bool = false
+    @State private var showEditCompartment: Bool = false
     @State private var activeEditTab: StudioEditTab = .text
     @State private var isCanvasLocked: Bool = false
     @State private var showClearAlert: Bool = false
-    @State private var assistivePos: CGPoint? = nil
-    @State private var isDraggingAssistive: Bool = false
+
+    // Floating AssistiveTouch-Style Home Orb & Freely Draggable Editing Drawer!
+    @State private var isPanelOpen: Bool = false
+    @State private var homeOrbPos: CGPoint? = nil
+    @State private var homeOrbDragOffset: CGSize = .zero
+    @State private var isDraggingHomeOrb: Bool = false
+
+    @State private var drawerPos: CGPoint? = nil
+    @State private var drawerDragOffset: CGSize = .zero
+    @State private var isDraggingDrawer: Bool = false
+
+    // Fullscreen Exit Orb & Magnetic Center Guides
+    @State private var fullscreenOrbPos: CGPoint? = nil
+    @State private var isDraggingFullscreenOrb: Bool = false
+    @State private var showCenterGuideX: Bool = false
+    @State private var showCenterGuideY: Bool = false
+
+    // Native iOS Left-Edge Interactive Swipe-Back State
+    @State private var edgeSwipeOffset: CGFloat = 0
 
     private var activeTabTransition: AnyTransition {
         let back = store.isNavigatingBack
@@ -441,119 +537,186 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            ZeroTheme.bgOuter.ignoresSafeArea()
+            // 1. AMBIENT SPACE BACKDROP (SO LIQUID GLASS REFRACTS!)
+            StudioBackdropView(theme: store.backdropTheme)
 
-            VStack(spacing: 0) {
-                if !store.isFullscreenPreview && (!store.pieces.isEmpty || store.isInsideSubTab) {
-                    topBar
-                }
+            // 2. TRUE 100% EDGE-TO-EDGE FULL-SCREEN CANVAS (IGNORES SAFE AREA!)
+            GeometryReader { fullGeo in
+                let renderItems = store.activeTopLevelRenderItems
+                let nonSharedTransition = activeTabTransition
 
-                GeometryReader { geo in
-                    let renderItems = store.activeTopLevelRenderItems
-                    let nonSharedTransition = activeTabTransition
-
-                    ZStack(alignment: .topLeading) {
-                        ZeroTheme.bgOuter
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                store.dismissKeyboard()
-                                if !store.isFullscreenPreview && store.selectedId != nil {
-                                    withAnimation(.easeOut(duration: 0.14)) {
-                                        store.selectedId = nil
-                                        showEditDrawer = false
-                                    }
+                ZStack(alignment: .topLeading) {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            store.dismissKeyboard()
+                            if !store.isFullscreenPreview && store.selectedId != nil {
+                                withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+                                    store.selectedId = nil
+                                    showEditCompartment = false
+                                    isPanelOpen = false
                                 }
-                            }
-
-                        if store.pieces.isEmpty && !store.isFullscreenPreview {
-                            blankPlusCenter
-                        } else {
-                            ForEach(renderItems) { item in
-                                if item.piece.pieceType == .frame && item.piece.frameRole == .scrollParent {
-                                    ScrollParentContainerView(
-                                        parent: item.piece,
-                                        isSelected: store.selectedId == item.piece.id,
-                                        isCanvasLocked: isCanvasLocked,
-                                        isFullscreen: store.isFullscreenPreview,
-                                        store: store
-                                    )
-                                    .transition(item.isShared ? .identity : nonSharedTransition)
-                                } else {
-                                    LiveCanvasPieceView(
-                                        piece: item.piece,
-                                        isSelected: store.selectedId == item.piece.id,
-                                        isMovementLocked: isCanvasLocked || item.piece.isLocked,
-                                        isFullscreen: store.isFullscreenPreview,
-                                        store: store,
-                                        onSelect: {
-                                            if store.selectedId != item.piece.id {
-                                                StudioHaptics.soft()
-                                                store.selectedId = item.piece.id
-                                            }
-                                        },
-                                        onCommitPosition: { nx, ny in
-                                            store.commitPosition(id: item.piece.id, x: nx, y: ny)
-                                        }
-                                    )
-                                    .transition(item.isShared ? .identity : nonSharedTransition)
+                            } else if isPanelOpen {
+                                withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+                                    isPanelOpen = false
                                 }
                             }
                         }
 
-                        // Draggable Exit Pencil Orb Only In Fullscreen Preview
-                        if store.isFullscreenPreview {
-                            fullscreenExitOrb(geo: geo)
+                    if store.pieces.isEmpty && !store.isFullscreenPreview {
+                        blankPlusCenter
+                    } else {
+                        ForEach(renderItems) { item in
+                            if item.piece.pieceType == .frame && item.piece.frameRole == .scrollParent {
+                                ScrollParentContainerView(
+                                    parent: item.piece,
+                                    isSelected: store.selectedId == item.piece.id,
+                                    isCanvasLocked: isCanvasLocked,
+                                    isFullscreen: store.isFullscreenPreview,
+                                    store: store
+                                )
+                                .transition(item.isShared ? .identity : nonSharedTransition)
+                            } else {
+                                LiveCanvasPieceView(
+                                    piece: item.piece,
+                                    isSelected: store.selectedId == item.piece.id,
+                                    isMovementLocked: isCanvasLocked || item.piece.isLocked,
+                                    isFullscreen: store.isFullscreenPreview,
+                                    store: store,
+                                    onSelect: {
+                                        if store.selectedId != item.piece.id {
+                                            StudioHaptics.soft()
+                                            store.selectedId = item.piece.id
+                                        }
+                                        if !isPanelOpen {
+                                            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                                isPanelOpen = true
+                                            }
+                                        }
+                                    },
+                                    onDragGuides: { gx, gy in
+                                        if showCenterGuideX != gx || showCenterGuideY != gy {
+                                            showCenterGuideX = gx
+                                            showCenterGuideY = gy
+                                            if gx || gy { StudioHaptics.selection() }
+                                        }
+                                    },
+                                    onCommitPosition: { nx, ny in
+                                        store.commitPosition(id: item.piece.id, x: nx, y: ny)
+                                    }
+                                )
+                                .transition(item.isShared ? .identity : nonSharedTransition)
+                            }
                         }
                     }
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .clipped()
-                    .coordinateSpace(name: "studio_main_canvas")
-                    .onAppear { store.canvasSize = geo.size }
-                    .onChange(of: geo.size) { newSize in store.canvasSize = newSize }
-                }
-            }
 
-            // Thumb-Friendly Bottom Editing Drawer (Toolbar ON TOP + Child Picker Strip + 6 Pill Tabs!)
-            if !store.isFullscreenPreview, let sel = store.selectedPiece {
+                    // Magnetic Apple Center Snap Hairlines
+                    if showCenterGuideX && !store.isFullscreenPreview {
+                        Rectangle()
+                            .fill(ZeroTheme.cyan.opacity(0.65))
+                            .frame(width: 1, height: fullGeo.size.height)
+                            .position(x: fullGeo.size.width / 2.0, y: fullGeo.size.height / 2.0)
+                            .allowsHitTesting(false)
+                    }
+                    if showCenterGuideY && !store.isFullscreenPreview {
+                        Rectangle()
+                            .fill(ZeroTheme.cyan.opacity(0.65))
+                            .frame(width: fullGeo.size.width, height: 1)
+                            .position(x: fullGeo.size.width / 2.0, y: fullGeo.size.height / 2.0)
+                            .allowsHitTesting(false)
+                    }
+
+                    // Native iOS Left-Edge Swipe-Back Strip (Active Inside Any Sub-Tab!)
+                    if store.isInsideSubTab {
+                        Color.clear
+                            .frame(width: 26, height: fullGeo.size.height)
+                            .contentShape(Rectangle())
+                            .gesture(
+                                DragGesture(minimumDistance: 10, coordinateSpace: .global)
+                                    .onChanged { val in
+                                        if val.translation.width > 0 {
+                                            edgeSwipeOffset = min(130, val.translation.width * 0.55)
+                                        }
+                                    }
+                                    .onEnded { val in
+                                        let shouldPop = val.translation.width > 72
+                                        withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+                                            edgeSwipeOffset = 0
+                                        }
+                                        if shouldPop {
+                                            store.goBackTab()
+                                        }
+                                    }
+                            )
+                            .zIndex(2100)
+                    }
+
+                    // 3. FLOATING ASSISTIVE HOME ORB & FREELY DRAGGABLE EDITING DRAWER!
+                    if !store.isFullscreenPreview {
+                        if isPanelOpen {
+                            floatingDraggablePanel(in: fullGeo.size)
+                                .transition(.scale(scale: 0.88).combined(with: .opacity))
+                        } else {
+                            floatingHomeOrb(in: fullGeo.size)
+                                .transition(.scale(scale: 0.85).combined(with: .opacity))
+                        }
+                    } else {
+                        fullscreenExitOrb(geo: fullGeo)
+                    }
+                }
+                .frame(width: fullGeo.size.width, height: fullGeo.size.height)
+                .offset(x: edgeSwipeOffset)
+                .clipped()
+                .coordinateSpace(name: "studio_main_canvas")
+                .onAppear { store.canvasSize = fullGeo.size }
+                .onChange(of: fullGeo.size) { newSize in store.canvasSize = newSize }
+            }
+            .ignoresSafeArea()
+
+            // 4. FLOATING TOP BAR (NEVER PUSHES OR CROPS THE FULL-BLEED CANVAS!)
+            if !store.isFullscreenPreview && (!store.pieces.isEmpty || store.isInsideSubTab) {
                 VStack(spacing: 0) {
+                    topBar
                     Spacer()
-                    editingDrawer(for: sel)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
 
-            // Crisp Floating Toast
+            // 5. CRISP LIQUID GLASS TOAST
             if let toast = store.toastText {
                 VStack {
                     Text(toast)
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundColor(ZeroTheme.textWhite)
-                        .padding(.horizontal, 13).padding(.vertical, 7)
-                        .background(ZeroTheme.bgInner.opacity(0.95))
+                        .font(.system(size: 11, weight: .semibold, design: store.workspaceStyle.prefersRoundedFont ? .rounded : .monospaced))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 14).padding(.vertical, 7.5)
+                        .background(.ultraThinMaterial)
                         .clipShape(Capsule())
-                        .overlay(Capsule().stroke(ZeroTheme.cyan.opacity(0.5), lineWidth: 0.9))
-                        .shadow(color: Color.black.opacity(0.4), radius: 10, y: 4)
-                        .padding(.top, store.isFullscreenPreview ? 12 : 52)
+                        .overlay(Capsule().stroke(Color.white.opacity(0.32), lineWidth: 0.9))
+                        .shadow(color: Color.black.opacity(0.4), radius: 12, y: 5)
+                        .padding(.top, store.isFullscreenPreview ? 12 : 54)
                     Spacer()
                 }
                 .allowsHitTesting(false)
-                .transition(.opacity)
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showAddSheet) {
             AddPickerSheet(store: store)
         }
+        .sheet(isPresented: $showStyleSheet) {
+            StyleWarehouseSheet(store: store)
+        }
         .confirmationDialog("Xóa toàn bộ phần tử trên màn hiện tại?", isPresented: $showClearAlert, titleVisibility: .visible) {
             Button("Xóa sạch màn này", role: .destructive) {
-                showEditDrawer = false
+                showEditCompartment = false
+                isPanelOpen = false
                 store.clearCurrentTab()
             }
             Button("Hủy", role: .cancel) {}
         }
     }
 
-    // MARK: - Top Bar
+    // MARK: - Floating Top Bar (Sleek Liquid Glass Pills)
 
     private var topBar: some View {
         HStack(spacing: 6) {
@@ -562,25 +725,25 @@ struct ContentView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.left").font(.system(size: 10, weight: .bold))
                         Text(store.backBreadcrumbTitle)
-                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
                             .lineLimit(1)
                     }
                     .foregroundColor(ZeroTheme.cyan)
                     .padding(.horizontal, 10).frame(height: 30)
-                    .background(ZeroTheme.badgeCyanBg)
+                    .background(.ultraThinMaterial)
                     .clipShape(Capsule())
-                    .overlay(Capsule().stroke(ZeroTheme.cyan.opacity(0.45), lineWidth: 1))
+                    .overlay(Capsule().stroke(ZeroTheme.cyan.opacity(0.5), lineWidth: 1))
                 }
                 .buttonStyle(ZeroScaleButtonStyle())
             } else if store.canUndo {
                 Button(action: { store.undo() }) {
                     Image(systemName: "arrow.uturn.backward")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(ZeroTheme.textPrimary)
+                        .foregroundColor(.white)
                         .frame(width: 30, height: 30)
-                        .background(ZeroTheme.bgInner)
+                        .background(.ultraThinMaterial)
                         .clipShape(Circle())
-                        .overlay(Circle().stroke(ZeroTheme.hairline, lineWidth: 1))
+                        .overlay(Circle().stroke(Color.white.opacity(0.24), lineWidth: 0.9))
                 }
                 .buttonStyle(ZeroScaleButtonStyle())
             }
@@ -589,16 +752,31 @@ struct ContentView: View {
                 Button(action: { store.undo() }) {
                     Image(systemName: "arrow.uturn.backward")
                         .font(.system(size: 10.5, weight: .bold))
-                        .foregroundColor(ZeroTheme.textPrimary)
+                        .foregroundColor(.white)
                         .frame(width: 28, height: 28)
-                        .background(ZeroTheme.bgInner)
+                        .background(.ultraThinMaterial)
                         .clipShape(Circle())
-                        .overlay(Circle().stroke(ZeroTheme.hairline, lineWidth: 1))
+                        .overlay(Circle().stroke(Color.white.opacity(0.24), lineWidth: 0.9))
                 }
                 .buttonStyle(ZeroScaleButtonStyle())
             }
 
             Spacer(minLength: 4)
+
+            // Style Warehouse Button (Kho Phong Cách Apple / iPhone 18!)
+            Button(action: {
+                StudioHaptics.light()
+                showStyleSheet = true
+            }) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 11.5, weight: .bold))
+                    .foregroundColor(store.workspaceStyle.previewAccent)
+                    .frame(width: 30, height: 30)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(store.workspaceStyle.previewAccent.opacity(0.55), lineWidth: 1))
+            }
+            .buttonStyle(ZeroScaleButtonStyle())
 
             Button(action: {
                 StudioHaptics.medium()
@@ -607,11 +785,11 @@ struct ContentView: View {
             }) {
                 Image(systemName: isCanvasLocked ? "lock.fill" : "lock.open")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(isCanvasLocked ? ZeroTheme.bgOuter : ZeroTheme.textMuted)
+                    .foregroundColor(isCanvasLocked ? ZeroTheme.bgOuter : .white.opacity(0.85))
                     .frame(width: 30, height: 30)
-                    .background(isCanvasLocked ? ZeroTheme.amber : ZeroTheme.bgInner)
+                    .background(isCanvasLocked ? AnyShapeStyle(ZeroTheme.amber) : AnyShapeStyle(.ultraThinMaterial))
                     .clipShape(Circle())
-                    .overlay(Circle().stroke(isCanvasLocked ? ZeroTheme.amber : ZeroTheme.hairline, lineWidth: 1))
+                    .overlay(Circle().stroke(isCanvasLocked ? ZeroTheme.amber : Color.white.opacity(0.24), lineWidth: 0.9))
             }
             .buttonStyle(ZeroScaleButtonStyle())
 
@@ -621,18 +799,19 @@ struct ContentView: View {
             }) {
                 Image(systemName: "trash")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(ZeroTheme.textMuted)
+                    .foregroundColor(.white.opacity(0.75))
                     .frame(width: 30, height: 30)
-                    .background(ZeroTheme.bgInner)
+                    .background(.ultraThinMaterial)
                     .clipShape(Circle())
-                    .overlay(Circle().stroke(ZeroTheme.hairline, lineWidth: 1))
+                    .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.9))
             }
             .buttonStyle(ZeroScaleButtonStyle())
 
             Button(action: {
                 StudioHaptics.medium()
                 store.selectedId = nil
-                showEditDrawer = false
+                showEditCompartment = false
+                isPanelOpen = false
                 store.dismissKeyboard()
                 withAnimation(.easeInOut(duration: 0.2)) {
                     store.isFullscreenPreview = true
@@ -640,30 +819,31 @@ struct ContentView: View {
             }) {
                 HStack(spacing: 4) {
                     Image(systemName: "eye.fill").font(.system(size: 10.5, weight: .bold))
-                    Text("Xem").font(.system(size: 11, weight: .bold, design: .monospaced))
+                    Text("Xem").font(.system(size: 11, weight: .bold, design: .rounded))
                 }
-                .foregroundColor(ZeroTheme.textWhite)
+                .foregroundColor(.white)
                 .padding(.horizontal, 10).frame(height: 30)
-                .background(ZeroTheme.bgInner)
+                .background(.ultraThinMaterial)
                 .clipShape(Capsule())
-                .overlay(Capsule().stroke(ZeroTheme.hairline, lineWidth: 1))
+                .overlay(Capsule().stroke(Color.white.opacity(0.26), lineWidth: 0.9))
             }
             .buttonStyle(ZeroScaleButtonStyle())
 
             Button(action: {
                 store.addText()
                 activeEditTab = .text
-                withAnimation(.spring(response: 0.24, dampingFraction: 0.84)) {
-                    showEditDrawer = true
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                    isPanelOpen = true
+                    showEditCompartment = true
                 }
             }) {
                 Text("T")
-                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
                     .foregroundColor(ZeroTheme.green)
                     .frame(width: 30, height: 30)
-                    .background(ZeroTheme.badgeGreenBg)
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(ZeroTheme.green.opacity(0.5), lineWidth: 1))
+                    .background(.ultraThinMaterial)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(ZeroTheme.green.opacity(0.55), lineWidth: 1))
             }
             .buttonStyle(ZeroScaleButtonStyle())
 
@@ -677,152 +857,326 @@ struct ContentView: View {
                     .frame(width: 32, height: 30)
                     .background(ZeroTheme.cyan)
                     .clipShape(Capsule())
+                    .shadow(color: ZeroTheme.cyan.opacity(0.35), radius: 6, y: 2)
             }
             .buttonStyle(ZeroScaleButtonStyle())
         }
         .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
+        .padding(.top, 4)
+        .padding(.bottom, 4)
     }
 
     private var blankPlusCenter: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 14) {
             Button(action: {
                 StudioHaptics.medium()
                 showAddSheet = true
             }) {
                 Image(systemName: "plus")
-                    .font(.system(size: 26, weight: .bold))
+                    .font(.system(size: 25, weight: .bold))
                     .foregroundColor(ZeroTheme.cyan)
-                    .frame(width: 62, height: 62)
-                    .background(ZeroTheme.bgInner)
+                    .frame(width: 60, height: 60)
+                    .background(.ultraThinMaterial)
                     .clipShape(Circle())
-                    .overlay(Circle().stroke(ZeroTheme.cyan.opacity(0.55), lineWidth: 1.2))
-                    .shadow(color: ZeroTheme.cyan.opacity(0.18), radius: 14, y: 4)
+                    .overlay(Circle().stroke(ZeroTheme.cyan.opacity(0.6), lineWidth: 1.2))
+                    .shadow(color: ZeroTheme.cyan.opacity(0.22), radius: 14, y: 5)
             }
-            .buttonStyle(ZeroScaleButtonStyle(scale: 0.93))
+            .buttonStyle(ZeroScaleButtonStyle(scale: 0.92))
 
             Button(action: {
                 store.addText()
                 activeEditTab = .text
-                showEditDrawer = true
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                    isPanelOpen = true
+                    showEditCompartment = true
+                }
             }) {
                 Text("T")
-                    .font(.system(size: 23, weight: .bold, design: .monospaced))
+                    .font(.system(size: 22, weight: .bold, design: .rounded))
                     .foregroundColor(ZeroTheme.green)
-                    .frame(width: 62, height: 62)
-                    .background(ZeroTheme.bgInner)
+                    .frame(width: 60, height: 60)
+                    .background(.ultraThinMaterial)
                     .clipShape(Circle())
-                    .overlay(Circle().stroke(ZeroTheme.green.opacity(0.5), lineWidth: 1.2))
-                    .shadow(color: ZeroTheme.green.opacity(0.14), radius: 14, y: 4)
+                    .overlay(Circle().stroke(ZeroTheme.green.opacity(0.55), lineWidth: 1.2))
+                    .shadow(color: ZeroTheme.green.opacity(0.18), radius: 14, y: 5)
             }
-            .buttonStyle(ZeroScaleButtonStyle(scale: 0.93))
+            .buttonStyle(ZeroScaleButtonStyle(scale: 0.92))
+
+            Button(action: {
+                StudioHaptics.medium()
+                showStyleSheet = true
+            }) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundColor(store.workspaceStyle.previewAccent)
+                    .frame(width: 60, height: 60)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(store.workspaceStyle.previewAccent.opacity(0.6), lineWidth: 1.2))
+                    .shadow(color: store.workspaceStyle.previewAccent.opacity(0.22), radius: 14, y: 5)
+            }
+            .buttonStyle(ZeroScaleButtonStyle(scale: 0.92))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func fullscreenExitOrb(geo: GeometryProxy) -> some View {
-        let curPos = assistivePos ?? CGPoint(x: geo.size.width - 30, y: max(96, min(geo.size.height - 96, geo.size.height * 0.78)))
+    // =========================================================================
+    // MARK: - FLOATING ASSISTIVETOUCH LIQUID GLASS HOME ORB (DRAG ANYWHERE!)
+    // =========================================================================
+
+    private func floatingHomeOrb(in size: CGSize) -> some View {
+        let base = homeOrbPos ?? CGPoint(x: size.width - 34, y: size.height * 0.68)
+        let curX = max(28, min(size.width - 28, base.x + homeOrbDragOffset.width))
+        let curY = max(72, min(size.height - 46, base.y + homeOrbDragOffset.height))
+        let hasSel = store.selectedPiece != nil
+        let accent = hasSel ? ZeroTheme.cyan : store.workspaceStyle.previewAccent
+
         return ZStack {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.black.opacity(isDraggingAssistive ? 0.82 : 0.56))
-                .frame(width: 44, height: 44)
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.28), lineWidth: 1))
-            Image(systemName: "pencil")
-                .font(.system(size: 14, weight: .bold))
-                .foregroundColor(.white)
+            Circle()
+                .fill(.ultraThinMaterial)
+                .frame(width: 48, height: 48)
+                .overlay(
+                    Circle().fill(
+                        RadialGradient(
+                            colors: [Color.white.opacity(0.26), accent.opacity(0.14), .clear],
+                            center: .topLeading,
+                            startRadius: 2,
+                            endRadius: 34
+                        )
+                    )
+                )
+                .overlay(
+                    Circle().stroke(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.75), accent.opacity(0.55), Color.white.opacity(0.22)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1.25
+                    )
+                )
+            Circle()
+                .fill(Color.white.opacity(hasSel ? 0.94 : 0.78))
+                .frame(width: 24, height: 24)
+                .overlay(
+                    Image(systemName: hasSel ? "slider.horizontal.3" : "circle.grid.2x2.fill")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundColor(ZeroTheme.bgOuter)
+                )
         }
-        .position(curPos)
+        .scaleEffect(isDraggingHomeOrb ? 1.08 : 1.0)
+        .shadow(color: Color.black.opacity(0.45), radius: 12, y: 5)
+        .shadow(color: accent.opacity(0.28), radius: 8)
+        .position(x: curX, y: curY)
         .gesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .named("studio_main_canvas"))
                 .onChanged { val in
                     let dist = hypot(val.translation.width, val.translation.height)
-                    if dist > 5 || isDraggingAssistive {
-                        isDraggingAssistive = true
-                        let nx = max(26, min(geo.size.width - 26, val.location.x))
-                        let ny = max(72, min(geo.size.height - 72, val.location.y))
-                        assistivePos = CGPoint(x: nx, y: ny)
+                    if dist > 4 || isDraggingHomeOrb {
+                        isDraggingHomeOrb = true
+                        homeOrbDragOffset = val.translation
                     }
                 }
                 .onEnded { val in
-                    if isDraggingAssistive {
-                        let snapX: CGFloat = (val.location.x < geo.size.width / 2.0) ? 30 : (geo.size.width - 30)
-                        let snapY = max(72, min(geo.size.height - 72, val.location.y))
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                            assistivePos = CGPoint(x: snapX, y: snapY)
-                            isDraggingAssistive = false
+                    if isDraggingHomeOrb {
+                        let nx = max(28, min(size.width - 28, base.x + val.translation.width))
+                        let ny = max(72, min(size.height - 46, base.y + val.translation.height))
+                        withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
+                            homeOrbPos = CGPoint(x: nx, y: ny)
+                            homeOrbDragOffset = .zero
+                            isDraggingHomeOrb = false
                         }
                     } else {
-                        StudioHaptics.light()
-                        withAnimation(.easeInOut(duration: 0.18)) {
-                            store.isFullscreenPreview = false
+                        StudioHaptics.medium()
+                        // Spawn drawer near the orb's Y so thumb barely moves!
+                        let safeY = max(165, min(size.height - 165, curY))
+                        if drawerPos == nil {
+                            drawerPos = CGPoint(x: size.width / 2.0, y: safeY)
+                        }
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                            isPanelOpen = true
                         }
                     }
                 }
         )
-        .zIndex(3000)
+        .zIndex(2400)
     }
 
     // =========================================================================
-    // MARK: - REDESIGNED THUMB-FRIENDLY EDITING DRAWER (TOOLBAR ON TOP + CHILD STRIP + 6 PILLS!)
+    // MARK: - FREELY DRAGGABLE FLOATING EDITING PANEL (AUTO-SIZES & NEVER BLOCKS VIEW!)
     // =========================================================================
 
-    private func editingDrawer(for sel: CanvasPiece) -> some View {
+    private func floatingDraggablePanel(in size: CGSize) -> some View {
+        let panelW = min(size.width - 18, 374.0)
+        let base = drawerPos ?? CGPoint(x: size.width / 2.0, y: size.height - 185)
+        let curX = max(panelW / 2.0 + 6, min(size.width - panelW / 2.0 - 6, base.x + drawerDragOffset.width))
+        let curY = max(116, min(size.height - 96, base.y + drawerDragOffset.height))
+
+        return Group {
+            if let sel = store.selectedPiece {
+                draggableEditingCard(for: sel, panelW: panelW, canvasSize: size, basePos: base)
+            } else {
+                draggableQuickActionDock(panelW: min(panelW, 336), canvasSize: size, basePos: base)
+            }
+        }
+        .scaleEffect(isDraggingDrawer ? 1.015 : 1.0)
+        .position(x: curX, y: curY)
+        .zIndex(2500)
+    }
+
+    private func draggableQuickActionDock(panelW: CGFloat, canvasSize: CGSize, basePos: CGPoint) -> some View {
+        VStack(spacing: 8) {
+            // Drag Grip Header
+            HStack(spacing: 6) {
+                Capsule().fill(Color.white.opacity(0.32)).frame(width: 34, height: 4)
+                Spacer()
+                Text("ZERO HOME")
+                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                    .foregroundColor(ZeroTheme.textMuted)
+                Spacer()
+                Button(action: {
+                    StudioHaptics.light()
+                    withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                        isPanelOpen = false
+                    }
+                }) {
+                    Image(systemName: "minus.circle.fill")
+                        .font(.system(size: 16))
+                        .foregroundColor(.white.opacity(0.68))
+                }
+                .buttonStyle(.plain)
+            }
+            .contentShape(Rectangle())
+            .gesture(panelDragGesture(canvasSize: canvasSize, basePos: basePos, panelW: panelW))
+
+            HStack(spacing: 8) {
+                quickHomeBtn("plus", "Thêm", ZeroTheme.cyan) {
+                    isPanelOpen = false
+                    showAddSheet = true
+                }
+                quickHomeBtn("textformat", "Chữ", ZeroTheme.green) {
+                    store.addText()
+                    activeEditTab = .text
+                    showEditCompartment = true
+                }
+                quickHomeBtn("sparkles", "Phong cách", store.workspaceStyle.previewAccent) {
+                    isPanelOpen = false
+                    showStyleSheet = true
+                }
+                quickHomeBtn(isCanvasLocked ? "lock.fill" : "lock.open", isCanvasLocked ? "Mở khóa" : "Khóa", ZeroTheme.amber) {
+                    StudioHaptics.medium()
+                    isCanvasLocked.toggle()
+                    store.showToast(isCanvasLocked ? "🔒 Khóa di chuyển · Chạy sống!" : "🔓 Đã mở kéo thả")
+                }
+                quickHomeBtn("eye.fill", "Xem", .white) {
+                    isPanelOpen = false
+                    store.isFullscreenPreview = true
+                }
+            }
+        }
+        .padding(11)
+        .frame(width: panelW)
+        .background(
+            StudioSurfaceBackground(
+                style: store.workspaceStyle == .zeroClassic ? .liquidGlass : store.workspaceStyle,
+                accent: ZeroTheme.cyan,
+                radius: 20,
+                isEmphasized: true
+            )
+        )
+        .shadow(color: Color.black.opacity(0.50), radius: 18, y: 8)
+    }
+
+    private func quickHomeBtn(_ icon: String, _ title: String, _ color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 13.5, weight: .bold))
+                    .foregroundColor(color)
+                    .frame(width: 34, height: 34)
+                    .background(Color.white.opacity(0.10))
+                    .clipShape(Circle())
+                Text(title)
+                    .font(.system(size: 8.8, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white.opacity(0.9))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(ZeroScaleButtonStyle(scale: 0.92))
+    }
+
+    private func draggableEditingCard(for sel: CanvasPiece, panelW: CGFloat, canvasSize: CGSize, basePos: CGPoint) -> some View {
         let childChips = store.selectionBarChips(for: sel)
 
         return VStack(spacing: 8) {
-            // 1. TOP TOOLBAR (Always On Top Of The Drawer — Super Easy For Thumb!)
-            HStack(spacing: 6) {
-                Text(store.pieceDisplayName(sel))
-                    .font(.system(size: 10.8, weight: .bold, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textWhite)
-                    .lineLimit(1)
-                    .padding(.leading, 6)
+            // 1. DRAGGABLE TOP TOOLBAR (Hold & Drag Anywhere On Screen To Clear View!)
+            VStack(spacing: 5) {
+                Capsule()
+                    .fill(Color.white.opacity(isDraggingDrawer ? 0.65 : 0.30))
+                    .frame(width: 38, height: 4)
 
-                Spacer(minLength: 2)
+                HStack(spacing: 5.5) {
+                    Text(store.pieceDisplayName(sel))
+                        .font(.system(size: 10.8, weight: .bold, design: .rounded))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                        .padding(.leading, 5)
 
-                Button(action: {
-                    StudioHaptics.selection()
-                    withAnimation(.spring(response: 0.24, dampingFraction: 0.84)) {
-                        showEditDrawer.toggle()
+                    Spacer(minLength: 2)
+
+                    Button(action: {
+                        StudioHaptics.selection()
+                        withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
+                            showEditCompartment.toggle()
+                        }
+                    }) {
+                        HStack(spacing: 3.5) {
+                            Image(systemName: showEditCompartment ? "chevron.up" : "slider.horizontal.3")
+                                .font(.system(size: 9.8, weight: .bold))
+                            Text("Sửa").font(.system(size: 10.4, weight: .bold, design: .rounded))
+                        }
+                        .foregroundColor(showEditCompartment ? ZeroTheme.bgOuter : ZeroTheme.cyan)
+                        .padding(.horizontal, 10).frame(height: 28)
+                        .background(showEditCompartment ? ZeroTheme.cyan : Color.white.opacity(0.10))
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(ZeroTheme.cyan.opacity(0.55), lineWidth: 0.9))
                     }
-                }) {
-                    HStack(spacing: 3.5) {
-                        Image(systemName: showEditDrawer ? "chevron.down" : "slider.horizontal.3")
+                    .buttonStyle(.plain)
+
+                    Button(action: { store.togglePieceLock(sel.id) }) {
+                        Image(systemName: sel.isLocked ? "lock.fill" : "lock.open")
                             .font(.system(size: 10, weight: .bold))
-                        Text("Sửa").font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                            .foregroundColor(sel.isLocked ? ZeroTheme.bgOuter : .white)
+                            .frame(width: 27, height: 27)
+                            .background(sel.isLocked ? ZeroTheme.amber : Color.white.opacity(0.10))
+                            .clipShape(Circle())
                     }
-                    .foregroundColor(showEditDrawer ? ZeroTheme.bgOuter : ZeroTheme.cyan)
-                    .padding(.horizontal, 10.5).frame(height: 29)
-                    .background(showEditDrawer ? ZeroTheme.cyan : ZeroTheme.bgInput)
-                    .clipShape(Capsule())
-                    .overlay(Capsule().stroke(ZeroTheme.cyan.opacity(0.5), lineWidth: 0.9))
-                }
-                .buttonStyle(.plain)
+                    .buttonStyle(.plain)
 
-                Button(action: { store.togglePieceLock(sel.id) }) {
-                    Image(systemName: sel.isLocked ? "lock.fill" : "lock.open")
-                        .font(.system(size: 10.5, weight: .bold))
-                        .foregroundColor(sel.isLocked ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
-                        .frame(width: 28, height: 28)
-                        .background(sel.isLocked ? ZeroTheme.amber : ZeroTheme.bgInput)
-                        .clipShape(Circle())
+                    microBtn("square.3.layers.3d.top.filled") { store.bringToFront(sel.id) }
+                    microBtn("plus.square.on.square") { store.duplicate(sel.id) }
+                    microBtn("trash", tint: ZeroTheme.red) {
+                        showEditCompartment = false
+                        isPanelOpen = false
+                        store.delete(sel.id)
+                    }
+                    microBtn("minus.circle.fill", tint: .white.opacity(0.75)) {
+                        StudioHaptics.light()
+                        withAnimation(.spring(response: 0.25, dampingFraction: 0.84)) {
+                            isPanelOpen = false
+                        }
+                    }
                 }
-                .buttonStyle(.plain)
-
-                microBtn("square.3.layers.3d.top.filled") { store.bringToFront(sel.id) }
-                microBtn("plus.square.on.square") { store.duplicate(sel.id) }
-                microBtn("trash", tint: ZeroTheme.red) {
-                    showEditDrawer = false
-                    store.delete(sel.id)
-                }
+                .padding(.horizontal, 6).padding(.vertical, 5)
+                .background(Color.black.opacity(0.28))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
             }
-            .padding(.horizontal, 7).padding(.vertical, 6)
-            .background(ZeroTheme.bgInput.opacity(0.95))
-            .clipShape(Capsule())
-            .overlay(Capsule().stroke(ZeroTheme.borderInner.opacity(0.7), lineWidth: 0.9))
+            .contentShape(Rectangle())
+            .gesture(panelDragGesture(canvasSize: canvasSize, basePos: basePos, panelW: panelW))
 
-            // 2. CHILD PICKER STRIP RIGHT UNDER TOOLBAR (Aaa · bbb · Icon · Nhãn — Zero Mis-Taps!)
+            // 2. CHILD PICKER STRIP RIGHT UNDER TOOLBAR (Aaa · bbb · Icon · Nhãn)
             if !childChips.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -841,20 +1195,20 @@ struct ContentView: View {
                                             .frame(width: 6, height: 6)
                                     }
                                     Text(chip.label)
-                                        .font(.system(size: 9.8, weight: chip.isSelected ? .bold : .semibold, design: .monospaced))
+                                        .font(.system(size: 9.8, weight: chip.isSelected ? .bold : .semibold, design: .rounded))
                                         .lineLimit(1)
                                 }
-                                .foregroundColor(chip.isSelected ? ZeroTheme.bgOuter : (chip.isParent ? ZeroTheme.cyan : ZeroTheme.textPrimary))
+                                .foregroundColor(chip.isSelected ? ZeroTheme.bgOuter : (chip.isParent ? ZeroTheme.cyan : .white))
                                 .padding(.horizontal, 9.5).frame(height: 26)
                                 .background(
                                     chip.isSelected
                                         ? ZeroTheme.cyan
-                                        : (chip.isParent ? ZeroTheme.badgeCyanBg : ZeroTheme.bgOuter.opacity(0.9))
+                                        : (chip.isParent ? ZeroTheme.badgeCyanBg.opacity(0.85) : Color.black.opacity(0.32))
                                 )
                                 .clipShape(Capsule())
                                 .overlay(
                                     Capsule().stroke(
-                                        chip.isSelected ? ZeroTheme.cyan : ZeroTheme.hairline,
+                                        chip.isSelected ? ZeroTheme.cyan : Color.white.opacity(0.16),
                                         lineWidth: 0.85
                                     )
                                 )
@@ -866,10 +1220,9 @@ struct ContentView: View {
                 }
             }
 
-            // 3. EXPANDABLE 6 CAPSULE PILL TABS + FOCUSED COMPARTMENT
-            if showEditDrawer {
-                VStack(spacing: 10) {
-                    // 2 Balanced Rows x 3 Capsule Pills (Active Pill Lights Up Vivid Green!)
+            // 3. EXPANDABLE 6 CAPSULE PILL TABS + AUTO-SIZING COMPARTMENT
+            if showEditCompartment {
+                VStack(spacing: 9) {
                     let row1: [StudioEditTab] = [.text, .size, .color]
                     let row2: [StudioEditTab] = [.shell, .frame, .open]
 
@@ -878,25 +1231,45 @@ struct ContentView: View {
                         pillTabRow(row2)
                     }
 
-                    Rectangle().fill(ZeroTheme.hairline).frame(height: 1)
+                    Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1)
 
-                    // Dedicated Compartment For ONLY The Selected Pill
                     activeTabCompartment(for: sel)
                 }
-                .padding(.top, 2)
+                .padding(.top, 1)
                 .transition(.opacity)
             }
         }
         .padding(10)
-        .background(ZeroTheme.bgInner.opacity(0.97))
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(ZeroTheme.borderInner.opacity(0.72), lineWidth: 1)
+        .frame(width: panelW)
+        .background(
+            StudioSurfaceBackground(
+                style: store.workspaceStyle == .zeroClassic ? .liquidGlass : store.workspaceStyle,
+                accent: sel.tone.color,
+                radius: 20,
+                isEmphasized: true
+            )
         )
-        .shadow(color: Color.black.opacity(0.52), radius: 14, y: 4)
-        .padding(.horizontal, 10)
-        .padding(.bottom, 10)
+        .shadow(color: Color.black.opacity(0.55), radius: 20, y: 8)
+    }
+
+    private func panelDragGesture(canvasSize: CGSize, basePos: CGPoint, panelW: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 3, coordinateSpace: .named("studio_main_canvas"))
+            .onChanged { val in
+                if !isDraggingDrawer {
+                    StudioHaptics.soft()
+                    isDraggingDrawer = true
+                }
+                drawerDragOffset = val.translation
+            }
+            .onEnded { val in
+                let nx = max(panelW / 2.0 + 6, min(canvasSize.width - panelW / 2.0 - 6, basePos.x + val.translation.width))
+                let ny = max(116, min(canvasSize.height - 96, basePos.y + val.translation.height))
+                withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
+                    drawerPos = CGPoint(x: nx, y: ny)
+                    drawerDragOffset = .zero
+                    isDraggingDrawer = false
+                }
+            }
     }
 
     private func pillTabRow(_ tabs: [StudioEditTab]) -> some View {
@@ -913,18 +1286,18 @@ struct ContentView: View {
                         Image(systemName: tab.icon)
                             .font(.system(size: 10, weight: .bold))
                         Text(tab.rawValue)
-                            .font(.system(size: 10.6, weight: on ? .bold : .semibold, design: .monospaced))
+                            .font(.system(size: 10.6, weight: on ? .bold : .semibold, design: .rounded))
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
-                    .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                    .foregroundColor(on ? ZeroTheme.bgOuter : .white)
                     .frame(maxWidth: .infinity)
                     .frame(height: 31)
-                    .background(on ? ZeroTheme.green : ZeroTheme.bgOuter.opacity(0.92))
+                    .background(on ? ZeroTheme.green : Color.black.opacity(0.32))
                     .clipShape(Capsule())
                     .overlay(
                         Capsule().stroke(
-                            on ? ZeroTheme.green : ZeroTheme.hairline,
+                            on ? ZeroTheme.green : Color.white.opacity(0.16),
                             lineWidth: 1
                         )
                     )
@@ -939,18 +1312,12 @@ struct ContentView: View {
     @ViewBuilder
     private func activeTabCompartment(for sel: CanvasPiece) -> some View {
         switch activeEditTab {
-        case .text:
-            textCompartment(sel)
-        case .size:
-            sizeCompartment(sel)
-        case .color:
-            colorCompartment(sel)
-        case .shell:
-            shellCompartment(sel)
-        case .frame:
-            frameRoleCompartment(sel)
-        case .open:
-            openEffectCompartment(sel)
+        case .text:  textCompartment(sel)
+        case .size:  sizeCompartment(sel)
+        case .color: colorCompartment(sel)
+        case .shell: shellCompartment(sel)
+        case .frame: frameRoleCompartment(sel)
+        case .open:  openEffectCompartment(sel)
         }
     }
 
@@ -964,12 +1331,12 @@ struct ContentView: View {
                     set: { v in store.updatePiece(sel.id) { $0.titleText = v } }
                 ), axis: .vertical)
                 .lineLimit(1...3)
-                .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                .foregroundColor(ZeroTheme.textWhite)
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundColor(.white)
                 .tint(ZeroTheme.cyan)
                 .padding(.horizontal, 10).padding(.vertical, 8)
-                .background(ZeroTheme.bgInputActive)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .background(Color.black.opacity(0.35))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                 sizeSliderRow("Cỡ chữ", value: sel.fontSize, range: 9...36, step: 1, tint: ZeroTheme.green) { fs in
                     store.updatePiece(sel.id) {
@@ -983,7 +1350,7 @@ struct ContentView: View {
                     toggleChip(sel.isBoldText ? "Đậm" : "Thường", active: sel.isBoldText, color: ZeroTheme.green) {
                         store.updatePiece(sel.id) { $0.isBoldText.toggle() }
                     }
-                    toggleChip(sel.useMonoFont ? "Mono" : "Chuẩn", active: sel.useMonoFont, color: ZeroTheme.cyan) {
+                    toggleChip(sel.useMonoFont ? "Mono" : "Apple SF", active: !sel.useMonoFont, color: ZeroTheme.cyan) {
                         store.updatePiece(sel.id) { $0.useMonoFont.toggle() }
                     }
                     Spacer()
@@ -995,9 +1362,9 @@ struct ContentView: View {
                         }) {
                             Image(systemName: al.icon)
                                 .font(.system(size: 10.5, weight: .bold))
-                                .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                                .foregroundColor(on ? ZeroTheme.bgOuter : .white)
                                 .frame(width: 28, height: 26)
-                                .background(on ? ZeroTheme.green : ZeroTheme.bgInput)
+                                .background(on ? ZeroTheme.green : Color.black.opacity(0.32))
                                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                         }
                         .buttonStyle(.plain)
@@ -1009,11 +1376,11 @@ struct ContentView: View {
                         get: { fx.text },
                         set: { v in store.updatePiece(sel.id) { $0.titleText = v; $0.fxBadge?.text = v } }
                     ))
-                    .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textWhite)
+                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white)
                     .padding(.horizontal, 10).frame(height: 34)
-                    .background(ZeroTheme.bgInputActive)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .background(Color.black.opacity(0.35))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 5) {
@@ -1029,11 +1396,11 @@ struct ContentView: View {
                         get: { sel.titleText },
                         set: { v in store.updatePiece(sel.id) { $0.titleText = v } }
                     ))
-                    .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textWhite)
+                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white)
                     .padding(.horizontal, 10).frame(height: 34)
-                    .background(ZeroTheme.bgInputActive)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .background(Color.black.opacity(0.35))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 5) {
@@ -1054,20 +1421,20 @@ struct ContentView: View {
                         get: { sel.titleText },
                         set: { v in store.updatePiece(sel.id) { $0.titleText = v } }
                     ))
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textWhite)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white)
                     .padding(.horizontal, 10).frame(height: 34)
-                    .background(ZeroTheme.bgInputActive)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .background(Color.black.opacity(0.35))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 } else {
-                    Text("Linh kiện này không dùng chữ riêng. Dùng mục Phóng to hoặc Màu để chỉnh nhé.")
-                        .font(.system(size: 10.2, design: .monospaced))
+                    Text("Linh kiện này không dùng chữ riêng. Dùng Phóng to hoặc Màu để chỉnh nhé.")
+                        .font(.system(size: 10, design: .monospaced))
                         .foregroundColor(ZeroTheme.textMuted)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else if sel.pieceType == .icon {
-                Text("Icon dùng hình ảnh SF Symbol — qua mục Phóng to hoặc Màu để chỉnh cỡ và màu sắc.")
-                    .font(.system(size: 10.2, design: .monospaced))
+                Text("Icon dùng SF Symbol Apple — qua Phóng to, Màu hoặc Vỏ trống (Ốp kính) để chỉnh.")
+                    .font(.system(size: 10, design: .monospaced))
                     .foregroundColor(ZeroTheme.textMuted)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -1081,11 +1448,11 @@ struct ContentView: View {
                             }
                         }
                     ))
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textWhite)
+                    .font(.system(size: 12, design: .rounded))
+                    .foregroundColor(.white)
                     .padding(.horizontal, 9).frame(height: 34)
-                    .background(ZeroTheme.bgInputActive)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .background(Color.black.opacity(0.35))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                     TextField("Chữ phụ...", text: Binding(
                         get: { sel.subText },
@@ -1096,41 +1463,60 @@ struct ContentView: View {
                             }
                         }
                     ))
-                    .font(.system(size: 11.5, design: .monospaced))
+                    .font(.system(size: 11.5, design: .rounded))
                     .foregroundColor(ZeroTheme.textPrimary)
-                    .padding(.horizontal, 9).frame(width: 114, height: 34)
-                    .background(ZeroTheme.bgInputActive)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .padding(.horizontal, 9).frame(width: 112, height: 34)
+                    .background(Color.black.opacity(0.35))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
             }
         }
     }
 
-    // 2. PHÓNG TO (Size + Corner Radius + Align)
+    // 2. PHÓNG TO + 4 ONE-TAP TRUE 100% EDGE-TO-EDGE FULL-BLEED BUTTONS!
     private func sizeCompartment(_ sel: CanvasPiece) -> some View {
         let maxW: Double = {
             if let pid = sel.parentId, let parent = store.piece(by: pid) {
-                return max(80, parent.width - 6)
+                return max(80, parent.width)
             }
-            return Double(max(320, store.canvasSize.width) - 4)
+            return Double(max(320, store.canvasSize.width))
         }()
+        let maxFullH = Double(max(580, store.canvasSize.height))
 
         return VStack(spacing: 7) {
             if sel.pieceType == .icon {
-                sizeSliderRow("Cỡ", value: sel.width, range: 14...96, step: 2, tint: ZeroTheme.green) {
+                sizeSliderRow("Cỡ", value: sel.width, range: 14...110, step: 2, tint: ZeroTheme.green) {
                     store.setSize(id: sel.id, width: $0, height: $0)
                 }
             } else {
                 sizeSliderRow("Rộng", value: sel.width, range: Double(sel.minSize.width)...maxW, step: 2, tint: ZeroTheme.cyan) {
                     store.setSize(id: sel.id, width: $0, height: sel.height)
                 }
-                let maxH: Double = sel.pieceType == .badge ? 56 : (sel.pieceType == .widget ? 140 : 640)
+                let maxH: Double = sel.pieceType == .badge ? 56 : (sel.pieceType == .widget ? 140 : maxFullH)
                 sizeSliderRow("Cao", value: sel.height, range: Double(sel.minSize.height)...maxH, step: 2, tint: ZeroTheme.green) {
                     store.setSize(id: sel.id, width: sel.width, height: $0)
                 }
                 if sel.pieceType == .frame {
-                    sizeSliderRow("Bo góc", value: sel.cornerRadius, range: 0...28, step: 1, tint: ZeroTheme.amber) { v in
+                    sizeSliderRow("Bo góc", value: sel.cornerRadius, range: 0...38, step: 1, tint: ZeroTheme.amber) { v in
                         store.updatePiece(sel.id) { $0.cornerRadius = v }
+                    }
+                }
+            }
+
+            // 4 ONE-TAP EDGE-TO-EDGE SNAP BUTTONS FOR FRAMES!
+            if sel.pieceType == .frame {
+                HStack(spacing: 5) {
+                    edgeSnapBtn("Tràn ngang", active: abs(sel.width - maxW) < 2) {
+                        store.snapFullWidth(id: sel.id)
+                    }
+                    edgeSnapBtn("Dính đỉnh", active: sel.edgeDock == .top) {
+                        store.snapDockTop(id: sel.id)
+                    }
+                    edgeSnapBtn("Dính đáy", active: sel.edgeDock == .bottom) {
+                        store.snapDockBottom(id: sel.id)
+                    }
+                    edgeSnapBtn("Tràn full", active: sel.edgeDock == .full) {
+                        store.snapFullScreen(id: sel.id)
                     }
                 }
             }
@@ -1141,6 +1527,11 @@ struct ContentView: View {
                 }
                 toggleChip("Xuống dưới", active: false, color: ZeroTheme.cyan) {
                     store.sendToBack(sel.id)
+                }
+                if sel.pieceType == .frame && sel.edgeDock != .none {
+                    toggleChip("Gỡ dính mép", active: true, color: ZeroTheme.amber) {
+                        store.updatePiece(sel.id) { $0.edgeDock = .none }
+                    }
                 }
                 if sel.pieceType == .widget {
                     toggleChip("Cỡ gốc", active: false, color: ZeroTheme.green) {
@@ -1153,7 +1544,22 @@ struct ContentView: View {
         }
     }
 
-    // 3. MÀU (Colors + Live Toggle State)
+    private func edgeSnapBtn(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 9.2, weight: active ? .bold : .semibold, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.76)
+                .foregroundColor(active ? ZeroTheme.bgOuter : .white)
+                .frame(maxWidth: .infinity).frame(height: 27)
+                .background(active ? ZeroTheme.green : Color.black.opacity(0.32))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(active ? ZeroTheme.green : Color.white.opacity(0.18), lineWidth: 0.85))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // 3. MÀU
     private func colorCompartment(_ sel: CanvasPiece) -> some View {
         VStack(spacing: 8) {
             tonePickerRow(selected: sel.tone) { t in
@@ -1176,7 +1582,7 @@ struct ContentView: View {
         }
     }
 
-    // 4. VỎ TRỐNG (Clean Empty Shell + Opacity/Motion)
+    // 4. VỎ TRỐNG + ẨN VIỀN + ỐP KÍNH + CHẤT LIỆU RIÊNG!
     private func shellCompartment(_ sel: CanvasPiece) -> some View {
         VStack(spacing: 8) {
             HStack(spacing: 6) {
@@ -1184,17 +1590,41 @@ struct ContentView: View {
                     toggleChip(sel.isCleanEmptyFrame ? "Vỏ trống: BẬT" : "Vỏ trống: TẮT", active: sel.isCleanEmptyFrame, color: ZeroTheme.green) {
                         store.updatePiece(sel.id) { $0.isCleanEmptyFrame.toggle() }
                     }
+                    toggleChip(sel.hideBorder ? "Ẩn viền: BẬT" : "Ẩn viền", active: sel.hideBorder, color: ZeroTheme.cyan) {
+                        store.updatePiece(sel.id) { $0.hideBorder.toggle() }
+                    }
                 }
-                toggleChip(sel.isDisabled ? "Đang mờ" : "Hiển thị rõ", active: sel.isDisabled, color: ZeroTheme.red) {
+                if sel.pieceType == .icon {
+                    toggleChip(sel.glassJewel ? "Ốp kính: BẬT" : "Ốp kính Icon", active: sel.glassJewel, color: ZeroTheme.cyan) {
+                        store.updatePiece(sel.id) { $0.glassJewel.toggle() }
+                    }
+                }
+                toggleChip(sel.isDisabled ? "Đang mờ" : "Rõ nét", active: sel.isDisabled, color: ZeroTheme.red) {
                     store.updatePiece(sel.id) { $0.isDisabled.toggle() }
                 }
                 Spacer()
             }
 
+            // Per-piece Material Style Override (Or Inherit From Style Warehouse!)
+            if sel.pieceType == .frame || sel.pieceType == .icon {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5) {
+                        toggleChip("Theo Kho", active: sel.surfaceStyle == nil, color: ZeroTheme.green) {
+                            store.updatePiece(sel.id) { $0.surfaceStyle = nil }
+                        }
+                        ForEach(StudioSurfaceStyle.allCases) { st in
+                            toggleChip(st.title, active: sel.surfaceStyle == st, color: ZeroTheme.green) {
+                                store.updatePiece(sel.id) { $0.surfaceStyle = st }
+                            }
+                        }
+                    }
+                }
+            }
+
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 5) {
                     ForEach(StudioMotionEffect.allCases) { m in
-                        toggleChip(m.title, active: sel.motionEffect == m, color: ZeroTheme.green) {
+                        toggleChip(m.title, active: sel.motionEffect == m, color: ZeroTheme.cyan) {
                             store.updatePiece(sel.id) { $0.motionEffect = m }
                         }
                     }
@@ -1216,21 +1646,21 @@ struct ContentView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: role.icon).font(.system(size: 10, weight: .bold))
                                 Text(role.title)
-                                    .font(.system(size: 10.2, weight: on ? .bold : .semibold, design: .monospaced))
+                                    .font(.system(size: 10.2, weight: on ? .bold : .semibold, design: .rounded))
                                     .lineLimit(1)
                             }
-                            .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                            .foregroundColor(on ? ZeroTheme.bgOuter : .white)
                             .frame(maxWidth: .infinity).frame(height: 30)
-                            .background(on ? ZeroTheme.green : ZeroTheme.bgInput)
+                            .background(on ? ZeroTheme.green : Color.black.opacity(0.32))
                             .clipShape(Capsule())
-                            .overlay(Capsule().stroke(on ? ZeroTheme.green : ZeroTheme.hairline, lineWidth: 0.9))
+                            .overlay(Capsule().stroke(on ? ZeroTheme.green : Color.white.opacity(0.16), lineWidth: 0.9))
                         }
                         .buttonStyle(.plain)
                     }
                 }
 
                 Text(sel.frameRole.hint)
-                    .font(.system(size: 9.8, design: .monospaced))
+                    .font(.system(size: 9.6, design: .monospaced))
                     .foregroundColor(ZeroTheme.textMuted)
 
                 if sel.frameRole == .scrollParent {
@@ -1245,7 +1675,7 @@ struct ContentView: View {
                     }
                 }
             } else {
-                Text("Chỉ định Khung áp dụng cho vỏ khung. Chọn 1 khung to → chọn \"Khung mẹ\" rồi thả mục con vào là cuộn sống ngay.")
+                Text("Chọn 1 khung to → bấm \"Khung mẹ\" rồi thả mục con vào là cuộn dọc sống ngay.")
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundColor(ZeroTheme.textMuted)
             }
@@ -1264,7 +1694,6 @@ struct ContentView: View {
     // 6. MỞ (Tắt · Tab con · Trở về + 8 Smooth Spring Effects!)
     private func openEffectCompartment(_ sel: CanvasPiece) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            // Row 1: Role selector
             HStack(spacing: 6) {
                 ForEach(StudioOpenRole.allCases) { role in
                     let on = sel.openRole == role
@@ -1274,29 +1703,28 @@ struct ContentView: View {
                         HStack(spacing: 4) {
                             Image(systemName: role.icon).font(.system(size: 10, weight: .bold))
                             Text(role.title)
-                                .font(.system(size: 10.2, weight: on ? .bold : .semibold, design: .monospaced))
+                                .font(.system(size: 10.2, weight: on ? .bold : .semibold, design: .rounded))
                         }
-                        .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                        .foregroundColor(on ? ZeroTheme.bgOuter : .white)
                         .frame(maxWidth: .infinity).frame(height: 30)
-                        .background(on ? ZeroTheme.green : ZeroTheme.bgInput)
+                        .background(on ? ZeroTheme.green : Color.black.opacity(0.32))
                         .clipShape(Capsule())
-                        .overlay(Capsule().stroke(on ? ZeroTheme.green : ZeroTheme.hairline, lineWidth: 0.9))
+                        .overlay(Capsule().stroke(on ? ZeroTheme.green : Color.white.opacity(0.16), lineWidth: 0.9))
                     }
                     .buttonStyle(.plain)
                 }
             }
 
-            // Row 2: Sub-tab controls + 8 Spring Effects when Tab con is active
             if sel.openRole == .subTab {
                 HStack(spacing: 6) {
                     TextField("Tên Tab con...", text: Binding(
                         get: { store.tabName(for: sel.targetTabId) },
                         set: { v in store.renameTab(sel.targetTabId, to: v) }
                     ))
-                    .font(.system(size: 11.2, weight: .semibold, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textWhite)
+                    .font(.system(size: 11.2, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white)
                     .padding(.horizontal, 9).frame(height: 30)
-                    .background(ZeroTheme.bgInputActive)
+                    .background(Color.black.opacity(0.35))
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                     Button(action: {
@@ -1306,7 +1734,7 @@ struct ContentView: View {
                             Text("Vào Tab")
                             Image(systemName: "arrow.right").font(.system(size: 9, weight: .bold))
                         }
-                        .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                        .font(.system(size: 10.2, weight: .bold, design: .rounded))
                         .foregroundColor(sel.tone.onSolidText)
                         .padding(.horizontal, 10).frame(height: 30)
                         .background(sel.tone == .muted ? ZeroTheme.green : sel.tone.color)
@@ -1315,7 +1743,6 @@ struct ContentView: View {
                     .buttonStyle(ZeroScaleButtonStyle(scale: 0.94))
                 }
 
-                // 8 Smooth Spring Effects (2 clean rows x 4 pills)
                 let effRow1: [StudioOpenEffect] = [.slideRight, .slideLeft, .expandDown, .slideUp]
                 let effRow2: [StudioOpenEffect] = [.slideDown, .zoomSpring, .fade, .flipCard]
 
@@ -1328,8 +1755,8 @@ struct ContentView: View {
                     }
                 }
             } else if sel.openRole == .goBack {
-                Text("Khóa ô này (hoặc bấm viên ← Trở về) để quay lại màn trước kèm hiệu ứng lùi mượt.")
-                    .font(.system(size: 9.8, design: .monospaced))
+                Text("Bấm ô này khi khóa (hoặc vuốt từ cạnh trái màn hình kiểu iPhone) để trở về mượt.")
+                    .font(.system(size: 9.6, design: .monospaced))
                     .foregroundColor(ZeroTheme.textMuted)
             }
         }
@@ -1344,29 +1771,73 @@ struct ContentView: View {
                     onPick(eff)
                 }) {
                     Text(eff.title)
-                        .font(.system(size: 9.4, weight: on ? .bold : .medium, design: .monospaced))
+                        .font(.system(size: 9.4, weight: on ? .bold : .medium, design: .rounded))
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
-                        .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                        .foregroundColor(on ? ZeroTheme.bgOuter : .white)
                         .frame(maxWidth: .infinity).frame(height: 27)
-                        .background(on ? ZeroTheme.green : ZeroTheme.bgInput)
+                        .background(on ? ZeroTheme.green : Color.black.opacity(0.32))
                         .clipShape(Capsule())
-                        .overlay(Capsule().stroke(on ? ZeroTheme.green : ZeroTheme.hairline, lineWidth: 0.8))
+                        .overlay(Capsule().stroke(on ? ZeroTheme.green : Color.white.opacity(0.16), lineWidth: 0.8))
                 }
                 .buttonStyle(.plain)
             }
         }
     }
 
+    // MARK: - Fullscreen Exit Orb
+
+    private func fullscreenExitOrb(geo: GeometryProxy) -> some View {
+        let curPos = fullscreenOrbPos ?? CGPoint(x: geo.size.width - 30, y: max(96, min(geo.size.height - 96, geo.size.height * 0.78)))
+        return ZStack {
+            Circle()
+                .fill(.ultraThinMaterial)
+                .frame(width: 44, height: 44)
+                .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1))
+            Image(systemName: "pencil")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundColor(.white)
+        }
+        .position(curPos)
+        .gesture(
+            DragGesture(minimumDistance: 0, coordinateSpace: .named("studio_main_canvas"))
+                .onChanged { val in
+                    let dist = hypot(val.translation.width, val.translation.height)
+                    if dist > 5 || isDraggingFullscreenOrb {
+                        isDraggingFullscreenOrb = true
+                        let nx = max(26, min(geo.size.width - 26, val.location.x))
+                        let ny = max(72, min(geo.size.height - 72, val.location.y))
+                        fullscreenOrbPos = CGPoint(x: nx, y: ny)
+                    }
+                }
+                .onEnded { val in
+                    if isDraggingFullscreenOrb {
+                        let snapX: CGFloat = (val.location.x < geo.size.width / 2.0) ? 30 : (geo.size.width - 30)
+                        let snapY = max(72, min(geo.size.height - 72, val.location.y))
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            fullscreenOrbPos = CGPoint(x: snapX, y: snapY)
+                            isDraggingFullscreenOrb = false
+                        }
+                    } else {
+                        StudioHaptics.light()
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            store.isFullscreenPreview = false
+                        }
+                    }
+                }
+        )
+        .zIndex(3000)
+    }
+
     // MARK: - Small UI Helpers
 
-    private func microBtn(_ icon: String, tint: Color = ZeroTheme.textPrimary, action: @escaping () -> Void) -> some View {
+    private func microBtn(_ icon: String, tint: Color = .white, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 10.5, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundColor(tint)
-                .frame(width: 28, height: 28)
-                .background(ZeroTheme.bgInput)
+                .frame(width: 27, height: 27)
+                .background(Color.white.opacity(0.10))
                 .clipShape(Circle())
         }
         .buttonStyle(ZeroScaleButtonStyle())
@@ -1378,12 +1849,12 @@ struct ContentView: View {
             action()
         }) {
             Text(title)
-                .font(.system(size: 9.8, weight: active ? .bold : .semibold, design: .monospaced))
-                .foregroundColor(active ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                .font(.system(size: 9.8, weight: active ? .bold : .semibold, design: .rounded))
+                .foregroundColor(active ? ZeroTheme.bgOuter : .white)
                 .padding(.horizontal, 10).frame(height: 27)
-                .background(active ? color : ZeroTheme.bgInput)
+                .background(active ? color : Color.black.opacity(0.32))
                 .clipShape(Capsule())
-                .overlay(Capsule().stroke(active ? color : ZeroTheme.hairline, lineWidth: 0.8))
+                .overlay(Capsule().stroke(active ? color : Color.white.opacity(0.16), lineWidth: 0.85))
         }
         .buttonStyle(.plain)
     }
@@ -1391,15 +1862,15 @@ struct ContentView: View {
     private func sizeSliderRow(_ label: String, value: Double, range: ClosedRange<Double>, step: Double = 2, tint: Color, onChange: @escaping (Double) -> Void) -> some View {
         HStack(spacing: 8) {
             Text(label)
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .foregroundColor(ZeroTheme.textMuted)
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .foregroundColor(.white.opacity(0.75))
                 .frame(width: 44, alignment: .leading)
             Slider(value: Binding(get: { value }, set: onChange), in: range, step: step).tint(tint)
             Text("\(Int(value))")
                 .font(.system(size: 10, design: .monospaced))
                 .monospacedDigit()
                 .foregroundColor(tint)
-                .frame(width: 28, alignment: .trailing)
+                .frame(width: 30, alignment: .trailing)
         }
     }
 
@@ -1415,11 +1886,11 @@ struct ContentView: View {
                         HStack(spacing: 4) {
                             Circle().fill(t.color).frame(width: 8, height: 8)
                             Text(t.title)
-                                .font(.system(size: 9.8, weight: on ? .bold : .medium, design: .monospaced))
-                                .foregroundColor(on ? ZeroTheme.bgOuter : ZeroTheme.textPrimary)
+                                .font(.system(size: 9.8, weight: on ? .bold : .medium, design: .rounded))
+                                .foregroundColor(on ? ZeroTheme.bgOuter : .white)
                         }
                         .padding(.horizontal, 9).frame(height: 27)
-                        .background(on ? ZeroTheme.green : ZeroTheme.bgInput)
+                        .background(on ? ZeroTheme.green : Color.black.opacity(0.32))
                         .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)

@@ -31,6 +31,9 @@ final class CanvasStore: ObservableObject {
     @Published var customBadges: [ZeroBadgeSpec] = []
     @Published var spawnEmptyShellByDefault: Bool = true
     @Published var isFullscreenPreview: Bool = false
+    @Published var workspaceStyle: StudioSurfaceStyle = .liquidGlass
+    @Published var backdropTheme: StudioBackdropTheme = .auroraDark
+    @Published var touchFXMode: StudioTouchFXMode = .liquidRipple
 
     // Live interactive runtime states (always alive right on the canvas!)
     @Published var liveExpandedIds: Set<String> = []
@@ -280,6 +283,256 @@ final class CanvasStore: ObservableObject {
             .first
     }
 
+
+    // MARK: - Style Warehouse & Apple Touch Physics
+
+    func effectiveStyle(for piece: CanvasPiece) -> StudioSurfaceStyle {
+        piece.surfaceStyle ?? workspaceStyle
+    }
+
+    func setWorkspaceStyle(_ style: StudioSurfaceStyle) {
+        StudioHaptics.medium()
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+            workspaceStyle = style
+            backdropTheme = style.recommendedBackdrop
+        }
+        save()
+        showToast("✦ Phong cách: \(style.title)")
+    }
+
+    func setBackdropTheme(_ theme: StudioBackdropTheme) {
+        StudioHaptics.selection()
+        withAnimation(.easeInOut(duration: 0.25)) {
+            backdropTheme = theme
+        }
+        save()
+        showToast("Nền: \(theme.title)")
+    }
+
+    func setTouchFXMode(_ mode: StudioTouchFXMode) {
+        StudioHaptics.selection()
+        touchFXMode = mode
+        save()
+        showToast("✦ Hiệu ứng chạm: \(mode.title)")
+    }
+
+    // MARK: - True 100% Edge-to-Edge Snapping (Tràn ngang · Dính đỉnh · Dính đáy · Tràn full)
+
+    func snapFullWidth(id: String) {
+        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        recordUndoCheckpoint()
+        StudioHaptics.medium()
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+            if let pid = pieces[idx].parentId, let parent = piece(by: pid) {
+                pieces[idx].width = parent.width
+                pieces[idx].x = parent.width / 2.0
+            } else {
+                pieces[idx].width = boundsW
+                pieces[idx].x = boundsW / 2.0
+            }
+        }
+        save()
+        showToast("↔ Tràn ngang 100% mép kính")
+    }
+
+    func snapDockTop(id: String) {
+        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        recordUndoCheckpoint()
+        StudioHaptics.medium()
+        if pieces[idx].parentId != nil { detachFromParent(id: id) }
+        guard let freshIdx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+            let h = max(96.0, pieces[freshIdx].height)
+            pieces[freshIdx].width = boundsW
+            pieces[freshIdx].height = h
+            pieces[freshIdx].x = boundsW / 2.0
+            pieces[freshIdx].y = h / 2.0
+            pieces[freshIdx].edgeDock = .top
+            pieces[freshIdx].cornerRadius = max(24.0, pieces[freshIdx].cornerRadius)
+            pieces[freshIdx].frameRole = .fixed
+            if pieces[freshIdx].morphKey.isEmpty {
+                pieces[freshIdx].morphKey = "topdock_\(pieces[freshIdx].id)"
+            }
+        }
+        save()
+        showToast("⬆ Dính sát đỉnh phủ thanh giờ")
+    }
+
+    func snapDockBottom(id: String) {
+        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        recordUndoCheckpoint()
+        StudioHaptics.medium()
+        if pieces[idx].parentId != nil { detachFromParent(id: id) }
+        guard let freshIdx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+            let h = max(86.0, pieces[freshIdx].height)
+            pieces[freshIdx].width = boundsW
+            pieces[freshIdx].height = h
+            pieces[freshIdx].x = boundsW / 2.0
+            pieces[freshIdx].y = boundsH - h / 2.0
+            pieces[freshIdx].edgeDock = .bottom
+            pieces[freshIdx].cornerRadius = max(26.0, pieces[freshIdx].cornerRadius)
+            pieces[freshIdx].frameRole = .fixed
+            if pieces[freshIdx].morphKey.isEmpty {
+                pieces[freshIdx].morphKey = "botdock_\(pieces[freshIdx].id)"
+            }
+        }
+        save()
+        showToast("⬇ Dính sát đáy tràn thanh Home")
+    }
+
+    func snapFullScreen(id: String) {
+        guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        recordUndoCheckpoint()
+        StudioHaptics.medium()
+        if pieces[idx].parentId != nil { detachFromParent(id: id) }
+        guard let freshIdx = pieces.firstIndex(where: { $0.id == id }) else { return }
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+            pieces[freshIdx].width = boundsW
+            pieces[freshIdx].height = boundsH
+            pieces[freshIdx].x = boundsW / 2.0
+            pieces[freshIdx].y = boundsH / 2.0
+            pieces[freshIdx].edgeDock = .full
+            pieces[freshIdx].cornerRadius = 0
+            pieces[freshIdx].hideBorder = true
+        }
+        save()
+        showToast("⛶ Tràn kín 4 cạnh toàn màn hình")
+    }
+
+    // MARK: - 6 Apple iPhone 18 Liquid Glass Accessories
+
+    func addAppleAccessory(_ preset: StudioAppleAccessoryPreset) {
+        recordUndoCheckpoint()
+        StudioHaptics.medium()
+        let maxZ = pieces.map(\.zIndex).max() ?? 160
+
+        switch preset {
+        case .dynamicIsland:
+            let p = CanvasPiece(
+                pieceType: .frame,
+                frameKind: .coloredBanner,
+                x: boundsW / 2.0,
+                y: 34.0,
+                width: 146.0,
+                height: 36.0,
+                zIndex: max(450, maxZ + 1),
+                cornerRadius: 18.0,
+                titleText: "",
+                subText: "",
+                tone: .green,
+                isCleanEmptyFrame: true,
+                frameRole: .fixed,
+                surfaceStyle: .dynamicIsland
+            )
+            pieces.append(p)
+            selectedId = p.id
+
+        case .liquidDock:
+            let h = 92.0
+            let p = CanvasPiece(
+                pieceType: .frame,
+                frameKind: .sectionContainer,
+                x: boundsW / 2.0,
+                y: boundsH - h / 2.0,
+                width: boundsW,
+                height: h,
+                zIndex: max(380, maxZ + 1),
+                cornerRadius: 28.0,
+                titleText: "",
+                subText: "",
+                tone: .cyan,
+                isCleanEmptyFrame: true,
+                frameRole: .fixed,
+                edgeDock: .bottom,
+                surfaceStyle: .liquidGlass
+            )
+            pieces.append(p)
+            selectedId = p.id
+
+        case .liquidHeader:
+            let h = 114.0
+            let p = CanvasPiece(
+                pieceType: .frame,
+                frameKind: .statusStrip2Tier,
+                x: boundsW / 2.0,
+                y: h / 2.0,
+                width: boundsW,
+                height: h,
+                zIndex: max(380, maxZ + 1),
+                cornerRadius: 26.0,
+                titleText: "",
+                subText: "",
+                tone: .cyan,
+                isCleanEmptyFrame: true,
+                frameRole: .fixed,
+                edgeDock: .top,
+                surfaceStyle: .liquidGlass
+            )
+            pieces.append(p)
+            selectedId = p.id
+
+        case .controlTile:
+            let p = CanvasPiece(
+                pieceType: .frame,
+                frameKind: .statMetricCard,
+                x: boundsW / 2.0,
+                y: boundsH * 0.42,
+                width: 164.0,
+                height: 152.0,
+                zIndex: max(200, maxZ + 1),
+                cornerRadius: 26.0,
+                titleText: "",
+                subText: "",
+                tone: .cyan,
+                isCleanEmptyFrame: true,
+                surfaceStyle: .liquidGlass
+            )
+            pieces.append(p)
+            selectedId = p.id
+
+        case .spatialPill:
+            let p = CanvasPiece(
+                pieceType: .frame,
+                frameKind: .accentBarRow,
+                x: boundsW / 2.0,
+                y: boundsH * 0.80,
+                width: min(296.0, boundsW - 36.0),
+                height: 58.0,
+                zIndex: max(260, maxZ + 1),
+                cornerRadius: 29.0,
+                titleText: "",
+                subText: "",
+                tone: .green,
+                isCleanEmptyFrame: true,
+                surfaceStyle: .visionSpatial
+            )
+            pieces.append(p)
+            selectedId = p.id
+
+        case .aiGlowBar:
+            let p = CanvasPiece(
+                pieceType: .frame,
+                frameKind: .searchBar,
+                x: boundsW / 2.0,
+                y: boundsH * 0.46,
+                width: min(334.0, boundsW - 24.0),
+                height: 52.0,
+                zIndex: max(260, maxZ + 1),
+                cornerRadius: 26.0,
+                titleText: "Hỏi Apple Intelligence...",
+                subText: "",
+                tone: .purple,
+                isCleanEmptyFrame: false,
+                surfaceStyle: .prismGlass
+            )
+            pieces.append(p)
+            selectedId = p.id
+        }
+        save()
+        showToast("+ \(preset.title)")
+    }
+
     // MARK: - Undo
 
     func recordUndoCheckpoint() {
@@ -341,7 +594,7 @@ final class CanvasStore: ObservableObject {
             if let fixedTop = initialPieces.first(where: { $0.y < 140 && $0.height < 120 }) {
                 return fixedTop.y + fixedTop.height / 2.0 + 30.0
             }
-            return 44.0
+            return 108.0
         }()
         let backBtn = CanvasPiece(
             pieceType: .badge,
@@ -631,7 +884,7 @@ final class CanvasStore: ObservableObject {
 
         let origin: (parentId: String?, x: Double, y: Double)
         if preset == .topExpand {
-            origin = (nil, boundsW / 2.0, 56.0)
+            origin = (nil, boundsW / 2.0, 114.0)
         } else {
             origin = spawnOrigin(width: targetW, height: targetH, allowNesting: true)
         }
@@ -682,7 +935,7 @@ final class CanvasStore: ObservableObject {
             fontSize: 15,
             isBoldText: true,
             textAlign: .leading,
-            useMonoFont: true,
+            useMonoFont: !workspaceStyle.prefersRoundedFont,
             parentId: origin.parentId
         )
         pieces.append(p)
@@ -756,18 +1009,20 @@ final class CanvasStore: ObservableObject {
     func addIcon(_ preset: StudioIconPreset) {
         recordUndoCheckpoint()
         StudioHaptics.medium()
-        let origin = spawnOrigin(width: 30, height: 30)
+        let iconDim: Double = workspaceStyle.isGlassFamily ? 42.0 : 30.0
+        let origin = spawnOrigin(width: iconDim, height: iconDim)
         let p = CanvasPiece(
             pieceType: .icon,
             x: origin.x,
             y: origin.y,
-            width: 30,
-            height: 30,
+            width: iconDim,
+            height: iconDim,
             zIndex: max(300, (pieces.map(\.zIndex).max() ?? 300) + 1),
             iconSymbol: preset.symbol,
             tone: preset.tone,
             motionEffect: preset.defaultMotion,
-            parentId: origin.parentId
+            parentId: origin.parentId,
+            glassJewel: workspaceStyle.isGlassFamily
         )
         pieces.append(p)
         selectedId = p.id
@@ -892,8 +1147,16 @@ final class CanvasStore: ObservableObject {
 
         let hw = pieces[idx].width / 2.0
         let hh = pieces[idx].height / 2.0
-        let nx = max(hw, min(boundsW - hw, (x * 2.0).rounded() / 2.0))
-        let ny = max(hh, min(boundsH - hh, (y * 2.0).rounded() / 2.0))
+        var nx = max(hw, min(boundsW - hw, (x * 2.0).rounded() / 2.0))
+        var ny = max(hh, min(boundsH - hh, (y * 2.0).rounded() / 2.0))
+        // Magnetic Apple Center Snap (within 5pt)
+        if abs(nx - boundsW / 2.0) <= 5.0 { nx = boundsW / 2.0 }
+        if abs(ny - boundsH / 2.0) <= 5.0 { ny = boundsH / 2.0 }
+        // Magnetic Edge Snap (within 4pt of glass bezels)
+        if abs((nx - hw) - 0.0) <= 4.0 { nx = hw }
+        if abs((nx + hw) - boundsW) <= 4.0 { nx = boundsW - hw }
+        if abs((ny - hh) - 0.0) <= 4.0 { ny = hh }
+        if abs((ny + hh) - boundsH) <= 4.0 { ny = boundsH - hh }
         pieces[idx].x = nx
         pieces[idx].y = ny
 
@@ -943,13 +1206,22 @@ final class CanvasStore: ObservableObject {
     func setSize(id: String, width: Double, height: Double) {
         guard let idx = pieces.firstIndex(where: { $0.id == id }) else { return }
         let maxW: Double
+        let maxH: Double
         if let pid = pieces[idx].parentId, let parent = piece(by: pid) {
-            maxW = max(60, parent.width - 6)
+            maxW = parent.width
+            maxH = boundsH
         } else {
-            maxW = boundsW - 4
+            maxW = boundsW
+            maxH = boundsH
         }
         pieces[idx].width = max(Double(pieces[idx].minSize.width), min(maxW, width))
-        pieces[idx].height = max(Double(pieces[idx].minSize.height), min(boundsH - 12, height))
+        pieces[idx].height = max(Double(pieces[idx].minSize.height), min(maxH, height))
+        if pieces[idx].parentId == nil {
+            let hw = pieces[idx].width / 2.0
+            let hh = pieces[idx].height / 2.0
+            pieces[idx].x = max(hw, min(boundsW - hw, pieces[idx].x))
+            pieces[idx].y = max(hh, min(boundsH - hh, pieces[idx].y))
+        }
         save()
     }
 
@@ -1046,7 +1318,13 @@ final class CanvasStore: ObservableObject {
     // MARK: - Persistence (with seamless v4.0 migration)
 
     private func save() {
-        let ws = StudioWorkspaceV4(rootTabId: "tab_main", tabs: tabs)
+        let ws = StudioWorkspaceV4(
+            rootTabId: "tab_main",
+            tabs: tabs,
+            workspaceStyle: workspaceStyle,
+            backdropTheme: backdropTheme,
+            touchFXMode: touchFXMode
+        )
         if let data = try? JSONEncoder().encode(ws) {
             UserDefaults.standard.set(data, forKey: storageKey)
         }
@@ -1058,6 +1336,9 @@ final class CanvasStore: ObservableObject {
            !ws.tabs.isEmpty {
             tabs = ws.tabs
             activeTabId = ws.tabs.first?.id ?? "tab_main"
+            if let st = ws.workspaceStyle { workspaceStyle = st }
+            if let bg = ws.backdropTheme { backdropTheme = bg }
+            if let fx = ws.touchFXMode { touchFXMode = fx }
             return
         }
         // Migrate existing pieces from v4.0 if any
