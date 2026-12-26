@@ -19,7 +19,7 @@ private enum AddMainTab: String, CaseIterable, Identifiable {
 
     var countLabel: String {
         switch self {
-        case .frames:  return "15"
+        case .frames:  return "21"
         case .widgets: return "\(StudioWidgetKind.allCases.count)"
         case .icons:   return "\(StudioIconCatalog.allIcons.count)"
         case .badges:  return "\(StudioBadgeCatalog.allBadges.count + ZeroBadgeCatalog.all.count)"
@@ -39,7 +39,7 @@ struct AddPickerSheet: View {
     @ObservedObject var store: CanvasStore
     @Environment(\.dismiss) private var dismiss
 
-    @State private var mainTab: AddMainTab = .widgets
+    @State private var mainTab: AddMainTab = .frames
     @State private var widgetGroup: StudioWidgetGroup = .switches
 
     // Icon tab state
@@ -179,6 +179,92 @@ struct AddPickerSheet: View {
 
     private var framesTabContent: some View {
         VStack(alignment: .leading, spacing: 14) {
+            // MARK: - 6 SEPARATED COLOR-CODED CATEGORY ITEMS (EACH WITH ITS OWN SUB-TAB!)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "rectangle.stack.fill.badge.plus")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(ZeroTheme.green)
+                    Text("Ô DANH MỤC TÁCH MÀU (CÓ SẴN TAB CON)")
+                        .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                        .foregroundColor(ZeroTheme.green)
+                }
+
+                Text("Mỗi ô tách riêng theo màu & tự có viên màu nối sẵn Tab con. Bấm viên màu ở góc để nhảy qua sửa ngay.")
+                    .font(.system(size: 9.8, design: .monospaced))
+                    .foregroundColor(ZeroTheme.textMuted)
+
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                    ForEach(StudioColorCategoryPreset.allCases) { preset in
+                        let col = preset.tone.color
+                        Button(action: {
+                            store.addColorCategory(preset)
+                            dismiss()
+                        }) {
+                            VStack(alignment: .leading, spacing: 7) {
+                                ZStack(alignment: .topTrailing) {
+                                    HStack(spacing: 8) {
+                                        if preset == .topExpand {
+                                            VStack(spacing: 4) {
+                                                HStack(spacing: 4) {
+                                                    Circle().fill(col).frame(width: 6, height: 6)
+                                                    RoundedRectangle(cornerRadius: 2).fill(ZeroTheme.borderInner.opacity(0.6)).frame(width: 44, height: 5)
+                                                    Spacer()
+                                                }
+                                                Capsule().fill(ZeroTheme.borderInner.opacity(0.5)).frame(width: 24, height: 2.5)
+                                            }
+                                            .padding(.horizontal, 8)
+                                        } else {
+                                            RoundedRectangle(cornerRadius: 2)
+                                                .fill(col)
+                                                .frame(width: 3.5, height: 22)
+                                                .padding(.leading, 8)
+                                            Spacer()
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 36)
+                                    .background(ZeroTheme.bgOuter)
+                                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                            .stroke(col.opacity(0.45), lineWidth: 1)
+                                    )
+
+                                    Text("→ \(preset.pillLabel)")
+                                        .font(.system(size: 8.2, weight: .bold, design: .monospaced))
+                                        .foregroundColor(preset.tone.onSolidText)
+                                        .padding(.horizontal, 6).padding(.vertical, 2)
+                                        .background(col)
+                                        .clipShape(Capsule())
+                                        .offset(x: -4, y: -5)
+                                }
+                                .padding(.top, 5)
+
+                                HStack(spacing: 4) {
+                                    Text(preset.title)
+                                        .font(.system(size: 9.8, weight: .bold, design: .monospaced))
+                                        .foregroundColor(ZeroTheme.textWhite)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.75)
+                                    Spacer(minLength: 2)
+                                    Image(systemName: "plus.circle.fill")
+                                        .font(.system(size: 13))
+                                        .foregroundColor(col)
+                                }
+                            }
+                            .padding(8)
+                            .background(ZeroTheme.bgInner)
+                            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(col.opacity(0.32), lineWidth: 1))
+                        }
+                        .buttonStyle(ZeroScaleButtonStyle(scale: 0.95))
+                    }
+                }
+            }
+
+            Rectangle().fill(ZeroTheme.hairline).frame(height: 1)
+
             Button(action: {
                 StudioHaptics.selection()
                 store.spawnEmptyShellByDefault.toggle()

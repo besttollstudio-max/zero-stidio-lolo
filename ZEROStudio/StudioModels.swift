@@ -84,7 +84,7 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
     var subtitle: String {
         switch self {
         case .statusStrip2Tier:  return "Trạng thái + 5 cột số + tay cầm"
-        case .sectionContainer:  return "Vỏ thẻ lớn có tiêu đề & gạch ngang"
+        case .sectionContainer:  return "Vỏ thẻ lớn làm Khung mẹ / Cuộn dọc"
         case .dividerLine:       return "Vạch ngang hoặc đứng chia mục"
         case .accentBarRow:      return "Menu / nền tảng dịch vụ"
         case .compactTwoTierRow: return "Chấm xanh + giá + nút BẬT/TẮT"
@@ -104,9 +104,9 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
     var defaultSize: CGSize {
         switch self {
         case .statusStrip2Tier:  return CGSize(width: 362, height: 84)
-        case .sectionContainer:  return CGSize(width: 362, height: 320)
+        case .sectionContainer:  return CGSize(width: 362, height: 340)
         case .dividerLine:       return CGSize(width: 336, height: 10)
-        case .accentBarRow:      return CGSize(width: 338, height: 46)
+        case .accentBarRow:      return CGSize(width: 338, height: 48)
         case .compactTwoTierRow: return CGSize(width: 338, height: 58)
         case .accordionRow:      return CGSize(width: 338, height: 48)
         case .coloredBanner:     return CGSize(width: 338, height: 64)
@@ -192,6 +192,187 @@ enum StudioFrameKind: String, CaseIterable, Identifiable, Codable {
         case .statusStrip2Tier: return 40
         case .dividerLine:      return 60
         default:                return 120
+        }
+    }
+}
+
+// MARK: - 6 Separated Color-Coded Category Items (Each Spawns Its Own Sub-Tab!)
+
+enum StudioColorCategoryPreset: String, CaseIterable, Identifiable {
+    case topExpand   = "top_expand"
+    case catCyan     = "cat_cyan"
+    case catGreen    = "cat_green"
+    case catAmber    = "cat_amber"
+    case catGold     = "cat_gold"
+    case catPurple   = "cat_purple"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .topExpand: return "Thanh Đầu Trang"
+        case .catCyan:   return "Ô Danh Mục Cyan"
+        case .catGreen:  return "Ô Danh Mục Xanh Lá"
+        case .catAmber:  return "Ô Danh Mục Vàng"
+        case .catGold:   return "Ô Danh Mục Vàng Kim"
+        case .catPurple: return "Ô Danh Mục Tím"
+        }
+    }
+
+    var pillLabel: String {
+        switch self {
+        case .topExpand: return "Chi Tiết"
+        case .catCyan:   return "Tab Cyan"
+        case .catGreen:  return "Tab Xanh"
+        case .catAmber:  return "Tab Vàng"
+        case .catGold:   return "Tab Kim"
+        case .catPurple: return "Tab Tím"
+        }
+    }
+
+    var tone: StudioSemanticTone {
+        switch self {
+        case .topExpand: return .green
+        case .catCyan:   return .cyan
+        case .catGreen:  return .green
+        case .catAmber:  return .amber
+        case .catGold:   return .gold
+        case .catPurple: return .purple
+        }
+    }
+
+    var frameKind: StudioFrameKind {
+        self == .topExpand ? .statusStrip2Tier : .accentBarRow
+    }
+
+    var defaultEffect: StudioOpenEffect {
+        self == .topExpand ? .expandDown : .slideRight
+    }
+
+    var defaultRole: StudioFrameRole {
+        self == .topExpand ? .fixed : .normal
+    }
+}
+
+// MARK: - Frame Role (Thường · Cố định · Khung mẹ Cuộn)
+
+enum StudioFrameRole: String, CaseIterable, Identifiable, Codable {
+    case normal       = "normal"
+    case fixed        = "fixed"
+    case scrollParent = "scroll_parent"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .normal:       return "Thường"
+        case .fixed:        return "Cố định"
+        case .scrollParent: return "Khung mẹ"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .normal:       return "square"
+        case .fixed:        return "pin.fill"
+        case .scrollParent: return "scroll.fill"
+        }
+    }
+
+    var hint: String {
+        switch self {
+        case .normal:       return "Khung thường tự do kéo thả, chuyển cùng màn hình."
+        case .fixed:        return "Đứng yên cố định trên đầu/nền khi mở Tab con, không trượt theo."
+        case .scrollParent: return "Làm khung mẹ chứa các mục con bên trong & vuốt cuộn dọc sống luôn!"
+        }
+    }
+}
+
+// MARK: - Open Role & 8 Smooth Spring Effects (Hiệu Ứng Mở)
+
+enum StudioOpenRole: String, CaseIterable, Identifiable, Codable {
+    case off    = "off"
+    case subTab = "sub_tab"
+    case goBack = "go_back"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .off:    return "Tắt"
+        case .subTab: return "Tab con"
+        case .goBack: return "Trở về"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .off:    return "circle.slash"
+        case .subTab: return "arrow.right.circle.fill"
+        case .goBack: return "chevron.left.circle.fill"
+        }
+    }
+}
+
+enum StudioOpenEffect: String, CaseIterable, Identifiable, Codable {
+    case slideRight = "slide_right"
+    case slideLeft  = "slide_left"
+    case expandDown = "expand_down"
+    case slideUp    = "slide_up"
+    case slideDown  = "slide_down"
+    case zoomSpring = "zoom_spring"
+    case fade       = "fade"
+    case flipCard   = "flip_card"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .slideRight: return "Trượt phải"
+        case .slideLeft:  return "Trượt trái"
+        case .expandDown: return "Bung xuống"
+        case .slideUp:    return "Trượt lên"
+        case .slideDown:  return "Trượt xuống"
+        case .zoomSpring: return "Phóng mượt"
+        case .fade:       return "Mờ dần"
+        case .flipCard:   return "Lật thẻ"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .slideRight: return "arrow.right"
+        case .slideLeft:  return "arrow.left"
+        case .expandDown: return "arrow.down.to.line"
+        case .slideUp:    return "arrow.up"
+        case .slideDown:  return "arrow.down"
+        case .zoomSpring: return "sparkles"
+        case .fade:       return "circle.lefthalf.filled"
+        case .flipCard:   return "rectangle.portrait.rotate"
+        }
+    }
+}
+
+// MARK: - 6 Pill Tabs in Redesigned Editing Drawer (Bảng Sửa)
+
+enum StudioEditTab: String, CaseIterable, Identifiable {
+    case text  = "Text"
+    case size  = "Phóng to"
+    case color = "Màu"
+    case shell = "Vỏ trống"
+    case frame = "Khung"
+    case open  = "Mở"
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .text:  return "textformat"
+        case .size:  return "arrow.up.left.and.arrow.down.right"
+        case .color: return "paintpalette.fill"
+        case .shell: return "rectangle.dashed"
+        case .frame: return "square.stack.3d.up.fill"
+        case .open:  return "bolt.fill"
         }
     }
 }
@@ -435,7 +616,7 @@ enum StudioMotionEffect: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-// MARK: - Clean Canvas Piece Model
+// MARK: - Canvas Piece & Tab Models
 
 enum CanvasPieceType: String, Codable {
     case frame  = "frame"
@@ -475,9 +656,133 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
     var isDisabled: Bool = false
     var isLocked: Bool = false
 
+    // v4.1 Live-Editing: Frame Role (Parent Scroll Container / Fixed) & Open Effect (Sub-Tab / Go Back)
+    var frameRole: StudioFrameRole = .normal
+    var parentId: String? = nil
+    var scrollContentHeight: Double = 0
+    var openRole: StudioOpenRole = .off
+    var openEffect: StudioOpenEffect = .slideRight
+    var targetTabId: String = ""
+    var morphKey: String = ""
+
+    enum CodingKeys: String, CodingKey {
+        case id, pieceType, frameKind, widgetKind, x, y, width, height, zIndex, cornerRadius
+        case titleText, subText, iconSymbol, badgeStyle, tone, fxBadge, isToggledOn, isCleanEmptyFrame
+        case fontSize, isBoldText, textAlign, useMonoFont
+        case motionEffect, isDisabled, isLocked
+        case frameRole, parentId, scrollContentHeight, openRole, openEffect, targetTabId, morphKey
+    }
+
+    init(
+        id: String = "pc_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))",
+        pieceType: CanvasPieceType = .frame,
+        frameKind: StudioFrameKind = .accentBarRow,
+        widgetKind: StudioWidgetKind = .iosClassic,
+        x: Double,
+        y: Double,
+        width: Double,
+        height: Double,
+        zIndex: Int,
+        cornerRadius: Double = 11,
+        titleText: String = "",
+        subText: String = "",
+        iconSymbol: String = "",
+        badgeStyle: StudioBadgeStyle = .softPill,
+        tone: StudioSemanticTone = .cyan,
+        fxBadge: ZeroBadgeSpec? = nil,
+        isToggledOn: Bool = true,
+        isCleanEmptyFrame: Bool = false,
+        fontSize: Double = 14,
+        isBoldText: Bool = true,
+        textAlign: StudioTextAlign = .leading,
+        useMonoFont: Bool = true,
+        motionEffect: StudioMotionEffect = .none,
+        isDisabled: Bool = false,
+        isLocked: Bool = false,
+        frameRole: StudioFrameRole = .normal,
+        parentId: String? = nil,
+        scrollContentHeight: Double = 0,
+        openRole: StudioOpenRole = .off,
+        openEffect: StudioOpenEffect = .slideRight,
+        targetTabId: String = "",
+        morphKey: String = ""
+    ) {
+        self.id = id
+        self.pieceType = pieceType
+        self.frameKind = frameKind
+        self.widgetKind = widgetKind
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+        self.zIndex = zIndex
+        self.cornerRadius = cornerRadius
+        self.titleText = titleText
+        self.subText = subText
+        self.iconSymbol = iconSymbol
+        self.badgeStyle = badgeStyle
+        self.tone = tone
+        self.fxBadge = fxBadge
+        self.isToggledOn = isToggledOn
+        self.isCleanEmptyFrame = isCleanEmptyFrame
+        self.fontSize = fontSize
+        self.isBoldText = isBoldText
+        self.textAlign = textAlign
+        self.useMonoFont = useMonoFont
+        self.motionEffect = motionEffect
+        self.isDisabled = isDisabled
+        self.isLocked = isLocked
+        self.frameRole = frameRole
+        self.parentId = parentId
+        self.scrollContentHeight = scrollContentHeight
+        self.openRole = openRole
+        self.openEffect = openEffect
+        self.targetTabId = targetTabId
+        self.morphKey = morphKey
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? "pc_\(Int.random(in: 1000...9999))"
+        pieceType = try c.decodeIfPresent(CanvasPieceType.self, forKey: .pieceType) ?? .frame
+        frameKind = try c.decodeIfPresent(StudioFrameKind.self, forKey: .frameKind) ?? .accentBarRow
+        widgetKind = try c.decodeIfPresent(StudioWidgetKind.self, forKey: .widgetKind) ?? .iosClassic
+        x = try c.decodeIfPresent(Double.self, forKey: .x) ?? 180
+        y = try c.decodeIfPresent(Double.self, forKey: .y) ?? 180
+        width = try c.decodeIfPresent(Double.self, forKey: .width) ?? 160
+        height = try c.decodeIfPresent(Double.self, forKey: .height) ?? 48
+        zIndex = try c.decodeIfPresent(Int.self, forKey: .zIndex) ?? 100
+        cornerRadius = try c.decodeIfPresent(Double.self, forKey: .cornerRadius) ?? 11
+        titleText = try c.decodeIfPresent(String.self, forKey: .titleText) ?? ""
+        subText = try c.decodeIfPresent(String.self, forKey: .subText) ?? ""
+        iconSymbol = try c.decodeIfPresent(String.self, forKey: .iconSymbol) ?? ""
+        badgeStyle = try c.decodeIfPresent(StudioBadgeStyle.self, forKey: .badgeStyle) ?? .softPill
+        tone = try c.decodeIfPresent(StudioSemanticTone.self, forKey: .tone) ?? .cyan
+        fxBadge = try c.decodeIfPresent(ZeroBadgeSpec.self, forKey: .fxBadge)
+        isToggledOn = try c.decodeIfPresent(Bool.self, forKey: .isToggledOn) ?? true
+        isCleanEmptyFrame = try c.decodeIfPresent(Bool.self, forKey: .isCleanEmptyFrame) ?? false
+        fontSize = try c.decodeIfPresent(Double.self, forKey: .fontSize) ?? 14
+        isBoldText = try c.decodeIfPresent(Bool.self, forKey: .isBoldText) ?? true
+        textAlign = try c.decodeIfPresent(StudioTextAlign.self, forKey: .textAlign) ?? .leading
+        useMonoFont = try c.decodeIfPresent(Bool.self, forKey: .useMonoFont) ?? true
+        motionEffect = try c.decodeIfPresent(StudioMotionEffect.self, forKey: .motionEffect) ?? .none
+        isDisabled = try c.decodeIfPresent(Bool.self, forKey: .isDisabled) ?? false
+        isLocked = try c.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
+        frameRole = try c.decodeIfPresent(StudioFrameRole.self, forKey: .frameRole) ?? .normal
+        parentId = try c.decodeIfPresent(String.self, forKey: .parentId)
+        scrollContentHeight = try c.decodeIfPresent(Double.self, forKey: .scrollContentHeight) ?? 0
+        openRole = try c.decodeIfPresent(StudioOpenRole.self, forKey: .openRole) ?? .off
+        openEffect = try c.decodeIfPresent(StudioOpenEffect.self, forKey: .openEffect) ?? .slideRight
+        targetTabId = try c.decodeIfPresent(String.self, forKey: .targetTabId) ?? ""
+        morphKey = try c.decodeIfPresent(String.self, forKey: .morphKey) ?? ""
+    }
+
     var displayTitle: String {
         switch pieceType {
-        case .frame:  return frameKind.title
+        case .frame:
+            if frameRole == .scrollParent { return "Khung mẹ" }
+            if frameRole == .fixed { return "Khung cố định" }
+            return frameKind.title
         case .icon:   return "Icon"
         case .text:   return titleText.isEmpty ? "Chữ" : titleText
         case .widget: return widgetKind.title
@@ -498,4 +803,28 @@ struct CanvasPiece: Identifiable, Equatable, Codable {
             return CGSize(width: 32, height: 20)
         }
     }
+
+    var isLiveInteractiveControl: Bool {
+        if pieceType == .widget { return true }
+        guard pieceType == .frame else { return false }
+        switch frameKind {
+        case .statusStrip2Tier, .searchBar, .singleInput, .multiTextArea, .chipFilterRow, .switchRow, .accordionRow, .compactTwoTierRow:
+            return true
+        default:
+            return false
+        }
+    }
+}
+
+struct StudioTab: Identifiable, Equatable, Codable {
+    var id: String = "tab_\(Int(Date().timeIntervalSince1970))_\(Int.random(in: 1000...9999))"
+    var name: String
+    var tone: StudioSemanticTone = .cyan
+    var parentTabId: String? = nil
+    var pieces: [CanvasPiece] = []
+}
+
+struct StudioWorkspaceV4: Codable {
+    var rootTabId: String
+    var tabs: [StudioTab]
 }
