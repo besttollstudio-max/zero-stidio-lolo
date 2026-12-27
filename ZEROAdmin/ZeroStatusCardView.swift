@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Card 2: Khung Trạng Thái 2 tầng — chạm để mở / thu gọn CHI TIẾT SERVER.
-/// Khi chưa cấu hình máy chủ, tuyệt đối không hiển thị các chỉ số giả của server.
+/// Card 2: Khung Trạng Thái — chạm mở / thu gọn CHI TIẾT SERVER.
+/// Khi chưa cấu hình máy chủ, không hiện bất kỳ chỉ số giả nào.
 struct ZeroStatusCardView: View {
     @ObservedObject var store: ZeroAdminStore
 
@@ -16,7 +16,6 @@ struct ZeroStatusCardView: View {
             let timeStr = Self.clockFormatter.string(from: timeline.date)
 
             VStack(spacing: 0) {
-                // Tầng 1: Đèn trạng thái + Phiên bản · (Ping nếu có) · Đồng hồ realtime
                 HStack(spacing: 8) {
                     if store.isSyncing {
                         ProgressView()
@@ -41,15 +40,27 @@ struct ZeroStatusCardView: View {
 
                     Spacer(minLength: 4)
 
-                    Text(rightStatusMeta(timeString: timeStr))
-                        .font(.system(size: 11, weight: .regular, design: .monospaced))
-                        .foregroundColor(ZeroTheme.textMuted)
-                        .lineLimit(1)
+                    HStack(spacing: 5) {
+                        Text(store.appVersion)
+                            .foregroundColor(ZeroTheme.cyan)
+                        if let ping = store.pingMs, store.isConfigured {
+                            Text("·")
+                                .foregroundColor(ZeroTheme.textMuted)
+                            Text("\(ping)ms")
+                                .foregroundColor(ZeroTheme.green)
+                        }
+                        Text("·")
+                            .foregroundColor(ZeroTheme.textMuted)
+                        Text(timeStr)
+                            .foregroundColor(ZeroTheme.textMuted)
+                    }
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .lineLimit(1)
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 10)
+                .padding(.top, 10)
+                .padding(.bottom, store.isConfigured ? 9 : 6)
 
-                // Tầng 2: Chỉ hiện các chỉ số thật khi server đã cấu hình & đồng bộ
                 if store.isConfigured {
                     Rectangle()
                         .fill(ZeroTheme.hairline)
@@ -66,9 +77,16 @@ struct ZeroStatusCardView: View {
                         verticalDivider
                         metricCell(label: "THƯ", value: store.unreadMailCount.map(String.init))
                     }
-                    .padding(.vertical, 9)
+                    .padding(.top, 8)
+                    .padding(.bottom, 5)
                     .padding(.horizontal, 4)
                 }
+
+                // Thanh nắm mảnh gợi ý chạm mở CHI TIẾT SERVER giống ảnh mẫu
+                Capsule()
+                    .fill(store.isDetailExpanded ? ZeroTheme.cyan.opacity(0.55) : ZeroTheme.borderCard)
+                    .frame(width: 28, height: 2.5)
+                    .padding(.bottom, 6)
             }
             .background(ZeroTheme.bgInner)
             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
@@ -89,13 +107,6 @@ struct ZeroStatusCardView: View {
         }
     }
 
-    private func rightStatusMeta(timeString: String) -> String {
-        if let ping = store.pingMs, store.isConfigured {
-            return "\(store.appVersion) · \(ping)ms · \(timeString)"
-        }
-        return "\(store.appVersion) · \(timeString)"
-    }
-
     private var serviceRatioText: String? {
         guard let enabled = store.serviceEnabledCount,
               let total = store.serviceTotalCount else {
@@ -107,7 +118,7 @@ struct ZeroStatusCardView: View {
     private var verticalDivider: some View {
         Rectangle()
             .fill(ZeroTheme.hairline)
-            .frame(width: 1, height: 14)
+            .frame(width: 1, height: 13)
     }
 
     private func metricCell(label: String, value: String?) -> some View {
@@ -117,7 +128,7 @@ struct ZeroStatusCardView: View {
                 .foregroundColor(ZeroTheme.textMuted)
             if let v = value {
                 Text(v)
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                     .foregroundColor(ZeroTheme.textPrimary)
             }
         }

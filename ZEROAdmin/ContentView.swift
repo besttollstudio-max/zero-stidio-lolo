@@ -8,8 +8,8 @@ struct ContentView: View {
             ZeroTheme.bgOuter
                 .ignoresSafeArea()
 
-            // Khung viền bo góc lớn ôm trọn toàn bộ màn hình giống mẫu video
-            VStack(spacing: 12) {
+            // Khung viền bo góc lớn tràn sát mép màn hình chuẩn iPhone
+            VStack(spacing: 10) {
                 ZeroLogoCardView()
 
                 ZeroStatusCardView(store: store)
@@ -22,7 +22,7 @@ struct ContentView: View {
                         .transition(.opacity)
                 }
             }
-            .padding(12)
+            .padding(10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(ZeroTheme.bgOuter)
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -30,11 +30,10 @@ struct ContentView: View {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .strokeBorder(ZeroTheme.borderOuter, lineWidth: 1)
             )
-            .padding(.horizontal, 10)
-            .padding(.top, 6)
-            .padding(.bottom, 8)
+            .padding(.horizontal, 8)
+            .padding(.top, 4)
+            .padding(.bottom, 6)
 
-            // Nhãn thông báo gọn nổi đáy màn hình
             if let message = store.toastMessage {
                 VStack {
                     Spacer()

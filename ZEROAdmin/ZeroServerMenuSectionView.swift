@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Khu QUẢN LÝ SERVER — hiển thị 7 mục cốt lõi (chưa mở màn hình con ở bước này)
+/// Card 3: Khu QUẢN LÝ SERVER bọc trong thẻ card viền bo góc + vạch dọc màu bên trái mỗi dòng giống hệt mẫu
 struct ZeroServerMenuSectionView: View {
     @ObservedObject var store: ZeroAdminStore
 
@@ -8,7 +8,7 @@ struct ZeroServerMenuSectionView: View {
         VStack(spacing: 10) {
             HStack {
                 Text("QUẢN LÝ SERVER")
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                     .tracking(0.8)
                     .foregroundColor(ZeroTheme.textMuted)
 
@@ -37,49 +37,57 @@ struct ZeroServerMenuSectionView: View {
             .padding(.horizontal, 2)
 
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 8) {
+                VStack(spacing: 7) {
                     ForEach(store.modules) { item in
                         Button {
                             ZeroHaptics.light()
                             store.showToast("\(item.title) · Chưa mở mục con")
                         } label: {
-                            HStack(spacing: 12) {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .fill(item.iconBg)
-                                        .frame(width: 30, height: 30)
-                                    Image(systemName: item.systemIcon)
-                                        .font(.system(size: 13.5, weight: .medium))
-                                        .foregroundColor(item.iconColor)
-                                }
+                            HStack(spacing: 10) {
+                                // Vạch dọc màu nhấn sát mép trái giống mẫu
+                                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                                    .fill(item.accentColor)
+                                    .frame(width: 2.5, height: 18)
+
+                                Image(systemName: item.systemIcon)
+                                    .font(.system(size: 13.5, weight: .medium))
+                                    .foregroundColor(item.accentColor)
+                                    .frame(width: 20, alignment: .center)
 
                                 Text(item.title)
-                                    .font(.system(size: 13.5, weight: .medium, design: .monospaced))
+                                    .font(.system(size: 13, weight: .medium, design: .monospaced))
                                     .foregroundColor(ZeroTheme.textPrimary)
                                     .lineLimit(1)
 
                                 Spacer(minLength: 8)
 
                                 Image(systemName: "chevron.right")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(ZeroTheme.textMuted.opacity(0.65))
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundColor(ZeroTheme.textMuted.opacity(0.7))
                             }
                             .padding(.horizontal, 11)
-                            .padding(.vertical, 10)
+                            .padding(.vertical, 11)
                             .background(ZeroTheme.bgRow)
-                            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .overlay(
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
                                     .strokeBorder(ZeroTheme.borderRow, lineWidth: 1)
                             )
-                            .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
                         .buttonStyle(ZeroRowPressStyle())
                     }
                 }
-                .padding(.bottom, 12)
             }
         }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(ZeroTheme.bgInner)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(ZeroTheme.borderCard, lineWidth: 1)
+        )
     }
 }
 

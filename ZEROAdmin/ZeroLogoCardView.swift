@@ -37,9 +37,9 @@ struct ZeroLogoCardView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .aspectRatio(CGFloat(Self.colsCount) / CGFloat(Self.rowsCount), contentMode: .fit)
-                .padding(.horizontal, 18)
-                .padding(.top, 16)
-                .padding(.bottom, 14)
+                .padding(.horizontal, 22)
+                .padding(.top, 14)
+                .padding(.bottom, 12)
             }
 
             Rectangle()
@@ -47,11 +47,23 @@ struct ZeroLogoCardView: View {
                 .frame(height: 1)
                 .padding(.horizontal, 14)
 
-            Text("ZERO ADMIN  ·  CONTROL CORE")
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .tracking(1.6)
-                .foregroundColor(ZeroTheme.textMuted)
-                .padding(.vertical, 10)
+            // Dòng chữ phụ phối màu đúng mẫu: ZERO trắng · ADMIN cyan · CONTROL CORE xám
+            HStack(spacing: 6) {
+                Text("ZERO")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundColor(ZeroTheme.textWhite)
+                Text("ADMIN")
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundColor(ZeroTheme.cyan)
+                Text("·")
+                    .font(.system(size: 11, weight: .regular, design: .monospaced))
+                    .foregroundColor(ZeroTheme.textMuted)
+                Text("CONTROL CORE")
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundColor(ZeroTheme.textMuted)
+            }
+            .padding(.vertical, 9)
         }
         .background(ZeroTheme.bgInner)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -79,7 +91,7 @@ struct ZeroLogoCardView: View {
         let dotDiameter = max(2.2, cell * 0.67)
         let halfDot = dotDiameter * 0.5
 
-        // Chu kỳ 4.0 giây giống video: 1.7s quét mượt trái → phải + 2.3s nghỉ dịu
+        // Chu kỳ 4.0 giây: 1.7s quét mượt trái → phải + 2.3s nghỉ dịu
         let cycle: Double = 4.0
         let sweepDur: Double = 1.7
         let phase = elapsed.truncatingRemainder(dividingBy: cycle)

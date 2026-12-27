@@ -12,8 +12,7 @@ struct ZeroMenuModule: Identifiable {
     let id: String
     let title: String
     let systemIcon: String
-    let iconColor: Color
-    let iconBg: Color
+    let accentColor: Color
 }
 
 /// Trạng thái trung tâm của ZERO ADMIN — khởi tạo sạch 100%, không gắn cấu hình sẵn.
@@ -43,56 +42,49 @@ final class ZeroAdminStore: ObservableObject {
 
     private var toastTask: Task<Void, Never>? = nil
 
-    /// 7 mục quản lý server cốt lõi (chưa mở mục con ở bước hiện tại)
+    /// 7 mục quản lý server cốt lõi đồng bộ màu & icon theo mẫu (chưa mở mục con)
     let modules: [ZeroMenuModule] = [
         ZeroMenuModule(
             id: "accounts",
             title: "Danh Sách Tài Khoản",
-            systemIcon: "person.2",
-            iconColor: ZeroTheme.cyan,
-            iconBg: ZeroTheme.badgeCyanBg
+            systemIcon: "person.2.fill",
+            accentColor: ZeroTheme.cyan
         ),
         ZeroMenuModule(
             id: "power",
             title: "Bật/Tắt Server",
-            systemIcon: "power.circle",
-            iconColor: ZeroTheme.green,
-            iconBg: ZeroTheme.badgeGreenBg
+            systemIcon: "power.circle.fill",
+            accentColor: ZeroTheme.green
         ),
         ZeroMenuModule(
             id: "config",
             title: "Cấu Hình Server",
             systemIcon: "slider.horizontal.3",
-            iconColor: ZeroTheme.cyan,
-            iconBg: ZeroTheme.badgeCyanBg
+            accentColor: ZeroTheme.cyan
         ),
         ZeroMenuModule(
             id: "services",
             title: "Quản Lý Dịch Vụ",
-            systemIcon: "square.grid.2x2",
-            iconColor: ZeroTheme.purple,
-            iconBg: ZeroTheme.badgePurpleBg
+            systemIcon: "square.grid.2x2.fill",
+            accentColor: ZeroTheme.amber
         ),
         ZeroMenuModule(
             id: "monitor",
             title: "Giám Sát & Đơn Chạy",
             systemIcon: "waveform.path.ecg",
-            iconColor: ZeroTheme.amber,
-            iconBg: ZeroTheme.badgeAmberBg
+            accentColor: ZeroTheme.cyan
         ),
         ZeroMenuModule(
             id: "updates",
             title: "Thông Báo & Cập Nhật",
-            systemIcon: "megaphone",
-            iconColor: ZeroTheme.orange,
-            iconBg: ZeroTheme.badgeOrangeBg
+            systemIcon: "megaphone.fill",
+            accentColor: ZeroTheme.cyan
         ),
         ZeroMenuModule(
             id: "mailbox",
             title: "Hộp Thư Bảo Mật",
             systemIcon: "shield.lefthalf.filled",
-            iconColor: ZeroTheme.cyan,
-            iconBg: ZeroTheme.badgeSlateBg
+            accentColor: ZeroTheme.slate
         )
     ]
 
