@@ -1,9 +1,16 @@
 import Foundation
 import Security
 
-/// Lưu trữ bí mật cục bộ chuẩn iOS Keychain — không ghi cứng cấu hình sẵn trong mã nguồn.
+/// Kho lưu trữ Keychain chuẩn iOS — không ghi cứng URL, Admin Key hay Secret trong mã nguồn.
 enum ZeroKeychain {
     private static let service = "com.zero.admin.vault"
+
+    enum Account {
+        static let serverURL  = "server_url"
+        static let adminKey   = "admin_key"
+        static let hmacSecret = "hmac_secret"
+        static let deviceID   = "device_hwid"
+    }
 
     @discardableResult
     static func save(_ value: String, account: String) -> Bool {
@@ -51,5 +58,22 @@ enum ZeroKeychain {
         ]
         let status = SecItemDelete(query as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound
+    }
+
+    /// Tạo và giữ cố định mã thiết bị cục bộ dạng IOS-XXXXXXXXXXXXXXXX trong Keychain
+    static func persistentDeviceID() -> String {
+        let existing = load(account: Account.deviceID)
+        if !existing.isEmpty { return existing }
+        let rawHex = UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(16)
+        let generated = "IOS-\(rawHex.uppercased())"
+        save(generated, account: Account.deviceID)
+        return generated
+    }
+
+    /// Xóa toàn bộ khóa cấu hình server trong Keychain (giữ nguyên mã thiết bị)
+    static func clearServerCredentials() {
+        delete(account: Account.serverURL)
+        delete(account: Account.adminKey)
+        delete(account: Account.hmacSecret)
     }
 }
