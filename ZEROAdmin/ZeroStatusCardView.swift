@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Card 2: Khung Trạng Thái — chạm mở / thu gọn CHI TIẾT SERVER.
-/// Khi chưa cấu hình máy chủ, không hiện bất kỳ chỉ số giả nào.
+/// Card 2: Khung Trạng Thái 2 tầng — chạm để mở / thu gọn CHI TIẾT SERVER.
+/// Luôn hiển thị đầy đủ 5 nhãn ONL | TK | ĐƠN | DV | THƯ; chỉ số thật chỉ hiện khi đã cấu hình máy chủ.
 struct ZeroStatusCardView: View {
     @ObservedObject var store: ZeroAdminStore
 
@@ -16,6 +16,7 @@ struct ZeroStatusCardView: View {
             let timeStr = Self.clockFormatter.string(from: timeline.date)
 
             VStack(spacing: 0) {
+                // Tầng 1: Trạng thái server + phiên bản · (ping thật nếu có) · đồng hồ realtime
                 HStack(spacing: 8) {
                     if store.isSyncing {
                         ProgressView()
@@ -59,32 +60,51 @@ struct ZeroStatusCardView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 10)
-                .padding(.bottom, store.isConfigured ? 9 : 6)
+                .padding(.bottom, 9)
 
-                if store.isConfigured {
-                    Rectangle()
-                        .fill(ZeroTheme.hairline)
-                        .frame(height: 1)
+                Rectangle()
+                    .fill(ZeroTheme.hairline)
+                    .frame(height: 1)
 
-                    HStack(spacing: 0) {
-                        metricCell(label: "ONL", value: store.onlineCount.map(String.init))
-                        verticalDivider
-                        metricCell(label: "TK", value: store.accountCount.map(String.init))
-                        verticalDivider
-                        metricCell(label: "ĐƠN", value: store.activeOrdersCount.map(String.init))
-                        verticalDivider
-                        metricCell(label: "DV", value: serviceRatioText)
-                        verticalDivider
-                        metricCell(label: "THƯ", value: store.unreadMailCount.map(String.init))
-                    }
-                    .padding(.top, 8)
-                    .padding(.bottom, 5)
-                    .padding(.horizontal, 4)
+                // Tầng 2: Luôn hiển thị 5 nhãn ONL | TK | ĐƠN | DV | THƯ (không gắn số giả khi chưa cấu hình)
+                HStack(spacing: 0) {
+                    metricCell(
+                        label: "ONL",
+                        value: store.isConfigured ? store.onlineCount.map(String.init) : nil,
+                        valueColor: ZeroTheme.cyan
+                    )
+                    verticalDivider
+                    metricCell(
+                        label: "TK",
+                        value: store.isConfigured ? store.accountCount.map(String.init) : nil,
+                        valueColor: ZeroTheme.textPrimary
+                    )
+                    verticalDivider
+                    metricCell(
+                        label: "ĐƠN",
+                        value: store.isConfigured ? store.activeOrdersCount.map(String.init) : nil,
+                        valueColor: ZeroTheme.cyan
+                    )
+                    verticalDivider
+                    metricCell(
+                        label: "DV",
+                        value: store.isConfigured ? serviceRatioText : nil,
+                        valueColor: ZeroTheme.amber
+                    )
+                    verticalDivider
+                    metricCell(
+                        label: "THƯ",
+                        value: store.isConfigured ? store.unreadMailCount.map(String.init) : nil,
+                        valueColor: ZeroTheme.textPrimary
+                    )
                 }
+                .padding(.top, 9)
+                .padding(.bottom, 6)
+                .padding(.horizontal, 4)
 
-                // Thanh nắm mảnh gợi ý chạm mở CHI TIẾT SERVER giống ảnh mẫu
+                // Thanh nắm mảnh gợi ý chạm mở / cuộn CHI TIẾT SERVER
                 Capsule()
-                    .fill(store.isDetailExpanded ? ZeroTheme.cyan.opacity(0.55) : ZeroTheme.borderCard)
+                    .fill(store.isDetailExpanded ? ZeroTheme.cyan.opacity(0.6) : ZeroTheme.borderCard)
                     .frame(width: 28, height: 2.5)
                     .padding(.bottom, 6)
             }
@@ -100,7 +120,7 @@ struct ZeroStatusCardView: View {
             .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
             .onTapGesture {
                 ZeroHaptics.light()
-                withAnimation(.easeInOut(duration: 0.22)) {
+                withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
                     store.isDetailExpanded.toggle()
                 }
             }
@@ -121,7 +141,7 @@ struct ZeroStatusCardView: View {
             .frame(width: 1, height: 13)
     }
 
-    private func metricCell(label: String, value: String?) -> some View {
+    private func metricCell(label: String, value: String?, valueColor: Color) -> some View {
         HStack(spacing: 4) {
             Text(label)
                 .font(.system(size: 10.5, weight: .regular, design: .monospaced))
@@ -129,7 +149,7 @@ struct ZeroStatusCardView: View {
             if let v = value {
                 Text(v)
                     .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                    .foregroundColor(ZeroTheme.textPrimary)
+                    .foregroundColor(valueColor)
             }
         }
         .frame(maxWidth: .infinity)

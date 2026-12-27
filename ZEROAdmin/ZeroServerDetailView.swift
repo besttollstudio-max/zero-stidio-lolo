@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// Card 3 (Chế độ chi tiết): Bảng CHI TIẾT SERVER bọc gọn trong thẻ card viền bo góc
+/// Card 3 (Chế độ chi tiết): Bố cục phẳng chuẩn bản cũ — không đóng hộp lồng bên trong.
 struct ZeroServerDetailView: View {
     @ObservedObject var store: ZeroAdminStore
     @State private var showClearConfirm: Bool = false
 
     var body: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 8) {
+        VStack(spacing: 0) {
+            // Thanh tiêu đề phẳng giống bản mẫu: CHI TIẾT SERVER | ⚷ Khóa  ^ Gọn
+            HStack(spacing: 14) {
                 Text("CHI TIẾT SERVER")
                     .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                     .tracking(0.8)
@@ -20,30 +21,20 @@ struct ZeroServerDetailView: View {
                     store.isDeleteLocked.toggle()
                     store.showToast(store.isDeleteLocked ? "Đã khóa nút xóa Keychain" : "Đã mở khóa nút xóa Keychain")
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: store.isDeleteLocked ? "lock.fill" : "lock.open")
-                            .font(.system(size: 10, weight: .medium))
-                        Text(store.isDeleteLocked ? "Khóa" : "Mở")
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    HStack(spacing: 4) {
+                        Image(systemName: store.isDeleteLocked ? "key" : "key.fill")
+                            .font(.system(size: 11, weight: .medium))
+                        Text(store.isDeleteLocked ? "Khóa" : "Mở khóa")
+                            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                     }
-                    .foregroundColor(store.isDeleteLocked ? ZeroTheme.textSecondary : ZeroTheme.amber)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(ZeroTheme.bgRow)
-                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .strokeBorder(
-                                store.isDeleteLocked ? ZeroTheme.borderRow : ZeroTheme.amber.opacity(0.45),
-                                lineWidth: 1
-                            )
-                    )
+                    .foregroundColor(store.isDeleteLocked ? ZeroTheme.textMuted : ZeroTheme.amber)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
 
                 Button {
                     ZeroHaptics.light()
-                    withAnimation(.easeInOut(duration: 0.22)) {
+                    withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
                         store.isDetailExpanded = false
                     }
                 } label: {
@@ -51,21 +42,22 @@ struct ZeroServerDetailView: View {
                         Image(systemName: "chevron.up")
                             .font(.system(size: 10, weight: .semibold))
                         Text("Gọn")
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                     }
-                    .foregroundColor(ZeroTheme.textSecondary)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(ZeroTheme.bgRow)
-                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .strokeBorder(ZeroTheme.borderRow, lineWidth: 1)
-                    )
+                    .foregroundColor(ZeroTheme.textMuted)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
 
+            // Đường kẻ ngang mảnh tách tiêu đề với danh sách thông số
+            Rectangle()
+                .fill(ZeroTheme.hairline)
+                .frame(height: 1)
+
+            // 4 dòng thông số đặt trực tiếp trên nền card (không khung hộp con)
             VStack(spacing: 11) {
                 detailRow(
                     label: "Máy chủ",
@@ -88,14 +80,11 @@ struct ZeroServerDetailView: View {
                     isMuted: false
                 )
             }
-            .padding(12)
-            .background(ZeroTheme.bgRow)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(ZeroTheme.borderRow, lineWidth: 1)
-            )
+            .padding(.horizontal, 14)
+            .padding(.top, 14)
+            .padding(.bottom, 16)
 
+            // Nút đỏ Đăng xuất & Xóa khóa Keychain
             Button {
                 if store.isDeleteLocked {
                     ZeroHaptics.warning()
@@ -111,24 +100,24 @@ struct ZeroServerDetailView: View {
                     Text("Đăng xuất & Xóa khóa Keychain")
                         .font(.system(size: 12, weight: .medium, design: .monospaced))
                 }
-                .foregroundColor(store.isDeleteLocked ? ZeroTheme.red.opacity(0.60) : ZeroTheme.red)
+                .foregroundColor(store.isDeleteLocked ? ZeroTheme.red.opacity(0.75) : ZeroTheme.red)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 11)
-                .background(ZeroTheme.badgeRedBg.opacity(store.isDeleteLocked ? 0.65 : 1.0))
+                .background(ZeroTheme.badgeRedBg.opacity(store.isDeleteLocked ? 0.72 : 1.0))
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(
-                            ZeroTheme.borderRed.opacity(store.isDeleteLocked ? 0.55 : 0.95),
+                            ZeroTheme.borderRed.opacity(store.isDeleteLocked ? 0.65 : 0.95),
                             lineWidth: 1
                         )
                 )
             }
             .buttonStyle(.plain)
+            .padding(.horizontal, 14)
 
             Spacer(minLength: 0)
         }
-        .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(ZeroTheme.bgInner)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -149,14 +138,14 @@ struct ZeroServerDetailView: View {
     private func detailRow(label: String, value: String, isMuted: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(label)
-                .font(.system(size: 11.5, weight: .regular, design: .monospaced))
+                .font(.system(size: 12, weight: .regular, design: .monospaced))
                 .foregroundColor(ZeroTheme.textMuted)
                 .lineLimit(1)
 
             Spacer(minLength: 8)
 
             Text(value)
-                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
                 .foregroundColor(isMuted ? ZeroTheme.textMuted : ZeroTheme.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.middle)

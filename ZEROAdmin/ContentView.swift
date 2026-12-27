@@ -14,13 +14,33 @@ struct ContentView: View {
 
                 ZeroStatusCardView(store: store)
 
-                if store.isDetailExpanded {
-                    ZeroServerDetailView(store: store)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                } else {
-                    ZeroServerMenuSectionView(store: store)
-                        .transition(.opacity)
+                // Khu chuyển cảnh có cắt viền gọn:
+                // - Mở CHI TIẾT SERVER: trượt từ trên xuống (.top)
+                // - Cuộn gọn lại: QUẢN LÝ SERVER trượt từ trái sang phải (.leading) xuất hiện lại giống hệt video
+                ZStack {
+                    if store.isDetailExpanded {
+                        ZeroServerDetailView(store: store)
+                            .zIndex(2)
+                            .transition(
+                                .asymmetric(
+                                    insertion: .move(edge: .top).combined(with: .opacity),
+                                    removal: .move(edge: .top).combined(with: .opacity)
+                                )
+                            )
+                    } else {
+                        ZeroServerMenuSectionView(store: store)
+                            .zIndex(1)
+                            .transition(
+                                .asymmetric(
+                                    insertion: .move(edge: .leading).combined(with: .opacity),
+                                    removal: .move(edge: .bottom).combined(with: .opacity)
+                                )
+                            )
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+                .animation(.spring(response: 0.36, dampingFraction: 0.84), value: store.isDetailExpanded)
             }
             .padding(10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
